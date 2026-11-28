@@ -99,7 +99,7 @@
       <article class="panel connect-hero"><div class="connect-icon">⌁</div><div><h3>חיבור בנק אמיתי — השלב הבא</h3><p>כדי להתחבר לבנקים בישראל נדרש לעבוד עם ספק שירות מידע פיננסי בעל רישיון מתאים, לקבל הסכמה מפורשת מהמשתמש ולהשתמש בתהליך ההזדהות המאובטח של הבנק.</p><p>לא נבקש ממך סיסמה או קוד חד־פעמי, ולא נבצע פעולות בחשבון.</p></div></article>
       <div class="bank-grid"><div class="bank-card"><b>ייבוא תנועות מהבנק</b><small>העלה קובץ CSV או PDF שהורדת מהבנקים</small><button class="secondary" id="connectCsv">ייבוא CSV</button><input id="csvInput" type="file" accept=".csv,text/csv" hidden><label class="upload-button" style="justify-self:start;margin-top:8px">ייבוא PDF<input id="pdfInput" type="file" accept=".pdf,application/pdf"></label></div><div class="bank-card"><b>Open Banking</b><small>דורש הסכם מסחרי, ספק מורשה ובדיקות אבטחה</small><button class="secondary" id="providerInfo">פרטי האינטגרציה</button></div></div>
       <article class="panel" style="margin-bottom:15px">
-        <div class="panel-heading"><div><h3>חשבון MONEYTRACE וסנכרון</h3><p id="cloudStatus">עדיין לא מחובר לחשבון ענן.</p></div></div>
+        <div class="panel-heading"><div><h3>חשבון MONEYTRACE וסנכרון</h3><p id="cloudStatus">עדיין לא מחובר לחשבון ענן.</p><div id="transactionSyncConflicts" aria-live="polite"></div></div></div>
         <form id="authForm" style="display:grid;gap:12px;max-width:440px">
           <label style="display:grid;gap:7px">כתובת אימייל<input id="authEmail" type="email" required autocomplete="email" placeholder="name@example.com"></label>
           <label style="display:grid;gap:7px">סיסמה<input id="authPassword" type="password" required minlength="8" autocomplete="current-password" placeholder="לפחות 8 תווים"></label>
@@ -121,6 +121,7 @@
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
+<script src="personal-transaction-sync.js"></script>
 <script src="app.js"></script>
 <script src="features.js"></script>
 <script src="js/runtime/feature-loader.js"></script>
