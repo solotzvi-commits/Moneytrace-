@@ -268,17 +268,10 @@ renderBudgets();renderGoals();
     button.disabled = true;
     button.textContent = 'מוחק…';
     try {
-      if (window.mtUser && window.mtCloudSyncEnabled) {
-        const { error } = await window.mtSupabase
-          .from('transactions')
-          .delete()
-          .eq('user_id', window.mtUser.id);
-        if (error) throw error;
-      }
       transactions = [];
       save();
       render();
-      showToast('כל התנועות נמחקו בהצלחה');
+      showToast('כל התנועות נמחקו מהמכשיר; הסנכרון יימשך כשהחיבור זמין');
     } catch (error) {
       showToast('המחיקה נכשלה: ' + (error?.message || 'שגיאה לא ידועה'));
     } finally {

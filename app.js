@@ -18,7 +18,7 @@ const demo=[
 function isoDaysAgo(n){const d=new Date();d.setDate(d.getDate()-n);return d.toISOString().slice(0,10)}
 let transactions=load();let isDemo=!localStorage.getItem(KEY);
 function load(){try{const x=localStorage.getItem(KEY);return x?JSON.parse(x):demo.map(t=>({...t}))}catch{return demo.map(t=>({...t}))}}
-function save(){localStorage.setItem(KEY,JSON.stringify(transactions));window.mtLocalTransactionsChangedAt=Date.now();isDemo=false;$('#dataMode').textContent='הנתונים שלך';if(window.mtUser&&window.mtCloudSyncEnabled)syncAll().catch(()=>showToast('נשמר במכשיר; סנכרון הענן נכשל'))}
+function save(){localStorage.setItem(KEY,JSON.stringify(transactions));window.mtLocalTransactionsChangedAt=Date.now();isDemo=false;$('#dataMode').textContent='הנתונים שלך';if(window.mtUser&&window.mtCloudSyncEnabled&&window.mtPersonalTransactionSync){window.mtPersonalTransactionSync.captureChanges(transactions);syncAll().catch(()=>showToast('נשמר במכשיר; הסנכרון ממתין לחיבור'))}}
 const $=s=>document.querySelector(s);const money=n=>(window.moneyTraceFormatCurrency?window.moneyTraceFormatCurrency(n):'₪'+Number(n||0).toLocaleString('he-IL',{minimumFractionDigits:2,maximumFractionDigits:2}));
 const cats=['אוכל','תחבורה','בילויים','מנויים','קניות','חשבונות','בריאות','דיור','משכורת','אחר'];
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -41,7 +41,7 @@ function go(view){document.querySelectorAll('.view').forEach(x=>x.classList.togg
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.view)));document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
 function openModal(){const f=$('#transactionForm');f.date.value=new Date().toISOString().slice(0,10);$('#modal').classList.remove('hidden')}function closeModal(){$('#modal').classList.add('hidden')}
 $('#quickAdd').onclick=openModal;$('#addTransaction').onclick=openModal;$('#closeModal').onclick=closeModal;$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});$('#transactionForm').addEventListener('submit',e=>{e.preventDefault();const f=e.target,description=f.description.value.trim(),amount=Number(f.amount.value),type=f.type.value,category=f.category.value,date=f.date.value;const validDate=/^\d{4}-\d{2}-\d{2}$/.test(date)&&!Number.isNaN(Date.parse(date+'T12:00:00'));if(!description||description.length>120||!Number.isFinite(amount)||amount<=0||amount>100000000||!['income','expense'].includes(type)||!cats.includes(category)||!validDate){showToast('בדוק את פרטי התנועה: תיאור עד 120 תווים וסכום תקין.');return}const duplicate=transactions.find(t=>String(t.description||'').trim().toLocaleLowerCase('he-IL')===description.toLocaleLowerCase('he-IL')&&Number(t.amount)===amount&&t.type===type&&t.date===date);if(duplicate&&!confirm('נמצאה תנועה דומה באותו תאריך ובאותו סכום. להוסיף בכל זאת?'))return;transactions.push({id:newTransactionId(),description,amount,type,category,date});save();render();closeModal();f.reset();showToast('התנועה נשמרה בהצלחה')});
-document.addEventListener('click',async e=>{const b=e.target.closest('.delete-row');if(b){const id=b.dataset.id;transactions=transactions.filter(x=>String(x.id)!==id);save();if(window.mtUser&&window.mtCloudSyncEnabled){const {error}=await window.mtSupabase.from('transactions').delete().eq('user_id',window.mtUser.id).eq('id',id);if(error)showToast('נמחק מהמכשיר, אך המחיקה בענן נכשלה: '+error.message)}render();showToast('התנועה נמחקה')}});
+document.addEventListener('click',e=>{const b=e.target.closest('.delete-row');if(b){const id=b.dataset.id;transactions=transactions.filter(x=>String(x.id)!==id);save();render();showToast('התנועה נמחקה')}});
 ['searchTransactions','typeFilter','categoryFilter'].forEach(id=>$('#'+id).addEventListener('input',()=>{$('#transactionRows').innerHTML=filtered().map(x=>rowHtml(x,true)).join('');$('#emptyTransactions').classList.toggle('hidden',filtered().length>0)}));
 $('#savingAmount').addEventListener('input',calcSaving);$('#savingPercent').addEventListener('input',calcSaving);function calcSaving(){const a=Number($('#savingAmount').value)||0,p=Number($('#savingPercent').value)||0;$('#savingPercentLabel').textContent=p+'%';$('#savingResult').textContent=money(a*p/100*12)}
 $('#csvInput').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const text=await file.text();const rows=parseCSV(text);if(!rows.length)throw Error('לא נמצאו שורות תקינות');transactions.push(...rows);save();render();showToast(`יובאו ${rows.length} תנועות בהצלחה`)}catch(err){showToast(err.message||'שגיאה בקריאת הקובץ')}e.target.value=''});$('#connectCsv').onclick=()=>$('#csvInput').click();
@@ -149,7 +149,7 @@ $('#backupInput').addEventListener('change',async e=>{
  });
  window.mtSupabase=client;window.mtUser=null;window.mtCloudSyncEnabled=false;
  const logout=$('#authLogout'),submit=$('#authSubmit'),signup=$('#authSignup');
- let pollHandle=null, syncing=false, syncPending=false, authInitialized=false, cloudLoadGeneration=0;
+ let pollHandle=null, authInitialized=false, cloudLoadGeneration=0, transactionSync=null;
  function setSignedIn(user){window.mtUser=user;window.mtCloudSyncEnabled=false;window.dispatchEvent(new Event("mt:user-ready"));const logged=!!user;status.textContent=logged?'מחובר לחשבון. טוען נתונים…':'עדיין לא מחובר לחשבון ענן.';email.disabled=logged;password.disabled=logged;submit.classList.toggle('hidden',logged);signup.classList.toggle('hidden',logged);logout.classList.toggle('hidden',!logged);if(!logged)showGate('התחבר או צור חשבון כדי להיכנס ל־MONEYTRACE.');}
  function cacheCurrent(){localStorage.setItem(KEY,JSON.stringify(transactions));isDemo=false;render()}
  const preferenceKeys=['moneytrace_budgets_v1','moneytrace_goals_v1','moneytrace_savings_pool_v1','moneytrace_savings_ledger_v1','moneytrace_savings_destination_v1','moneytrace_last_processed_week_v1','mt_month_limit','mt_bank_balance','mt_challenge_goal'];
@@ -195,32 +195,50 @@ $('#backupInput').addEventListener('change',async e=>{
  }
  const originalStorageSetItem=Storage.prototype.setItem;
  Storage.prototype.setItem=function(key,value){const result=originalStorageSetItem.call(this,key,value);if(this===localStorage&&preferenceKeys.includes(String(key))&&window.mtCloudSyncEnabled&&!applyingRemoteSettings){clearTimeout(settingsSyncTimer);settingsSyncTimer=setTimeout(()=>syncFinancialSettings(),700)}return result};
- async function syncAll(){
-  const userId=window.mtUser?.id;
-  if(!userId||!window.mtCloudSyncEnabled)return;
-  if(syncing){syncPending=true;return}
-  syncing=true;
+ function renderTransactionSyncConflicts(){
+  const host=$('#transactionSyncConflicts');if(!host)return;
+  host.replaceChildren();
+  const conflicts=transactionSync?.getConflicts()||[];
+  if(!conflicts.length)return;
+  const heading=document.createElement('p');heading.textContent='נמצאו שינויים מקבילים. שתי הגרסאות נשמרו; בחר איזו גרסה להשאיר לכל תנועה.';host.appendChild(heading);
+  for(const conflict of conflicts){
+   const card=document.createElement('section');card.className='transaction-sync-conflict';
+   const title=document.createElement('b');title.textContent=conflict.row?.description||conflict.remote?.description||'תנועה שנמחקה';card.appendChild(title);
+   const actions=document.createElement('div');actions.className='business-actions';
+   for(const [choice,label] of [['local','השאר את הגרסה במכשיר'],['cloud','השתמש בגרסה שבענן']]){
+    const button=document.createElement('button');button.type='button';button.className='secondary';button.dataset.syncConflictId=conflict.id;button.dataset.syncConflictChoice=choice;button.textContent=label;actions.appendChild(button);
+   }
+   card.appendChild(actions);host.appendChild(card);
+  }
+ }
+ $('#transactionSyncConflicts')?.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-sync-conflict-id]');if(!button||!transactionSync)return;
+  const userId=window.mtUser?.id,sync=transactionSync;
   try{
-   const snapshot=transactions.slice();
-   const rows=snapshot.map(t=>({id:String(t.id),user_id:userId,description:String(t.description),category:String(t.category||'אחר'),date:t.date,type:t.type,amount:Number(t.amount)}));
-   if(rows.length){const {error}=await client.from('transactions').upsert(rows,{onConflict:'id'});if(error)throw error}
-   if(window.mtUser?.id===userId&&window.mtCloudSyncEnabled)status.textContent='מחובר כ־'+window.mtUser.email+' · הסנכרון פעיל';
-  } finally {syncing=false;if(syncPending){syncPending=false;if(window.mtUser&&window.mtCloudSyncEnabled)syncAll().catch(err=>{if(window.mtUser)status.textContent='שגיאת סנכרון: '+err.message})}}
+   const result=sync.resolveConflict(button.dataset.syncConflictId,button.dataset.syncConflictChoice);
+   transactions=result.transactions;cacheCurrent();renderTransactionSyncConflicts();
+   if(button.dataset.syncConflictChoice==='local')await syncAll();
+  }catch(error){if(window.mtUser?.id===userId)status.textContent='לא ניתן להשלים את בחירת גרסת התנועה. השינויים נשמרו במכשיר.'}
+ });
+ async function syncAll(){
+  const userId=window.mtUser?.id,sync=transactionSync;
+  if(!userId||!window.mtCloudSyncEnabled||!sync)return;
+  try{
+   const result=await sync.sync();
+   if(window.mtUser?.id!==userId||transactionSync!==sync||!window.mtCloudSyncEnabled)return;
+   transactions=result.transactions;cacheCurrent();renderTransactionSyncConflicts();
+   if(result.conflicts.length)status.textContent='נדרשת בחירה בין גרסאות של תנועות. פתח את חיבור החשבון כדי לפתור.';
+   else if(result.hasPending)status.textContent='השינויים נשמרו במכשיר; הסנכרון ינסה שוב כשהחיבור יחזור.';
+   else status.textContent='מחובר כ־'+window.mtUser.email+' · הסנכרון פעיל';
+  }catch(error){
+   if(window.mtUser?.id===userId&&transactionSync===sync){
+    transactions=sync.getTransactions();cacheCurrent();renderTransactionSyncConflicts();
+    status.textContent='השינויים נשמרו במכשיר; הסנכרון ממתין לחיבור.';
+   }
+   throw error;
+  }
  }
  window.syncAll=syncAll;
- async function refreshFromCloud(){
-  if(!window.mtUser||!window.mtCloudSyncEnabled||syncing||document.hidden)return;
-  // Avoid replacing a just-edited local list with a poll that may have started before its upload.
-  if(Date.now()-(window.mtLocalTransactionsChangedAt||0)<12000)return;
-  const requestedUserId=window.mtUser.id;
-  const {data,error}=await client.from('transactions').select('id,description,category,date,type,amount').eq('user_id',requestedUserId);
-  if(window.mtUser?.id!==requestedUserId||!window.mtCloudSyncEnabled||syncing||Date.now()-(window.mtLocalTransactionsChangedAt||0)<12000)return;
-  if(error){status.textContent='שגיאה ברענון מהענן: '+error.message;return}
-  const remote=(data||[]).map(r=>({id:r.id,description:r.description,category:r.category,date:r.date,type:r.type,amount:Number(r.amount)}));
-  const before=JSON.stringify(transactions.slice().sort((a,b)=>String(a.id).localeCompare(String(b.id))));
-  const after=JSON.stringify(remote.slice().sort((a,b)=>String(a.id).localeCompare(String(b.id))));
-  if(before!==after){transactions=remote;cacheCurrent();status.textContent='מחובר כ־'+window.mtUser.email+' · הנתונים עודכנו מהענן'}
- }
  async function loadCloud(user){
   if(window.mtLoadingUser===user.id)return;
   const generation=++cloudLoadGeneration;
@@ -232,14 +250,17 @@ $('#backupInput').addEventListener('change',async e=>{
    const {data:remote,error}=await client.from('transactions').select('id,description,category,date,type,amount').eq('user_id',user.id);
    if(error)throw error;
    if(generation!==cloudLoadGeneration||window.mtUser?.id!==user.id)return;
-   transactions=(remote||[]).map(r=>({id:r.id,description:r.description,category:r.category,date:r.date,type:r.type,amount:Number(r.amount)}));
+   transactionSync=window.MoneytraceTransactionSync.create({client,userId:user.id,storage:localStorage});
+   window.mtPersonalTransactionSync=transactionSync;
+   transactions=transactionSync.initialize(remote||[]);
    const settingsLoaded=await loadFinancialSettings(user,generation);
    if(!settingsLoaded||generation!==cloudLoadGeneration||window.mtUser?.id!==user.id)return;
    cacheCurrent();window.mtCloudSyncEnabled=true;
    status.textContent='מחובר כ־'+user.email+' · '+transactions.length+' תנועות נטענו מהענן';
-   gateStatus.textContent='';showApp();
+   gateStatus.textContent='';showApp();renderTransactionSyncConflicts();
+   if(transactionSync.hasPending())syncAll().catch(()=>{});
    if(pollHandle)clearInterval(pollHandle);
-   pollHandle=setInterval(()=>refreshFromCloud().catch(err=>{status.textContent='שגיאת סנכרון: '+err.message}),15000);
+   pollHandle=setInterval(()=>{if(!document.hidden)syncAll().catch(()=>{})},15000);
   }catch(e){if(generation===cloudLoadGeneration&&window.mtUser?.id===user.id){window.mtCloudSyncEnabled=false;status.textContent='התחברת, אך טעינת הענן נכשלה: '+e.message;showGate('ההתחברות הצליחה, אך טעינת הנתונים נכשלה: '+e.message);}}
   finally{if(window.mtLoadingUser===user.id)window.mtLoadingUser=null;}
  }
@@ -266,7 +287,7 @@ $('#backupInput').addEventListener('change',async e=>{
  });
  form.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;try{const {data,error}=await client.auth.signInWithPassword({email:email.value.trim(),password:password.value});if(error)throw error;if(data.user)await loadCloud(data.user)}catch(err){status.textContent='שגיאת התחברות: '+err.message}finally{submit.disabled=false}});
  signup.addEventListener('click',async()=>{if(!email.value.trim()||password.value.length<8){status.textContent='הזן אימייל וסיסמה של לפחות 8 תווים.';return}signup.disabled=true;try{const {data,error}=await client.auth.signUp({email:email.value.trim(),password:password.value,options:{emailRedirectTo:'https://solotzvi-commits.github.io/Moneytrace-/'}});if(error)throw error;if(data.session&&data.user)await loadCloud(data.user);else status.textContent='נשלח אליך אימייל לאימות. פתח אותו ואז חזור לאתר והתחבר.'}catch(err){status.textContent='שגיאת הרשמה: '+err.message}finally{signup.disabled=false}});
- logout.addEventListener('click',async()=>{cloudLoadGeneration++;window.mtCloudSyncEnabled=false;if(pollHandle)clearInterval(pollHandle);const {error}=await client.auth.signOut();if(error){status.textContent='שגיאה בהתנתקות: '+error.message;return}setSignedIn(null);showToast('התנתקת מהחשבון')});
+ logout.addEventListener('click',async()=>{cloudLoadGeneration++;window.mtCloudSyncEnabled=false;if(pollHandle)clearInterval(pollHandle);const {error}=await client.auth.signOut();if(error){status.textContent='שגיאה בהתנתקות: '+error.message;return}transactionSync=null;window.mtPersonalTransactionSync=null;setSignedIn(null);showToast('התנתקת מהחשבון')});
  client.auth.onAuthStateChange((event,session)=>{
   // Defer follow-up Supabase requests until the auth callback has released its internal lock.
   if(event==='SIGNED_IN'&&session?.user&&window.mtUser?.id!==session.user.id){
@@ -280,6 +301,7 @@ $('#backupInput').addEventListener('change',async e=>{
     cloudLoadGeneration++;
     window.mtCloudSyncEnabled=false;
     if(pollHandle){clearInterval(pollHandle);pollHandle=null;}
+    transactionSync=null;window.mtPersonalTransactionSync=null;
     window.mtUser=null;window.mtLoadingUser=null;setSignedIn(null);
    },0);
   }
