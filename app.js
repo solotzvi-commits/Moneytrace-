@@ -136,7 +136,7 @@ $('#backupInput').addEventListener('change',async e=>{
  const status=$('#cloudStatus'),form=$('#authForm'),email=$('#authEmail'),password=$('#authPassword');
  const gate=$('#loginGate'),gateForm=$('#loginGateForm'),gateEmail=$('#gateEmail'),gatePassword=$('#gatePassword'),gateStatus=$('#gateStatus'),gateSignup=$('#gateSignup'),mainApp=$('#mainApp'),mobileNav=$('#mainMobileNav');
  const gateGoogle=$('#gateGoogle'),gateDivider=gateGoogle?.previousElementSibling,gateFootnote=gateGoogle?.nextElementSibling?.nextElementSibling,gateTitle=gate.querySelector('h2'),gateIntro=gateTitle?.nextElementSibling;
- function showGate(message){gate.style.display='flex';mainApp.style.display='none';mobileNav.style.display='none';gateForm.hidden=false;if(gateGoogle)gateGoogle.hidden=false;if(gateDivider)gateDivider.hidden=false;if(gateFootnote)gateFootnote.hidden=false;if(gateTitle)gateTitle.textContent='ברוך הבא';if(gateIntro)gateIntro.textContent='התחבר או צור חשבון כדי להיכנס למרכז הפיננסי האישי שלך.';if(message)gateStatus.textContent=message}
+ function showGate(message){gate.style.display='flex';mainApp.style.display='none';mobileNav.style.display='none';gateForm.hidden=false;if(gateGoogle)gateGoogle.hidden=false;if(gateDivider)gateDivider.hidden=false;if(gateFootnote)gateFootnote.hidden=false;const passkeyButton=$('#gatePasskey');if(passkeyButton)passkeyButton.hidden=!window.MoneytracePasskeys?.isSupported();const useAnother=$('#gateUseAnotherAccount');if(useAnother)useAnother.hidden=!window.mtLockedUserId;if(gateTitle)gateTitle.textContent=window.mtLockedUserId?'אימות לפתיחת MONEYTRACE':'ברוך הבא';if(gateIntro)gateIntro.textContent=window.mtLockedUserId?'אמת את זהותך באמצעות מפתח הגישה או התחבר שוב בדרך הרגילה.':'התחבר או צור חשבון כדי להיכנס למרכז הפיננסי האישי שלך.';if(message)gateStatus.textContent=message}
  function showGateLoading(message='משלים את ההתחברות…'){gate.style.display='flex';mainApp.style.display='none';mobileNav.style.display='none';gateForm.hidden=true;if(gateGoogle)gateGoogle.hidden=true;if(gateDivider)gateDivider.hidden=true;if(gateFootnote)gateFootnote.hidden=true;if(gateTitle)gateTitle.textContent='רק רגע…';if(gateIntro)gateIntro.textContent='אנחנו מאמתים את החשבון וטוענים את הנתונים שלך.';gateStatus.textContent=message}
  function showApp(){gate.style.display='none';mainApp.style.display='';mobileNav.style.display=''}
  // Never flash the sign-in form while Supabase is restoring an existing OAuth session.
@@ -145,7 +145,7 @@ $('#backupInput').addEventListener('change',async e=>{
  // Persist the Supabase session so OAuth callbacks and installed PWAs can resume
  // after the browser returns from Google. Sign-out clears the stored session.
  const client=window.supabase.createClient(window.MONEYTRACE_SUPABASE_URL,window.MONEYTRACE_SUPABASE_PUBLISHABLE_KEY,{
-  auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce',storage:window.localStorage}
+  auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce',storage:window.localStorage,experimental:{passkey:true}}
  });
  window.mtSupabase=client;window.mtUser=null;window.mtCloudSyncEnabled=false;
  const logout=$('#authLogout'),submit=$('#authSubmit'),signup=$('#authSignup');
@@ -240,6 +240,8 @@ $('#backupInput').addEventListener('change',async e=>{
  }
  window.syncAll=syncAll;
  async function loadCloud(user){
+  if(window.mtLockedUserId&&window.mtLockedUserId!==user.id){gateStatus.textContent='יש לאמת את החשבון שנשאר מחובר במכשיר הזה. אפשר לבחור שימוש בחשבון אחר.';await client.auth.signOut();return}
+  if(window.mtLockedUserId===user.id)window.mtLockedUserId=null;
   if(window.mtLoadingUser===user.id)return;
   const generation=++cloudLoadGeneration;
   window.mtLoadingUser=user.id;window.mtCloudSyncEnabled=false;setSignedIn(user);
@@ -278,6 +280,8 @@ $('#backupInput').addEventListener('change',async e=>{
   return (action==='signup'?'ההרשמה נכשלה: ':'ההתחברות נכשלה: ')+message;
  }
  gateForm.addEventListener('submit',async e=>{e.preventDefault();if(!validGateEmail())return;const btn=$('#gateLogin');btn.disabled=true;gateStatus.textContent='מתחבר…';try{const {data,error}=await client.auth.signInWithPassword({email:gateEmail.value,password:gatePassword.value});if(error)throw error;if(data.user)await loadCloud(data.user)}catch(err){gateStatus.textContent=authMessage(err,'login')}finally{btn.disabled=false}});
+ $('#gatePasskey')?.addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;gateStatus.textContent='ממתין לאימות במכשיר…';try{const {data,error}=await window.MoneytracePasskeys.signIn(client);if(error)throw error;if(data?.user)await loadCloud(data.user)}catch(error){const code=error?.code||error?.error_code;gateStatus.textContent=code==='passkey_disabled'?'התחברות במפתח גישה עדיין לא הופעלה בשירות. אפשר להתחבר עם אימייל וסיסמה או Google.':error?.name==='NotAllowedError'?'האימות בוטל או שלא הושלם. אפשר לנסות שוב או להתחבר עם אימייל וסיסמה או Google.':'לא ניתן להתחבר עם מפתח הגישה כרגע. אפשר להשתמש באימייל וסיסמה או ב-Google.'}finally{button.disabled=false}});
+ $('#gateUseAnotherAccount')?.addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;try{const {error}=await client.auth.signOut();if(error)throw error;window.mtLockedUserId=null;setSignedIn(null);showGate('התנתקת. התחבר לחשבון אחר באמצעות אימייל וסיסמה או Google.')}catch{gateStatus.textContent='לא ניתן להתנתק כרגע. נסה שוב.'}finally{button.disabled=false}});
  gateSignup.addEventListener('click',async()=>{if(!validGateEmail())return;if(gatePassword.value.length<8){gatePassword.setCustomValidity('הסיסמה חייבת לכלול לפחות 8 תווים.');gatePassword.reportValidity();gatePassword.setCustomValidity('');gateStatus.textContent='הזן סיסמה של לפחות 8 תווים.';return}const btn=$('#gateSignup');btn.disabled=true;gateStatus.textContent='יוצר חשבון…';try{const {data,error}=await client.auth.signUp({email:gateEmail.value,password:gatePassword.value,options:{emailRedirectTo:'https://solotzvi-commits.github.io/Moneytrace-/'}});if(error)throw error;if(data.session&&data.user)await loadCloud(data.user);else gateStatus.textContent='נשלח אימייל אימות אם ניתן ליצור חשבון. בדוק את תיבת הדואר לפני ניסיון נוסף.'}catch(err){gateStatus.textContent=authMessage(err,'signup')}finally{btn.disabled=false}});
  const googleButton=$('#gateGoogle');
  googleButton?.addEventListener('click',async()=>{
@@ -322,6 +326,9 @@ $('#backupInput').addEventListener('change',async e=>{
    gateStatus.textContent='לא ניתן לאמת את ההתחברות כרגע. בדוק חיבור ונסה לרענן.';return;
   }
   if(data.session?.user){
+   if(window.MoneytracePasskeys?.isUnlockRequired(data.session.user.id)){
+    window.mtLockedUserId=data.session.user.id;setSignedIn(null);showGate('יש לאמת את זהותך כדי לפתוח את החשבון. אפשר להשתמש במפתח הגישה או להתחבר שוב באימייל ובסיסמה או ב-Google.');return;
+   }
    if(new URLSearchParams(location.search).has('reset-password')){
     await loadCloud(data.session.user);window.dispatchEvent(new Event('mt:password-recovery'));return;
    }
