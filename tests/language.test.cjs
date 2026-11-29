@@ -91,3 +91,15 @@ test('passkey security UI translates and keeps the selected document direction',
  h.api.setLanguage('he');
  assert.equal(h.html.dir,'rtl');
 });
+
+test('PWA and password visibility controls translate in English and Hebrew',()=>{
+ const h=createHarness();
+ h.api.setLanguage('en');
+ assert.equal(h.api.translate('התקנת MONEYTRACE'),'Install MONEYTRACE');
+ assert.equal(h.api.translate('הצגת סיסמה'),'Show password');
+ assert.equal(h.api.translate('הסתרת סיסמה'),'Hide password');
+ assert.equal(h.api.translate('התקנת MONEYTRACE ב-iPhone או iPad'),'Install MONEYTRACE on iPhone or iPad');
+ h.api.setLanguage('he');
+ assert.equal(h.api.translate('הצגת סיסמה'),'הצגת סיסמה');
+ assert.equal(h.html.dir,'rtl');
+});
