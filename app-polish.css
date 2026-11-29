@@ -35,17 +35,29 @@ body.business-workspace-active .mobile-nav,body.business-workspace-active #mainM
 @media(max-width:700px){#mainApp .main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}#mainApp .personal-analysis-grid{gap:12px}#mainApp .business-grid{gap:10px}#mainApp .business-section{padding:14px}#mainApp .section-intro{margin-bottom:16px}}
 @media(prefers-reduced-motion:reduce){#mainApp *,#mainApp *::before,#mainApp *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 
-/* Business cloud-sync visibility and recovery */
+/* Business sync state: match the actual persisted and acknowledged state. */
 #mainApp .business-sync-card{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px;padding:14px 16px;border:1px solid var(--mt-border);border-radius:15px;background:linear-gradient(120deg,rgba(23,36,56,.96),rgba(17,27,43,.96))}
-#mainApp .business-sync-indicator{width:10px;height:10px;flex:0 0 10px;border-radius:50%;background:#55d6a5;box-shadow:0 0 0 4px rgba(85,214,165,.12)}
+#mainApp .business-sync-indicator{width:10px;height:10px;flex:0 0 10px;border-radius:50%;background:#f1b86b;box-shadow:0 0 0 4px rgba(241,184,107,.12)}
+#mainApp .business-sync-card.is-synced .business-sync-indicator{background:#55d6a5;box-shadow:0 0 0 4px rgba(85,214,165,.12)}
+#mainApp .business-sync-card.is-conflict{border-color:rgba(241,126,134,.42);background:rgba(75,31,42,.28)}
+#mainApp .business-sync-card.is-conflict .business-sync-indicator{background:#f17e86;box-shadow:0 0 0 4px rgba(241,126,134,.14)}
 #mainApp .business-sync-copy{display:grid;gap:2px;min-width:180px;flex:1}
 #mainApp .business-sync-copy b{font-size:13px;color:var(--mt-text)}
 #mainApp .business-sync-copy small{font-size:11px;color:var(--mt-muted);line-height:1.5}
-#mainApp .business-sync-meta{font-size:10px;color:var(--mt-muted)}
-#mainApp .business-sync-card.is-conflict{border-color:rgba(241,126,134,.42);background:rgba(75,31,42,.28)}
-#mainApp .business-sync-card.is-conflict .business-sync-indicator,#mainApp .business-sync-card.is-paused .business-sync-indicator{background:#f1b86b;box-shadow:0 0 0 4px rgba(241,184,107,.12)}
-#mainApp .business-sync-card.is-conflict .business-sync-indicator{background:#f17e86;box-shadow:0 0 0 4px rgba(241,126,134,.14)}
 #mainApp .business-sync-actions{display:flex;gap:8px;flex-wrap:wrap}
 #mainApp .business-sync-actions button{border:1px solid var(--mt-border);border-radius:9px;padding:8px 11px;background:#1b2a3d;color:var(--mt-text);font-size:11px;cursor:pointer}
 #mainApp .business-sync-actions #bizUseCloudVersion{border-color:rgba(241,126,134,.35)}
+body.mt-light #mainApp .business-sync-card{background:#f8fafc}
+body.mt-light #mainApp .business-sync-actions button{background:#eef3f8;color:#334155;border-color:#cbd5e1}
 @media(max-width:700px){#mainApp .business-sync-actions{width:100%}#mainApp .business-sync-actions button{flex:1}}
+
+/* Make better use of wide desktop workspaces while preserving the tablet and mobile rules. */
+@media(min-width:1500px){
+ #mainApp .main{max-width:calc(100vw - 252px);padding-inline:clamp(38px,3vw,68px)}
+ #mainApp .content-grid{grid-template-columns:minmax(0,1.25fr) minmax(360px,.75fr);gap:20px}
+ #mainApp .stat-grid{gap:16px}
+ #mainApp .panel,#mainApp .personal-module{padding:24px}
+ #mainApp .business-dashboard-columns{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+ #mainApp .business-kpi-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+}
+@media(min-width:1900px){#mainApp .main{padding-inline:72px}#mainApp .content-grid{gap:24px}#mainApp .business-dashboard-columns{gap:22px}}

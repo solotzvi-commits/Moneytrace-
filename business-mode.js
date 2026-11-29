@@ -1,7 +1,7 @@
 /* MONEYTRACE Business Mode v1.0 — separate local business workspace. */
 (()=>{
 'use strict';
-const PROFILE=()=>`moneytrace_business_profile_v1_user_${window.mtUser?.id||'local'}`, STORE=()=>`moneytrace_business_data_v1_user_${window.mtUser?.id||'local'}`, PENDING=(userId=window.mtUser?.id)=>window.MTBusinessCloudSyncGuards?.pendingKey(userId)||`moneytrace_business_pending_sync_v1_user_${userId||'local'}`;
+const PROFILE=(userId=window.mtUser?.id)=>`moneytrace_business_profile_v1_user_${userId||'local'}`, STORE=(userId=window.mtUser?.id)=>`moneytrace_business_data_v1_user_${userId||'local'}`, PENDING=(userId=window.mtUser?.id)=>window.MTBusinessCloudSyncGuards?.pendingKey(userId)||`moneytrace_business_pending_sync_v1_user_${userId||'local'}`;
 const $=s=>document.querySelector(s), money=n=>(window.moneyTraceFormatCurrency?window.moneyTraceFormatCurrency(n):'₪'+Number(n||0).toLocaleString('he-IL',{minimumFractionDigits:0,maximumFractionDigits:2}));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>new Date().toISOString().slice(0,10), month=()=>today().slice(0,7);
@@ -20,14 +20,33 @@ const blank=()=>({customers:[],suppliers:[],supplierBills:[],products:[],invoice
 let profile=null,data=blank(),currentModule='dashboard';
 let initialized=false,cloudReady=false,cloudLoading=null,cloudLoadingUser=null,cloudGeneration=0,cloudRevision=0,cloudQueue=Promise.resolve(),cloudStatus='Local device storage',cloudConflict=false;
 function read(){try{profile=JSON.parse(localStorage.getItem(PROFILE())||'null')}catch{profile=null}try{data={...blank(),...JSON.parse(localStorage.getItem(STORE())||'{}')}}catch{data=blank()}if(profile){profile.modules=profile.modules||[];if(!profile.modules.includes('accounting'))profile.modules.push('accounting');}}
+function snapshotFor(userId=window.mtUser?.id){
+ if(userId===window.mtUser?.id)return JSON.parse(JSON.stringify({profile,data}));
+ try{return{profile:JSON.parse(localStorage.getItem(PROFILE(userId))||'null'),data:{...blank(),...JSON.parse(localStorage.getItem(STORE(userId))||'{}')}}}catch{return null}
+}
+function hasWorkspaceData(snapshot){return !!snapshot?.profile||Object.values(snapshot?.data||{}).some(value=>Array.isArray(value)&&value.length>0)}
+function persistPending(userId,snapshot,baseRevision=cloudRevision){
+ if(!userId||!snapshot)return null;
+ const guards=window.MTBusinessCloudSyncGuards,existing=guards?.parsePending(localStorage.getItem(PENDING(userId)));
+ const revision=existing?existing.baseRevision:baseRevision;
+ const pending=guards?.createPending(snapshot,revision)||{version:1,baseRevision:revision,snapshot};
+ try{localStorage.setItem(PENDING(userId),JSON.stringify(pending));return pending}catch(error){console.error('Could not preserve pending business snapshot',error);return null}
+}
 function save(){
  localStorage.setItem(PROFILE(),JSON.stringify(profile));
  localStorage.setItem(STORE(),JSON.stringify(data));
- if(cloudReady&&window.mtUser?.id&&window.mtSupabase)queueCloudSave();
+ const userId=window.mtUser?.id;
+ if(!userId||!window.mtSupabase)return;
+ const snapshot=snapshotFor(userId);persistPending(userId,snapshot,cloudRevision);
+ if(cloudReady&&!cloudConflict)queueCloudSave(snapshot);
+ else if(cloudConflict)cloudStatus='Conflict — local copy preserved';
+ else cloudStatus='Sync paused — local changes saved';
+ render();
 }
 function writeLocalSnapshot(){localStorage.setItem(PROFILE(),JSON.stringify(profile));localStorage.setItem(STORE(),JSON.stringify(data))}
-function queueCloudSave(){
+function queueCloudSave(snapshot=snapshotFor()){
  const userId=window.mtUser?.id;
+ if(!userId||!snapshot)return Promise.resolve();
  const generation=cloudGeneration;
  const operation={userId,generation};
  const isCurrent=()=>window.MTBusinessCloudSyncGuards
@@ -35,8 +54,8 @@ function queueCloudSave(){
   :generation===cloudGeneration&&window.mtUser?.id===userId;
  // Capture the original account's key now; never resolve it from the active account in a later catch.
  const pendingKey=PENDING(userId);
- const snapshot=JSON.parse(JSON.stringify({profile,data}));
- cloudStatus='Syncing…';if(currentModule==='dashboard')render();
+ persistPending(userId,snapshot,cloudRevision);
+ cloudStatus='Syncing…';render();
  cloudQueue=cloudQueue.then(async()=>{
   if(!cloudReady||!userId||!isCurrent())return;
   const client=window.mtSupabase;
@@ -54,24 +73,31 @@ function queueCloudSave(){
    // If the same account has been signed back in under a newer generation,
    // preserve the snapshot and force a reload instead of using a stale revision.
    if(window.mtUser?.id===userId){
-    try{localStorage.setItem(pendingKey,JSON.stringify(snapshot))}catch(storageError){console.error('Could not preserve stale business snapshot',storageError)}
+    persistPending(userId,snapshotFor(userId)||snapshot,cloudRevision);
     cloudReady=false;cloudConflict=true;cloudStatus='Conflict — unsynced local copy preserved';
-    toast('A previous business save completed during account recovery. Reload before continuing.');
+    render();
    }
    return;
   }
   cloudRevision=Number(result.data.revision);
-  cloudStatus='Synced to cloud';if(currentModule==='dashboard')render();
+  const guards=window.MTBusinessCloudSyncGuards,pending=guards?.parsePending(localStorage.getItem(pendingKey));
+  if(guards?.pendingMatches(pending,snapshot))localStorage.removeItem(pendingKey);
+  cloudConflict=false;
+  cloudStatus=guards?.parsePending(localStorage.getItem(pendingKey))?'Syncing…':'Synced to cloud';
+  render();
  }).catch(error=>{
   // Preserve the failed snapshot under the account that created it, even if that
   // account has since signed out. Do not change another account's sync state.
-  try{localStorage.setItem(pendingKey,JSON.stringify(snapshot))}catch(storageError){console.error('Could not preserve pending business snapshot',storageError)}
+  const latest=snapshotFor(userId),pending=window.MTBusinessCloudSyncGuards?.parsePending(localStorage.getItem(pendingKey));
+  if(latest)persistPending(userId,latest,pending?pending.baseRevision:cloudRevision);
   if(window.mtUser?.id!==userId){
    console.warn('MONEYTRACE preserved a stale account snapshot without changing the active workspace state');
    return;
   }
-  cloudReady=false;cloudConflict=true;cloudStatus='Conflict — unsynced local copy preserved';
-  if(currentModule==='dashboard')render();
+  cloudReady=false;
+  cloudConflict=/Workspace changed|duplicate|revision/i.test(String(error?.message||''))||error?.code==='23505';
+  cloudStatus=cloudConflict?'Conflict — unsynced local copy preserved':'Sync paused — local changes preserved';
+  render();
   console.error('MONEYTRACE business cloud sync failed',error);
   toast('Business data is saved on this device, but cloud sync paused. Reload before making more changes on another device.');
  });
@@ -87,37 +113,46 @@ async function hydrateCloud(){
  cloudLoadingUser=userId;
  cloudLoading=(async()=>{
   cloudReady=false;cloudStatus='Connecting to cloud…';
+  const guards=window.MTBusinessCloudSyncGuards,pendingRaw=localStorage.getItem(PENDING(userId)),pending=guards?.parsePending(pendingRaw);
+  if(pending){profile=pending.snapshot.profile||null;data={...blank(),...(pending.snapshot.data||{})};}
   try{
-   const pending=localStorage.getItem(PENDING());
-   if(pending){
-    const preserved=JSON.parse(pending);
-    profile=preserved.profile||null;data={...blank(),...(preserved.data||{})};
-    cloudConflict=true;cloudStatus='Conflict — unsynced local copy preserved';
-    return;
-   }
-   cloudConflict=false;
+   if(pendingRaw&&!pending){cloudConflict=true;cloudStatus='Conflict — unreadable local sync copy preserved';return}
    const {data:row,error}=await client.from('mt_business_workspace_data').select('payload,revision').eq('user_id',userId).maybeSingle();
    if(error)throw error;
    if(generation!==cloudGeneration||window.mtUser?.id!==userId)return;
+   const remoteRevision=Number(row?.revision||0);
+   if(pending){
+    cloudRevision=remoteRevision;
+    writeLocalSnapshot();
+    if(!guards?.canRetryPending(pending,remoteRevision)){
+     cloudConflict=true;cloudStatus='Conflict — unsynced local copy preserved';return;
+    }
+    cloudConflict=false;cloudReady=true;cloudStatus='Syncing…';queueCloudSave(pending.snapshot);return;
+   }
+   cloudConflict=false;
    if(row?.payload){
-    profile=row.payload.profile||null;
-    data={...blank(),...(row.payload.data||{})};
+    const remoteSnapshot={profile:row.payload.profile||null,data:{...blank(),...(row.payload.data||{})}},localSnapshot=snapshotFor(userId);
     cloudRevision=Number(row.revision||1);
+    if(hasWorkspaceData(localSnapshot)&&JSON.stringify(localSnapshot)!==JSON.stringify(remoteSnapshot)){
+     const legacyPending=guards?.createPending(localSnapshot,null)||{version:1,baseRevision:null,snapshot:localSnapshot};
+     localStorage.setItem(PENDING(userId),JSON.stringify(legacyPending));
+     cloudConflict=true;cloudStatus='Conflict — local and cloud copies preserved';return;
+    }
+    profile=remoteSnapshot.profile;
+    data=remoteSnapshot.data;
     writeLocalSnapshot();
    }else{
     cloudRevision=0;
     // Migrate only the local cache already scoped to this signed-in account.
     if(profile||Object.values(data).some(v=>Array.isArray(v)&&v.length)){
-     const {data:created,error:saveError}=await client.from('mt_business_workspace_data').insert({user_id:userId,payload:{profile,data},revision:1}).select('revision').single();
-     if(saveError)throw saveError;
-     if(generation!==cloudGeneration||window.mtUser?.id!==userId)return;
-     cloudRevision=Number(created.revision);
+     const snapshot=snapshotFor(userId);persistPending(userId,snapshot,0);
+     cloudReady=true;cloudStatus='Syncing…';queueCloudSave(snapshot);return;
     }
    }
    if(generation!==cloudGeneration||window.mtUser?.id!==userId)return;
-   cloudReady=true;cloudStatus='Synced to cloud';
+   cloudReady=true;cloudStatus=row?.payload?'Synced to cloud':'Ready to sync';
   }catch(error){
-   if(generation===cloudGeneration&&window.mtUser?.id===userId){cloudReady=false;cloudStatus='Cloud sync unavailable';console.error('MONEYTRACE business workspace could not load from cloud',error)}
+   if(generation===cloudGeneration&&window.mtUser?.id===userId){cloudReady=false;cloudConflict=false;cloudStatus=pending?'Sync paused — local changes preserved':'Cloud sync unavailable';console.error('MONEYTRACE business workspace could not load from cloud',error)}
   }finally{if(generation===cloudGeneration){cloudLoading=null;cloudLoadingUser=null}}
  })();
  return cloudLoading;
@@ -137,27 +172,40 @@ function productForm(){return `<form class="business-form" id="bizProduct"><h4>�
 function invoiceForm(){return `<form class="business-form" id="bizInvoice"><h4>＋ דרישת תשלום / טיוטת חשבונית</h4><label>לקוח<input name="customer" required placeholder="שם הלקוח"></label><label>תיאור השירות / המוצר<input name="title" required></label><div class="form-row"><label>סכום (₪)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>תאריך לתשלום<input name="due" type="date" value="${today()}" required></label></div><button class="secondary">יצירת דרישת תשלום</button><small class="business-muted">מסמך מעקב פנימי בלבד — אינו חשבונית מס/קבלה רשמית.</small></form>`}
 function listRows(items,empty,renderer){return items.length?`<div class="business-list">${items.map(renderer).join('')}</div>`:`<div class="business-empty">${empty}</div>`}
 function renderSyncStatus(){
- const state=cloudConflict?'conflict':cloudReady?'synced':(cloudStatus.includes('Connecting')||cloudStatus.includes('Syncing'))?'syncing':window.mtUser?.id?'paused':'local';
- const labels={conflict:['נדרש טיפול בסנכרון','נשמר עותק מקומי שלא סונכרן. אין לדרוס את נתוני הענן.'],synced:['מסונכרן לענן','השינויים העסקיים האחרונים נשמרו בחשבון שלך.'],syncing:['מתחבר לענן','בודקים את סביבת העסק שלך.'],paused:['הסנכרון מושהה','הנתונים נשמרים במכשיר עד לחידוש החיבור.'],local:['שמירה במכשיר זה בלבד','התחבר לחשבון כדי לסנכרן בין מכשירים.']};
+ const state=cloudConflict?'conflict':/Syncing|Connecting/.test(cloudStatus)?'syncing':cloudReady?(cloudStatus==='Ready to sync'?'ready':'synced'):window.mtUser?.id?'paused':'local';
+ const labels={conflict:['נדרש טיפול בסנכרון','יש עותק מקומי שלא סונכרן. שמור גיבוי לפני בחירת גרסה.'],syncing:['הסנכרון מתבצע','השינויים נשמרים במכשיר בזמן שליחת העדכון.'],synced:['מסונכרן לענן','העדכון האחרון אושר על ידי הענן.'],ready:['הסנכרון זמין','נתונים חדשים יועלו לאחר שמירת שינוי.'],paused:['הסנכרון מושהה','השינויים נשמרים במכשיר. אפשר לנסות להתחבר שוב.'],local:['נשמר במכשיר זה','נתוני העסק המקומיים אינם מסונכרנים לחשבון.']};
  const [title,detail]=labels[state];
- return '<section class="business-sync-card is-'+state+'" role="status" aria-live="polite"><div class="business-sync-indicator" aria-hidden="true"></div><div class="business-sync-copy"><b>'+title+'</b><small>'+detail+'</small></div>'+(state==='conflict'?'<div class="business-sync-actions"><button type="button" id="bizDownloadConflict">הורדת גיבוי</button><button type="button" id="bizUseCloudVersion">טעינת גרסת הענן</button></div>':'<span class="business-sync-meta">'+(state==='synced'?'☁ Cloud sync':'')+'</span>')+'</section>';
+ let actions='';
+ if(state==='conflict')actions='<button type="button" id="bizDownloadConflict">הורדת גיבוי מקומי</button><button type="button" id="bizKeepLocalVersion">השארת המכשיר והעלאה</button><button type="button" id="bizUseCloudVersion">טעינת גרסת הענן</button>';
+ else if(state==='paused')actions='<button type="button" id="bizRetrySync">ניסיון סנכרון חוזר</button>';
+ return '<section class="business-sync-card is-'+state+'" role="status" aria-live="polite"><span class="business-sync-indicator" aria-hidden="true"></span><div class="business-sync-copy"><b>'+title+'</b><small>'+detail+'</small></div>'+(actions?'<div class="business-sync-actions">'+actions+'</div>':'')+'</section>';
 }
-async function useCloudVersion(){
- const userId=window.mtUser?.id,client=window.mtSupabase;
- if(!userId||!client){toast('יש להתחבר לחשבון כדי לשחזר את גרסת הענן.');return}
- if(!confirm('פעולה זו תחליף את העותק המקומי בגרסה האחרונה שבענן. הורד תחילה גיבוי של העותק המקומי. להמשיך?'))return;
+async function retryCloudSync(){cloudStatus='Connecting to cloud…';render();await hydrateCloud();render()}
+async function keepLocalVersion(){
+ const userId=window.mtUser?.id,client=window.mtSupabase;if(!userId||!client)return;
+ if(!confirm('הורד תחילה גיבוי מקומי. להעלות את העותק שבמכשיר ולדרוס את הגרסה הנוכחית בענן?'))return;
  const generation=++cloudGeneration;cloudReady=false;cloudStatus='Connecting to cloud…';render();
  try{
+  await cloudQueue;
   const {data:row,error}=await client.from('mt_business_workspace_data').select('payload,revision').eq('user_id',userId).maybeSingle();
-  if(error)throw error;
+  if(error)throw error;if(generation!==cloudGeneration||window.mtUser?.id!==userId)return;
+  cloudRevision=Number(row?.revision||0);const snapshot=snapshotFor(userId);
+  const pending=window.MTBusinessCloudSyncGuards?.createPending(snapshot,cloudRevision)||{version:1,baseRevision:cloudRevision,snapshot};
+  localStorage.setItem(PENDING(userId),JSON.stringify(pending));cloudConflict=false;cloudReady=true;queueCloudSave(snapshot);render();
+ }catch(error){if(generation===cloudGeneration&&window.mtUser?.id===userId){cloudReady=false;cloudConflict=true;cloudStatus='Conflict — unsynced local copy preserved';render();toast(error.message||'לא ניתן לטעון את הגרסה העדכנית. העותק המקומי נשמר.')}}
+}
+async function useCloudVersion(){
+ const userId=window.mtUser?.id,client=window.mtSupabase;if(!userId||!client)return;
+ if(!confirm('הורד תחילה גיבוי מקומי. להחליף את העותק המקומי בגרסה הנוכחית שבענן?'))return;
+ const generation=++cloudGeneration;cloudReady=false;cloudStatus='Connecting to cloud…';render();
+ try{
+  await cloudQueue;
+  const {data:row,error}=await client.from('mt_business_workspace_data').select('payload,revision').eq('user_id',userId).maybeSingle();
+  if(error)throw error;if(generation!==cloudGeneration||window.mtUser?.id!==userId)return;
   if(!row?.payload)throw new Error('לא נמצאה גרסת ענן. העותק המקומי נשמר ללא שינוי.');
-  if(generation!==cloudGeneration||window.mtUser?.id!==userId)return;
-  localStorage.removeItem(PENDING(userId));
-  profile=row.payload.profile||null;data={...blank(),...(row.payload.data||{})};cloudRevision=Number(row.revision||1);
-  writeLocalSnapshot();cloudConflict=false;cloudReady=true;cloudStatus='Synced to cloud';render();toast('גרסת הענן נטענה בהצלחה.');
- }catch(error){
-  if(generation===cloudGeneration&&window.mtUser?.id===userId){cloudReady=false;cloudConflict=true;cloudStatus='Conflict — unsynced local copy preserved';render();toast(error.message||'לא ניתן לטעון את גרסת הענן. העותק המקומי נשמר.');}
- }
+  profile=row.payload.profile||null;data={...blank(),...(row.payload.data||{})};writeLocalSnapshot();
+  localStorage.removeItem(PENDING(userId));cloudRevision=Number(row.revision||1);cloudConflict=false;cloudReady=true;cloudStatus='Synced to cloud';render();toast('גרסת הענן נטענה.');
+ }catch(error){if(generation===cloudGeneration&&window.mtUser?.id===userId){cloudReady=false;cloudConflict=true;cloudStatus='Conflict — unsynced local copy preserved';render();toast(error.message||'לא ניתן לטעון את גרסת הענן. העותק המקומי נשמר.')}}
 }
 function renderDashboard(){
  const t=monthTotals(),openRows=data.invoices.filter(x=>x.status!=='paid'),open=sum(openRows,x=>+x.amount),overdue=openRows.filter(x=>x.due&&x.due<today()),dueSoon=openRows.filter(x=>x.due&&x.due>=today()&&x.due<=new Date(Date.now()+7*86400000).toISOString().slice(0,10)),low=data.products.filter(x=>x.stock<=x.reorder);
@@ -170,7 +218,7 @@ function renderDashboard(){
  const top=Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,3),max=Math.max(1,...top.map(x=>x[1]));
  const health=overdue.length?'דורש טיפול':low.length?'כדאי לבדוק מלאי':t.net<0?'מעקב נדרש':'נראה תקין';
  const healthText=overdue.length?overdue.length+' דרישות תשלום באיחור':low.length?low.length+' פריטי מלאי מתחת לנקודת החידוש':t.net<0?'ההוצאות החודש גבוהות מההכנסות':'אין כרגע התראות דחופות';
- return renderSyncStatus()+'<section class="business-finance-strip"><div class="business-finance-heading"><div><b>תמונת התחייבויות וגבייה</b><small>יתרות פתוחות — לא יתרת מזומן בבנק</small></div><span class="business-finance-note">מחושב מהרשומות שהוזנו</span></div><div class="business-finance-grid"><button type="button" data-biz-view="invoices"><small>לקוחות חייבים לנו</small><strong>'+money(open)+'</strong><span>'+openRows.length+' דרישות פתוחות · '+overdue.length+' באיחור</span></button><button type="button" data-biz-view="suppliers"><small>אנחנו חייבים לספקים</small><strong>'+money(payable)+'</strong><span>'+openBills.length+' חשבונות פתוחים · '+overdueBills.length+' באיחור</span></button><div><small>יתרה פתוחה נטו</small><strong class="'+(netOutstanding>=0?'business-positive':'business-negative')+'">'+money(netOutstanding)+'</strong><span>'+(netOutstanding>=0?'יותר כסף פתוח לגבייה':'יותר התחייבויות פתוחות')+'</span></div><div><small>לתשלום לספקים ב־7 ימים</small><strong>'+money(due7)+'</strong><span>'+billsDueSoon.length+' חשבונות ספק לתשלום</span></div></div><p class="business-finance-disclaimer">MONEYTRACE עדיין לא מחובר ליתרות בנק. הסכומים משקפים חשבוניות וחשבונות ספק שהוזנו, ולא יתרת מזומן זמינה או תחזית בנקאית מלאה.</p></section>'+ `<section class="business-dashboard-head"><div><span class="business-eyebrow">BUSINESS OVERVIEW</span><h3>שלום, ${esc(profile.name)}</h3><p>תמונת מצב עסקית · ${new Date().toLocaleDateString('he-IL',{month:'long',year:'numeric'})}</p></div><div class="business-health ${overdue.length||t.net<0?'warning':''}"><span></span><div><b>${health}</b><small>${esc(healthText)}</small></div></div></section>
+ return '<section class="business-finance-strip"><div class="business-finance-heading"><div><b>תמונת התחייבויות וגבייה</b><small>יתרות פתוחות — לא יתרת מזומן בבנק</small></div><span class="business-finance-note">מחושב מהרשומות שהוזנו</span></div><div class="business-finance-grid"><button type="button" data-biz-view="invoices"><small>לקוחות חייבים לנו</small><strong>'+money(open)+'</strong><span>'+openRows.length+' דרישות פתוחות · '+overdue.length+' באיחור</span></button><button type="button" data-biz-view="suppliers"><small>אנחנו חייבים לספקים</small><strong>'+money(payable)+'</strong><span>'+openBills.length+' חשבונות פתוחים · '+overdueBills.length+' באיחור</span></button><div><small>יתרה פתוחה נטו</small><strong class="'+(netOutstanding>=0?'business-positive':'business-negative')+'">'+money(netOutstanding)+'</strong><span>'+(netOutstanding>=0?'יותר כסף פתוח לגבייה':'יותר התחייבויות פתוחות')+'</span></div><div><small>לתשלום לספקים ב־7 ימים</small><strong>'+money(due7)+'</strong><span>'+billsDueSoon.length+' חשבונות ספק לתשלום</span></div></div><p class="business-finance-disclaimer">MONEYTRACE עדיין לא מחובר ליתרות בנק. הסכומים משקפים חשבוניות וחשבונות ספק שהוזנו, ולא יתרת מזומן זמינה או תחזית בנקאית מלאה.</p></section>'+ `<section class="business-dashboard-head"><div><span class="business-eyebrow">BUSINESS OVERVIEW</span><h3>שלום, ${esc(profile.name)}</h3><p>תמונת מצב עסקית · ${new Date().toLocaleDateString('he-IL',{month:'long',year:'numeric'})}</p></div><div class="business-health ${overdue.length||t.net<0?'warning':''}"><span></span><div><b>${health}</b><small>${esc(healthText)}</small></div></div></section>
  <div class="business-kpi-grid">${stat('הכנסות החודש',money(t.inc),'סך הכנסות שתועדו')}${stat('הוצאות החודש',money(t.out),'סך הוצאות שתועדו')}${stat('רווח תפעולי',money(t.net),t.net>=0?'לפני מס ועלויות חסרות':'הפסד לפי הנתונים שהוזנו')}${stat('כסף שטרם נגבה',money(open),openRows.length+' דרישות פתוחות')}</div>
  <section class="business-quick-actions"><div><b>פעולות מהירות</b><small>הפעולות הנפוצות בעסק</small></div><div class="business-quick-buttons"><button data-biz-view="invoices">＋ דרישת תשלום</button><button data-biz-view="customers">＋ לקוח חדש</button><button data-biz-view="dashboard" data-biz-action="new-entry">＋ תנועה עסקית</button><button data-biz-view="reports">↧ דוחות</button></div></section>
  <div class="business-dashboard-columns"><section class="business-section business-dashboard-card"><div class="business-card-title"><div><h3>גבייה ומעקב תשלומים</h3><p>מה דורש טיפול בימים הקרובים</p></div><button class="business-link" data-biz-view="invoices">לכל הגבייה ←</button></div><div class="business-collection-stats"><div><b>${money(open)}</b><small>פתוח לגבייה</small></div><div><b>${overdue.length}</b><small>באיחור</small></div><div><b>${dueSoon.length}</b><small>בשבוע הקרוב</small></div></div>${overdue.length?'<div class="business-alert business-alert-danger">יש דרישות תשלום באיחור. מומלץ ליצור קשר עם הלקוחות.</div>':openRows.length?'<div class="business-alert">יש יתרה פתוחה לגבייה. כדאי לעקוב אחרי מועדי התשלום.</div>':'<div class="business-empty">אין כרגע דרישות תשלום פתוחות.</div>'}${listRows(openRows.slice().sort((a,b)=>String(a.due).localeCompare(String(b.due))).slice(0,4),'כל דרישות התשלום סומנו כשולמו.',x=>`<div class="business-row"><div><b>${esc(x.customer)}</b><small>${esc(x.title)} · ${x.due&&x.due<today()?'באיחור · ': 'לתשלום · '}${esc(x.due||'ללא תאריך')}</small></div><strong>${money(x.amount)}</strong></div>`)}</section>
@@ -242,8 +290,8 @@ function renderAccounting(){
  return '<section class="business-section"><div class="business-card-title"><div><h3>הנהלת חשבונות כפולה</h3><p>יומן פקודות, מאזן בוחן, רווח והפסד ומאזן. כל פקודה חייבת להיות מאוזנת.</p></div></div><div class="business-grid">'+stat('הכנסות חשבונאיות',fmt(summary.profitAndLoss.income)) + stat('הוצאות חשבונאיות',fmt(summary.profitAndLoss.expenses))+stat('רווח / הפסד',fmt(summary.profitAndLoss.net))+stat('תנועת מזומן נטו',fmt(summary.cashMovement))+'</div><div class="business-alert '+(summary.isBalanced?'':'business-alert-danger')+'">'+(summary.isBalanced?'המאזן מאוזן לפי הפקודות שנרשמו.':'נמצאה אי-התאמה במאזן. יש לבדוק את הפקודות.')+' זהו רישום ניהולי בלבד ואינו אישור חשבונאי או מס.</div><div class="business-forms"><form class="business-form" id="bizJournal"><h4>＋ רישום פקודת יומן</h4><label>תאריך<input name="date" type="date" value="'+today()+'" required></label><label>תיאור הפקודה<input name="memo" required placeholder="למשל: מכירה שהתקבלה בבנק"></label><label>חשבון חובה<select name="debitAccount">'+opts+'</select></label><label>חשבון זכות<select name="creditAccount">'+opts.replace('value="1000"','value="1000"')+'</select></label><label>סכום (₪)<input name="amount" type="number" min="0.01" step="0.01" required></label><button class="primary">בדיקה ושמירת פקודה מאוזנת</button><small class="business-muted">כל פקודה נשמרת ביומן. אין מחיקה או שינוי של פקודה לאחר רישומה.</small></form><div class="business-form"><h4>דוחות חשבונאיים</h4><div class="business-mini-metrics"><div><span>נכסים</span><b>'+fmt(summary.balanceSheet.assets)+'</b></div><div><span>התחייבויות</span><b>'+fmt(summary.balanceSheet.liabilities)+'</b></div><div><span>הון עצמי כולל רווח תקופתי</span><b>'+fmt(summary.balanceSheet.equity)+'</b></div><div><span>הפרש מאזן</span><b>'+fmt(summary.balanceSheet.difference)+'</b></div></div><button class="secondary" id="bizAccountingExport">ייצוא דוחות חשבונאיים (CSV)</button></div></div><div class="business-section"><h3>מאזן בוחן</h3><div class="business-table-wrap"><table><thead><tr><th>קוד</th><th>חשבון</th><th>חובה</th><th>זכות</th><th>יתרה</th></tr></thead><tbody>'+trial+'</tbody></table></div></div><div class="business-section"><h3>פקודות אחרונות</h3>'+(rows||'<div class="business-empty">עדיין לא נרשמו פקודות יומן.</div>')+'</div><small class="business-muted">הנתונים נשמרים כרגע מקומית במכשיר זה. יש לגבות ולסנכרן אותם לפני שימוש עסקי אמיתי. MONEYTRACE אינו מפיק דוחות סטטוטוריים ואינו מגיש דיווחי מס.</small></section>';
 }
 function moduleSection(key){return ({dashboard:renderDashboard,accounting:renderAccounting,customers:renderCustomers,suppliers:renderSuppliers,invoices:renderInvoices,inventory:renderInventory,staff:renderStaff,special:renderSpecial,cashflow:renderCashflow,profit:renderProfit,tax:renderTax,reports:renderReports,ai:renderAI})[key]?.()||''}
-function renderSettings(){return `<section class="business-section"><h3>התאמת סביבת העסק</h3><p>בחר אילו כלים להציג. אפשר להפעיל או לכבות מודולים בכל עת.</p><div class="business-settings">${MODULES.map(([k,n])=>`<label><input type="checkbox" data-biz-module="${k}" ${active(k)?'checked':''}>${n}</label>`).join('')}</div><div class="business-actions" style="margin-top:14px"><button id="bizEditProfile">שינוי סוג העסק / פרטים</button><button id="bizReset">איפוס סביבת העסק</button></div><small class="business-muted">הנתונים העסקיים נשמרים בנפרד מהתנועות האישיות. סטטוס סנכרון: ${esc(cloudStatus)}. הנתונים העסקיים נשמרים בחשבון שלך כאשר החיבור זמין.</small>${cloudConflict?'<button type="button" id="bizDownloadConflict">הורדת גיבוי של הנתונים שלא סונכרנו</button>':''}</section>`}
-function render(){const root=$('#businessRoot');if(!root)return;if(!profile){root.innerHTML=onboarding();return}const t=TYPES[profile.type]||TYPES.other;const available=MODULES.filter(([k])=>active(k));if(!available.some(([k])=>k===currentModule))currentModule=available[0]?.[0]||'dashboard';const nav=available.map(([k,n])=>`<button type="button" class="business-tab ${currentModule===k?'active':''}" data-biz-view="${k}">${n}</button>`).join('');root.innerHTML=`<div class="business-hero"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap"><div><span class="business-chip">Business Mode</span><h2>${esc(profile.name)} · ${t.name}</h2><p>${t.desc}. סביבת העסק שלך מופרדת מהמרחב האישי.</p></div><button class="secondary" id="bizEditProfile">⚙ פרטי העסק</button></div></div><nav class="business-tabs" aria-label="ניווט עסקי">${nav}<button type="button" class="business-tab ${currentModule==='settings'?'active':''}" data-biz-view="settings">⚙ הגדרות</button></nav><div class="business-page">${currentModule==='settings'?renderSettings():moduleSection(currentModule)}</div>`}
+function renderSettings(){return `<section class="business-section"><h3>התאמת סביבת העסק</h3><p>בחר אילו כלים להציג. אפשר להפעיל או לכבות מודולים בכל עת.</p><div class="business-settings">${MODULES.map(([k,n])=>`<label><input type="checkbox" data-biz-module="${k}" ${active(k)?'checked':''}>${n}</label>`).join('')}</div><div class="business-actions" style="margin-top:14px"><button id="bizEditProfile">שינוי סוג העסק / פרטים</button><button id="bizReset">איפוס סביבת העסק</button></div><small class="business-muted">הנתונים העסקיים נשמרים בנפרד מהתנועות האישיות. מצב הסנכרון מוצג בראש סביבת העסק; שינויים שלא אושרו על ידי הענן נשארים מסומנים במכשיר.</small></section>`}
+function render(){const root=$('#businessRoot');if(!root)return;if(!profile){root.innerHTML=renderSyncStatus()+onboarding();return}const t=TYPES[profile.type]||TYPES.other;const available=MODULES.filter(([k])=>active(k));if(!available.some(([k])=>k===currentModule))currentModule=available[0]?.[0]||'dashboard';const nav=available.map(([k,n])=>`<button type="button" class="business-tab ${currentModule===k?'active':''}" data-biz-view="${k}">${n}</button>`).join('');root.innerHTML=renderSyncStatus()+`<div class="business-hero"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap"><div><span class="business-chip">Business Mode</span><h2>${esc(profile.name)} · ${t.name}</h2><p>${t.desc}. סביבת העסק שלך מופרדת מהמרחב האישי.</p></div><button class="secondary" id="bizEditProfile">⚙ פרטי העסק</button></div></div><nav class="business-tabs" aria-label="ניווט עסקי">${nav}<button type="button" class="business-tab ${currentModule==='settings'?'active':''}" data-biz-view="settings">⚙ הגדרות</button></nav><div class="business-page">${currentModule==='settings'?renderSettings():moduleSection(currentModule)}</div>`}
 async function initialize(){
  if(!initialized){initialized=true;read();}
  if(window.mtUser?.id&&window.mtSupabase&&!cloudReady){
@@ -278,7 +326,8 @@ if(f.id==='bizSpecial'){e.preventDefault();const v=Object.fromEntries(new FormDa
 if(f.id==='bizVat'){e.preventDefault();profile.vat=+new FormData(f).get('vat');save();render();toast('שיעור המע״מ עודכן')}
 if(f.id==='bizAsk'){e.preventDefault();const q=new FormData(f).get('question'),t=monthTotals(),open=data.invoices.filter(x=>x.status!=='paid'),low=data.products.filter(x=>x.stock<=x.reorder);const ans=`${profile.name}: החודש תועדו הכנסות של ${money(t.inc)}, הוצאות של ${money(t.out)} ורווח תפעולי של ${money(t.net)}. יש ${open.length} דרישות תשלום פתוחות ו-${low.length} פריטים במלאי שדורשים בדיקה. השאלה שלך: "${q}". כדי לקבל המלצה מדויקת יותר, הוסף תנועות, לקוחות ומוצרים מלאים.`;f.querySelector('#bizAnswer').textContent=ans}
 });
+document.addEventListener('click',e=>{if(e.target.closest('#bizRetrySync')){retryCloudSync();return}if(e.target.closest('#bizKeepLocalVersion')){keepLocalVersion();return}if(e.target.closest('#bizUseCloudVersion')){useCloudVersion();return}});
 document.addEventListener('input',e=>{if(e.target.id!=='bizCustomerSearch')return;const q=e.target.value.trim().toLocaleLowerCase('he');document.querySelectorAll('[data-customer-search]').forEach(row=>{row.style.display=row.dataset.customerSearch.includes(q)?'':'none'})});
 document.addEventListener('change',e=>{const cb=e.target.closest('[data-biz-module]');if(!cb||!profile)return;const k=cb.dataset.bizModule;profile.modules=profile.modules||[];profile.modules=cb.checked?[...new Set([...profile.modules,k])]:profile.modules.filter(x=>x!==k);save();render()});
-document.addEventListener('click',e=>{if(!profile)return;const historyBtn=e.target.closest('[data-biz-customer-history]');if(historyBtn){const panel=$('#bizCustomerHistory-'+historyBtn.dataset.bizCustomerHistory);if(panel){panel.classList.toggle('hidden');historyBtn.textContent=panel.classList.contains('hidden')?'היסטוריית תשלומים':'הסתרת היסטוריה'}return;}const tab=e.target.closest('[data-biz-view]');if(tab){if(tab.dataset.bizAction==='new-entry'){currentModule='dashboard';render();setTimeout(()=>$('#bizEntry')?.scrollIntoView({behavior:'smooth',block:'center'}),50);return;}currentModule=tab.dataset.bizView;render();return;}const reverse=e.target.closest('[data-biz-reverse]');if(reverse){const original=(data.accountingJournal||[]).find(x=>String(x.id)===reverse.dataset.bizReverse);if(!original)return;const reason=prompt('מה סיבת ביטול הפקודה?');if(!reason||!reason.trim())return;try{const reversal=window.MTBusinessAccounting.reverseJournal(original,reason.trim());data.accountingJournal.push(reversal);original.reversedBy=reversal.id;window.MTBusinessAccounting.validateJournalSet(data.accountingJournal);save();render();toast('נוצרה פקודת ביטול נגדית; המקור נשמר')}catch(err){toast(err.message||'לא ניתן לבטל את הפקודה')}return;}const supplierPaid=e.target.closest('[data-biz-supplier-paid]');if(supplierPaid){data.supplierBills=data.supplierBills||[];const bill=data.supplierBills.find(x=>x.id===supplierPaid.dataset.bizSupplierPaid);if(!bill||bill.status==='paid')return;const supplier=data.suppliers.find(x=>x.id===bill.supplierId);if(!supplier){toast('הספק לא נמצא. לא נרשמה הוצאה.');return}const entryId=crypto.randomUUID?.()||String(Date.now());data.entries.push({id:entryId,kind:'expense',title:'תשלום לספק: '+supplier.name+' — '+bill.title,category:bill.category||'ספקים',amount:Number(bill.amount),date:today(),supplierId:supplier.id,supplierBillId:bill.id,createdAt:new Date().toISOString()});bill.status='paid';bill.paidAt=today();bill.expenseEntryId=entryId;save();render();toast('התשלום סומן ושויך כהוצאה בפועל');return;}const paid=e.target.closest('[data-biz-paid]');if(paid){const x=data.invoices.find(x=>x.id===paid.dataset.bizPaid);if(x)x.status='paid';save();render();toast('הדרישה סומנה כשולמה');return}const stock=e.target.closest('[data-biz-stock]');if(stock){const x=data.products.find(x=>x.id===stock.dataset.bizStock);if(x)x.stock=Math.max(0,x.stock+(+stock.dataset.delta));save();render();return}const del=e.target.closest('[data-biz-delete]');if(del){const key={customer:'customers',supplier:'suppliers',product:'products',invoice:'invoices',special:'special',supplierBill:'supplierBills'}[del.dataset.bizDelete];if(key){if(key==='suppliers'&&(data.supplierBills||[]).some(x=>x.supplierId===del.dataset.id)){toast('לא ניתן למחוק ספק עם חשבונות רשומים. מחק תחילה חשבונות פתוחים או השאר את הספק בארכיון.');return}if(key==='supplierBills'&&(data.supplierBills||[]).some(x=>x.id===del.dataset.id&&x.status==='paid')){toast('חשבון ששולם נשמר כחלק מהיסטוריית ההוצאות.');return}data[key]=data[key].filter(x=>x.id!==del.dataset.id);save();render();toast('הרשומה נמחקה')}return}if(e.target.closest('#bizDownloadConflict')){const snapshot={profile,data,exportedAt:new Date().toISOString(),note:'Unsynced local Business Mode snapshot. Review this backup before choosing the cloud version.'};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'}));a.download='moneytrace-business-unsynced-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('גיבוי הנתונים המקומי הורד');return}if(e.target.closest('#bizUseCloudVersion')){useCloudVersion();return}if(e.target.closest('#bizAccountingExport')){const A=window.MTBusinessAccounting,s=A.summarize(data.accountingJournal||[]),rows=[['Report','Account code','Account','Debit','Credit','Balance'],...s.trialBalance.map(a=>['Trial balance',a.code,a.name,a.debit,a.credit,a.balance]),['Profit and loss','','Income',s.profitAndLoss.income,'',''],['Profit and loss','','Expenses',s.profitAndLoss.expenses,'',''],['Profit and loss','','Net profit',s.profitAndLoss.net,'',''],['Balance sheet','','Assets',s.balanceSheet.assets,'',''],['Balance sheet','','Liabilities',s.balanceSheet.liabilities,'',''],['Balance sheet','','Equity',s.balanceSheet.equity,'','']];const csv='\\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='moneytrace-accounting-reports.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('הדוחות החשבונאיים יוצאו');return}if(e.target.closest('#bizEditProfile')){const r=$('#businessRoot');r.innerHTML=onboarding();const f=$('#bizSetup');f.elements.name.value=profile.name;f.elements.vat.value=profile.vat;f.querySelector(`[value="${profile.type}"]`).checked=true;return}if(e.target.closest('#bizReset')){if(confirm('לאפס את סביבת העסק? הנתונים העסקיים המקומיים והעותק בענן יימחקו.')){if(window.mtUser?.id&&!cloudReady){toast('הסנכרון העסקי אינו זמין כרגע. הנתונים לא אופסו כדי למנוע אובדן או חזרה של מידע.');return}profile=null;data=blank();save();render();toast('סביבת העסק אופסה')}return}if(e.target.closest('#bizExport')){const rows=[['תאריך','סוג','תיאור','קטגוריה','סכום'],...data.entries.map(x=>[x.date,x.kind,x.title,x.category,x.amount])];const csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='moneytrace-business-report.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('הדוח העסקי הורד');return}});
+document.addEventListener('click',e=>{if(!profile)return;const historyBtn=e.target.closest('[data-biz-customer-history]');if(historyBtn){const panel=$('#bizCustomerHistory-'+historyBtn.dataset.bizCustomerHistory);if(panel){panel.classList.toggle('hidden');historyBtn.textContent=panel.classList.contains('hidden')?'היסטוריית תשלומים':'הסתרת היסטוריה'}return;}const tab=e.target.closest('[data-biz-view]');if(tab){if(tab.dataset.bizAction==='new-entry'){currentModule='dashboard';render();setTimeout(()=>$('#bizEntry')?.scrollIntoView({behavior:'smooth',block:'center'}),50);return;}currentModule=tab.dataset.bizView;render();return;}const reverse=e.target.closest('[data-biz-reverse]');if(reverse){const original=(data.accountingJournal||[]).find(x=>String(x.id)===reverse.dataset.bizReverse);if(!original)return;const reason=prompt('מה סיבת ביטול הפקודה?');if(!reason||!reason.trim())return;try{const reversal=window.MTBusinessAccounting.reverseJournal(original,reason.trim());data.accountingJournal.push(reversal);original.reversedBy=reversal.id;window.MTBusinessAccounting.validateJournalSet(data.accountingJournal);save();render();toast('נוצרה פקודת ביטול נגדית; המקור נשמר')}catch(err){toast(err.message||'לא ניתן לבטל את הפקודה')}return;}const supplierPaid=e.target.closest('[data-biz-supplier-paid]');if(supplierPaid){data.supplierBills=data.supplierBills||[];const bill=data.supplierBills.find(x=>x.id===supplierPaid.dataset.bizSupplierPaid);if(!bill||bill.status==='paid')return;const supplier=data.suppliers.find(x=>x.id===bill.supplierId);if(!supplier){toast('הספק לא נמצא. לא נרשמה הוצאה.');return}const entryId=crypto.randomUUID?.()||String(Date.now());data.entries.push({id:entryId,kind:'expense',title:'תשלום לספק: '+supplier.name+' — '+bill.title,category:bill.category||'ספקים',amount:Number(bill.amount),date:today(),supplierId:supplier.id,supplierBillId:bill.id,createdAt:new Date().toISOString()});bill.status='paid';bill.paidAt=today();bill.expenseEntryId=entryId;save();render();toast('התשלום סומן ושויך כהוצאה בפועל');return;}const paid=e.target.closest('[data-biz-paid]');if(paid){const x=data.invoices.find(x=>x.id===paid.dataset.bizPaid);if(x)x.status='paid';save();render();toast('הדרישה סומנה כשולמה');return}const stock=e.target.closest('[data-biz-stock]');if(stock){const x=data.products.find(x=>x.id===stock.dataset.bizStock);if(x)x.stock=Math.max(0,x.stock+(+stock.dataset.delta));save();render();return}const del=e.target.closest('[data-biz-delete]');if(del){const key={customer:'customers',supplier:'suppliers',product:'products',invoice:'invoices',special:'special',supplierBill:'supplierBills'}[del.dataset.bizDelete];if(key){if(key==='suppliers'&&(data.supplierBills||[]).some(x=>x.supplierId===del.dataset.id)){toast('לא ניתן למחוק ספק עם חשבונות רשומים. מחק תחילה חשבונות פתוחים או השאר את הספק בארכיון.');return}if(key==='supplierBills'&&(data.supplierBills||[]).some(x=>x.id===del.dataset.id&&x.status==='paid')){toast('חשבון ששולם נשמר כחלק מהיסטוריית ההוצאות.');return}data[key]=data[key].filter(x=>x.id!==del.dataset.id);save();render();toast('הרשומה נמחקה')}return}if(e.target.closest('#bizDownloadConflict')){const snapshot={profile,data,exportedAt:new Date().toISOString(),note:'Unsynced local Business Mode snapshot. Do not overwrite cloud data until reviewed.'};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'}));a.download='moneytrace-business-unsynced-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('גיבוי הנתונים המקומי הורד');return}if(e.target.closest('#bizAccountingExport')){const A=window.MTBusinessAccounting,s=A.summarize(data.accountingJournal||[]),rows=[['Report','Account code','Account','Debit','Credit','Balance'],...s.trialBalance.map(a=>['Trial balance',a.code,a.name,a.debit,a.credit,a.balance]),['Profit and loss','','Income',s.profitAndLoss.income,'',''],['Profit and loss','','Expenses',s.profitAndLoss.expenses,'',''],['Profit and loss','','Net profit',s.profitAndLoss.net,'',''],['Balance sheet','','Assets',s.balanceSheet.assets,'',''],['Balance sheet','','Liabilities',s.balanceSheet.liabilities,'',''],['Balance sheet','','Equity',s.balanceSheet.equity,'','']];const csv=window.MoneytraceCsv.encode(rows);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='moneytrace-accounting-reports.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('הדוחות החשבונאיים יוצאו');return}if(e.target.closest('#bizEditProfile')){const r=$('#businessRoot');r.innerHTML=onboarding();const f=$('#bizSetup');f.elements.name.value=profile.name;f.elements.vat.value=profile.vat;f.querySelector(`[value="${profile.type}"]`).checked=true;return}if(e.target.closest('#bizReset')){if(confirm('לאפס את סביבת העסק? הנתונים העסקיים המקומיים והעותק בענן יימחקו.')){if(window.mtUser?.id&&!cloudReady){toast('הסנכרון העסקי אינו זמין כרגע. הנתונים לא אופסו כדי למנוע אובדן או חזרה של מידע.');return}profile=null;data=blank();save();render();toast('סביבת העסק אופסה')}return}if(e.target.closest('#bizExport')){const rows=[['תאריך','סוג','תיאור','קטגוריה','סכום'],...data.entries.map(x=>[x.date,x.kind,x.title,x.category,x.amount])];const csv=window.MoneytraceCsv.encode(rows);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='moneytrace-business-report.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('הדוח העסקי הורד');return}});
 })();

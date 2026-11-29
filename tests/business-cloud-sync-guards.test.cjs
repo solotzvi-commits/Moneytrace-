@@ -30,3 +30,31 @@ test('same account with a new generation is still the same owner but not the sam
  assert.equal(guards.isCurrent(operation,active),false);
  assert.equal(guards.sameAccount(operation,{userId:'account-b',generation:8}),false);
 });
+
+test('failed business snapshots carry the cloud revision they were based on',()=>{
+ const snapshot={profile:{name:'A'},data:{entries:[{id:'local-1'}]}};
+ const pending=guards.createPending(snapshot,4);
+ assert.equal(pending.baseRevision,4);
+ assert.equal(guards.pendingMatches(pending,snapshot),true);
+ assert.equal(guards.canRetryPending(pending,4),true);
+ assert.equal(guards.canRetryPending(pending,5),false);
+});
+
+test('legacy pending snapshots without a base revision require conflict recovery',()=>{
+ const old={profile:{name:'A'},data:{entries:[{id:'local-1'}]}};
+ const pending=guards.parsePending(JSON.stringify(old));
+ assert.equal(pending.version,0);
+ assert.equal(pending.baseRevision,null);
+ assert.equal(guards.canRetryPending(pending,0),false);
+ assert.deepEqual(pending.snapshot,old);
+});
+
+test('business saves persist the latest snapshot before uploading and only clear the matching snapshot after success',()=>{
+ const fs=require('node:fs'),source=fs.readFileSync(require.resolve('../business-mode.js'),'utf8');
+ const save=source.slice(source.indexOf('function save(){'),source.indexOf('function writeLocalSnapshot'));
+ const queue=source.slice(source.indexOf('function queueCloudSave'),source.indexOf('async function hydrateCloud'));
+ assert.ok(save.indexOf('persistPending(userId,snapshot,cloudRevision)')<save.indexOf('queueCloudSave(snapshot)'));
+ assert.match(queue,/pendingMatches\(pending,snapshot\)/);
+ assert.match(queue,/const latest=snapshotFor\(userId\)/);
+ assert.match(source,/canRetryPending\(pending,remoteRevision\)/);
+});

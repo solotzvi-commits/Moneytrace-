@@ -15,5 +15,17 @@
  function isCurrent(operation,active){
   return sameAccount(operation,active)&&operation.generation===active.generation;
  }
- return Object.freeze({pendingKey,sameAccount,isCurrent});
+ function parsePending(raw){
+  if(!raw)return null;
+  try{
+   const parsed=JSON.parse(raw);
+   if(parsed?.version===1&&parsed.snapshot&&typeof parsed.snapshot==='object')return parsed;
+   if(parsed&&typeof parsed==='object'&&('profile'in parsed||'data'in parsed))return{version:0,baseRevision:null,snapshot:parsed};
+  }catch{}
+  return null;
+ }
+ function createPending(snapshot,baseRevision){return{version:1,baseRevision:baseRevision!==null&&baseRevision!==undefined&&Number.isInteger(Number(baseRevision))?Number(baseRevision):null,snapshot:JSON.parse(JSON.stringify(snapshot))}}
+ function pendingMatches(pending,snapshot){return !!pending&&JSON.stringify(pending.snapshot)===JSON.stringify(snapshot)}
+ function canRetryPending(pending,remoteRevision){return !!pending&&pending.baseRevision!==null&&Number(pending.baseRevision)===Number(remoteRevision)}
+ return Object.freeze({pendingKey,sameAccount,isCurrent,parsePending,createPending,pendingMatches,canRetryPending});
 });
