@@ -61,3 +61,14 @@ body.mt-light #mainApp .business-sync-actions button{background:#eef3f8;color:#3
  #mainApp .business-kpi-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 }
 @media(min-width:1900px){#mainApp .main{padding-inline:72px}#mainApp .content-grid{gap:24px}#mainApp .business-dashboard-columns{gap:22px}}
+
+/* English switches document flow and the fixed desktop shell to left-to-right. */
+html[dir="ltr"] body{direction:ltr}
+html[dir="ltr"] #mainApp .sidebar{right:auto;left:0;border-left:0;border-right:1px solid var(--line)}
+html[dir="ltr"] #mainApp .main{margin-right:0;margin-left:252px}
+html[dir="ltr"] .nav-item,html[dir="ltr"] .profile-menu button,html[dir="ltr"] .workspace-options button,html[dir="ltr"] .business-type,html[dir="ltr"] #businessRoot .business-finance-grid>div,html[dir="ltr"] #businessRoot .business-finance-grid>button{text-align:left}
+html[dir="ltr"] .profile-menu{left:auto;right:24px}
+html[dir="ltr"] .modal-close{left:auto;right:16px}
+html[dir="ltr"] .settings-card{text-align:left}
+html[dir="ltr"] .sidebar-bottom{text-align:left}
+@media(max-width:700px){html[dir="ltr"] #mainApp .sidebar{left:auto;right:auto;border-right:0}html[dir="ltr"] #mainApp .main{margin-left:0}html[dir="ltr"] .profile-menu{right:12px}}
