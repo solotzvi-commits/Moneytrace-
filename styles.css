@@ -469,3 +469,23 @@ body.mt-light .mobile-more-link{background:#f8fafc;border-color:#dce3ec;color:#2
 @media(max-width:600px){#businessRoot .business-finance-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#businessRoot .business-finance-heading{align-items:flex-start;flex-direction:column}}
 body.mt-light #businessRoot .business-finance-strip{background:#fff}
 body.mt-light #businessRoot .business-finance-grid>div,body.mt-light #businessRoot .business-finance-grid>button{background:#f7f9fc}
+.install-app-button{margin-top:5px!important;border:1px solid #2a6551!important;background:#17352f!important;color:#a6f0d1!important;text-align:center!important;font-weight:700!important}
+.install-app-status{margin:6px 10px;color:#9ccab9;font-size:12px;line-height:1.5}
+.password-field{position:relative;display:block;width:100%;min-width:0}
+.password-field>input{width:100%;padding-inline-end:46px!important}
+.password-visibility-toggle{position:absolute;inset-inline-end:5px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:9px;background:transparent;color:#9eacc0;cursor:pointer}
+.password-visibility-toggle:hover{background:#1b2a3d;color:#a6f0d1}
+.password-visibility-toggle:focus-visible{outline:2px solid #6ee7b7;outline-offset:1px}
+.password-visibility-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.install-help-dialog{width:min(92vw,420px);border:1px solid #34445d;border-radius:18px;padding:24px;background:#121d2c;color:#f2f5fb;box-shadow:0 22px 75px #000b}
+.install-help-dialog::backdrop{background:#030711c9}
+.install-help-dialog h2{margin:0 0 12px;font-size:19px}
+.install-help-dialog p{color:#c1cbd9;line-height:1.7;font-size:14px}
+.install-help-dialog button{width:100%;margin-top:8px}
+body.mt-light .install-help-dialog{background:#fff;color:#182334;border-color:#dce3ec}
+body.mt-light .install-help-dialog p{color:#475569}
+.install-app-button[hidden]{display:none!important}
+.install-app-button{width:100%;padding:12px 14px;border-radius:11px;font:600 13px 'Heebo',sans-serif;cursor:pointer}
+.install-app-status{text-align:center}
+body.mt-light .install-app-button{background:#ecfdf5!important;border-color:#a7dfc8!important;color:#16634a!important}
+body.mt-light .install-app-status{color:#287554}
