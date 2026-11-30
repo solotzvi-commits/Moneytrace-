@@ -763,7 +763,23 @@ function renderAccounting(){
 }
 function moduleSection(key){return ({dashboard:renderDashboard,accounting:renderAccounting,customers:renderCustomers,suppliers:renderSuppliers,invoices:renderInvoices,inventory:renderInventory,staff:renderStaff,special:renderSpecial,cashflow:renderCashflow,profit:renderProfit,tax:renderTax,reports:renderReports,ai:renderAI})[key]?.()||''}
 function renderSettings(){return `<section class="business-section"><h3>התאמת סביבת העסק</h3><p>בחר אילו כלים להציג. אפשר להפעיל או לכבות מודולים בכל עת.</p><div class="business-settings">${MODULES.map(([k,n])=>`<label><input type="checkbox" data-biz-module="${k}" ${active(k)?'checked':''}>${n}</label>`).join('')}</div><div class="business-actions" style="margin-top:14px"><button id="bizEditProfile">שינוי סוג העסק / פרטים</button><button id="bizReset">איפוס סביבת העסק</button></div><small class="business-muted">הנתונים העסקיים נשמרים בנפרד מהתנועות האישיות. מצב הסנכרון מוצג בראש סביבת העסק; שינויים שלא אושרו על ידי הענן נשארים מסומנים במכשיר.</small></section>`}
-function render(){const root=$('#businessRoot');if(!root)return;if(!profile){root.innerHTML=renderSyncStatus()+onboarding();return}const t=TYPES[profile.type]||TYPES.other;const available=MODULES.filter(([k])=>active(k));if(!available.some(([k])=>k===currentModule))currentModule=available[0]?.[0]||'dashboard';const nav=available.map(([k,n])=>`<button type="button" class="business-tab ${currentModule===k?'active':''}" data-biz-view="${k}">${n}</button>`).join('');root.innerHTML=renderSyncStatus()+`<div class="business-hero"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap"><div><span class="business-chip">Business Mode</span><h2>${userContent(profile.name)} · ${t.name}</h2><p>${t.desc}. סביבת העסק שלך מופרדת מהמרחב האישי.</p></div><button class="secondary" id="bizEditProfile">⚙ פרטי העסק</button></div></div><nav class="business-tabs" aria-label="ניווט עסקי">${nav}<button type="button" class="business-tab ${currentModule==='settings'?'active':''}" data-biz-view="settings">⚙ הגדרות</button></nav><div class="business-page">${currentModule==='settings'?renderSettings():moduleSection(currentModule)}</div>`}
+function render(){
+ const root=$('#businessRoot');if(!root)return;
+ if(sharedWorkspaceModeActive&&sharedWorkspaceError){
+  root.innerHTML=renderSyncStatus()+renderSharedWorkspaceSwitcher()+'<section class="business-section"><h3>סביבת העסק המשותפת אינה זמינה</h3><p>'+esc(sharedWorkspaceError)+'</p><button type="button" class="secondary" id="bizRetrySync">ניסיון חיבור מחדש</button></section>';
+  return;
+ }
+ if(!profile){
+  const emptyView=sharedViewer()?'<section class="business-section"><h3>סביבת העסק טרם הוגדרה</h3><p>לבעל העסק או למנהל יש הרשאה להגדיר את סביבת העבודה. לחשבון שלך יש הרשאת צפייה בלבד.</p></section>':onboarding();
+  root.innerHTML=renderSyncStatus()+(sharedWorkspaceModeActive?renderSharedWorkspaceSwitcher():'')+emptyView;return;
+ }
+ const t=TYPES[profile.type]||TYPES.other;
+ const available=MODULES.filter(([k])=>active(k));
+ if(!available.some(([k])=>k===currentModule))currentModule=available[0]?.[0]||'dashboard';
+ const nav=available.map(([k,n])=>'<button type="button" class="business-tab '+(currentModule===k?'active':'')+'" data-biz-view="'+k+'">'+n+'</button>').join('');
+ const editButton=sharedViewer()?'':'<button class="secondary" id="bizEditProfile">⚙ פרטי העסק</button>';
+ root.innerHTML=renderSyncStatus()+'<div class="business-hero"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap"><div><span class="business-chip">Business Mode</span><h2>'+userContent(profile.name)+' · '+t.name+'</h2><p>'+t.desc+'. סביבת העסק שלך מופרדת מהמרחב האישי.</p>'+renderSharedWorkspaceSwitcher()+'</div>'+editButton+'</div></div><nav class="business-tabs" aria-label="ניווט עסקי">'+nav+'<button type="button" class="business-tab '+(currentModule==='settings'?'active':'')+'" data-biz-view="settings">⚙ הגדרות</button></nav><div class="business-page">'+(currentModule==='settings'?renderSettings():moduleSection(currentModule))+'</div>';
+}
 async function initialize(){
  if(!initialized){initialized=true;read();}
  if(window.mtUser?.id&&window.mtSupabase&&!cloudReady){
