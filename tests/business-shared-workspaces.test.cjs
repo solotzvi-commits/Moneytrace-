@@ -93,3 +93,22 @@ test('invitation links require HTTPS and preserve other URL query parameters',()
  assert.throws(()=>shared.createInvitationUrl('http://moneytrace.app/',INVITE),/HTTPS/);
  assert.throws(()=>shared.createInvitationUrl('https://moneytrace.app/','bad'),/valid business or invitation ID/);
 });
+
+test('new businesses and the legacy one-business bridge use separate server RPCs',async()=>{
+ const mock=clientWith(()=>({data:BUSINESS_A}));
+ const api=shared.create(mock.client);
+ assert.equal(await api.createBusiness('  NewCo  ','ils'),BUSINESS_A);
+ assert.equal(await api.getOrCreateLegacyBusiness(' LegacyCo '),BUSINESS_A);
+ assert.deepEqual(mock.calls,[
+  {name:'mt_create_business',args:{p_name:'NewCo',p_currency:'ILS'}},
+  {name:'mt_get_or_create_workspace_business',args:{p_name:'LegacyCo',p_currency:'ILS'}}
+ ]);
+});
+
+test('business creation validates name and currency before RPC',async()=>{
+ const mock=clientWith(()=>({data:BUSINESS_A}));
+ const api=shared.create(mock.client);
+ await assert.rejects(api.createBusiness('  '),/Business name/);
+ await assert.rejects(api.createBusiness('Valid','US dollars'),/currency code/);
+ assert.equal(mock.calls.length,0);
+});
