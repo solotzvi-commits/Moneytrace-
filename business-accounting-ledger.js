@@ -15,7 +15,8 @@
  }
  function asUuid(value,label){
   const result=String(value||'');
-  if(!UUID.test(result))throw new Error((label||'A valid UUID')+' is required.');
+  if(!result)throw new Error((label||'A UUID')+' is required.');
+  if(!UUID.test(result))throw new Error((label||'The value')+' must be a valid UUID.');
   return result;
  }
  async function rpc(client,name,args){
