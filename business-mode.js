@@ -23,7 +23,7 @@ let initialized=false,cloudReady=false,cloudLoading=null,cloudLoadingUser=null,c
 let relationalAccountingState={status:'idle',userId:null,businessId:null,accounts:[],activeAccounts:[],accountByCode:{},journal:[],error:null};
 let relationalLedgerLoadGeneration=0,manualLedgerPumpActive=false,reversalLedgerPumpActive=false;
 let legacyAccountingImportCloudAcknowledged=false;
-let sharedWorkspaceSession=null,sharedWorkspaceApi=null,sharedWorkspaceUserId=null,sharedWorkspaceLoad=null,sharedWorkspaceModeActive=false,sharedWorkspaceError=null,sharedWorkspaceLegacySnapshot=null;
+let sharedWorkspaceSession=null,sharedWorkspaceApi=null,sharedWorkspaceUserId=null,sharedWorkspaceLoad=null,sharedWorkspaceModeActive=false,sharedWorkspaceError=null,sharedWorkspaceLegacySnapshot=null,teamRequestGeneration=0;
 const sharedWorkspacesEnabled=()=>window.MONEYTRACE_SHARED_BUSINESS_WORKSPACES_ENABLED===true;
 const sharedBusinessRole=()=>sharedWorkspaceSession?.state?.activeBusiness?.role||null;
 const sharedViewer=()=>sharedWorkspaceModeActive&&sharedBusinessRole()==='viewer';
@@ -804,7 +804,45 @@ function renderAccounting(){
  return importPanel+'<section class="business-section"><div class="business-card-title"><div><h3>הנהלת חשבונות כפולה</h3><p>יומן פקודות, מאזן בוחן, רווח והפסד ומאזן. כל פקודה חייבת להיות מאוזנת.</p></div></div><div class="business-grid">'+stat('הכנסות חשבונאיות',fmt(summary.profitAndLoss.income)) + stat('הוצאות חשבונאיות',fmt(summary.profitAndLoss.expenses))+stat('רווח / הפסד',fmt(summary.profitAndLoss.net))+stat('תנועת מזומן נטו',fmt(summary.cashMovement))+'</div><div class="business-alert '+(summary.isBalanced?'':'business-alert-danger')+'">'+(summary.isBalanced?'המאזן מאוזן לפי הפקודות שנרשמו.':'נמצאה אי-התאמה במאזן. יש לבדוק את הפקודות.')+' זהו רישום ניהולי בלבד ואינו אישור חשבונאי או מס.</div><div class="business-forms"><form class="business-form" id="bizJournal"><h4>＋ רישום פקודת יומן</h4><label>תאריך<input name="date" type="date" value="'+today()+'" required></label><label>תיאור הפקודה<input name="memo" required placeholder="למשל: מכירה שהתקבלה בבנק"></label><label>חשבון חובה<select name="debitAccount">'+opts+'</select></label><label>חשבון זכות<select name="creditAccount">'+opts+'</select></label><label>סכום (₪)<input name="amount" type="number" min="0.01" step="0.01" required></label><button class="primary">בדיקה ושמירת פקודה מאוזנת</button><small class="business-muted">כל פקודה נשמרת ביומן. אין מחיקה או שינוי של פקודה לאחר רישומה.</small></form><div class="business-form"><h4>דוחות חשבונאיים</h4><div class="business-mini-metrics"><div><span>נכסים</span><b>'+fmt(summary.balanceSheet.assets)+'</b></div><div><span>התחייבויות</span><b>'+fmt(summary.balanceSheet.liabilities)+'</b></div><div><span>הון עצמי כולל רווח תקופתי</span><b>'+fmt(summary.balanceSheet.equity)+'</b></div><div><span>הפרש מאזן</span><b>'+fmt(summary.balanceSheet.difference)+'</b></div></div><button class="secondary" id="bizAccountingExport">ייצוא דוחות חשבונאיים (CSV)</button></div></div><div class="business-section"><h3>מאזן בוחן</h3><div class="business-table-wrap"><table><thead><tr><th>קוד</th><th>חשבון</th><th>חובה</th><th>זכות</th><th>יתרה</th></tr></thead><tbody>'+trial+'</tbody></table></div></div><div class="business-section"><h3>פקודות אחרונות</h3>'+(rows||'<div class="business-empty">עדיין לא נרשמו פקודות יומן.</div>')+'</div><small class="business-muted">יומן הנהלת החשבונות הוא חלק מנתוני סביבת העסק. כשהסנכרון פעיל הוא מסונכרן לענן; עד לקבלת אישור מהענן השינויים נשמרים בעותק המקומי ובהמתנה לסנכרון. MONEYTRACE אינו מפיק דוחות סטטוטוריים ואינו מגיש דיווחי מס.</small></section>';
 }
 function moduleSection(key){return ({dashboard:renderDashboard,accounting:renderAccounting,customers:renderCustomers,suppliers:renderSuppliers,invoices:renderInvoices,inventory:renderInventory,staff:renderStaff,special:renderSpecial,cashflow:renderCashflow,profit:renderProfit,tax:renderTax,reports:renderReports,ai:renderAI})[key]?.()||''}
-function renderSettings(){return `<section class="business-section"><h3>התאמת סביבת העסק</h3><p>בחר אילו כלים להציג. אפשר להפעיל או לכבות מודולים בכל עת.</p><div class="business-settings">${MODULES.map(([k,n])=>`<label><input type="checkbox" data-biz-module="${k}" ${active(k)?'checked':''}>${n}</label>`).join('')}</div><div class="business-actions" style="margin-top:14px"><button id="bizEditProfile">שינוי סוג העסק / פרטים</button><button id="bizReset">איפוס סביבת העסק</button></div><small class="business-muted">הנתונים העסקיים נשמרים בנפרד מהתנועות האישיות. מצב הסנכרון מוצג בראש סביבת העסק; שינויים שלא אושרו על ידי הענן נשארים מסומנים במכשיר.</small></section>`}
+
+function teamDate(value){if(!value)return '—';const date=new Date(value);return Number.isNaN(date.getTime())?'—':date.toLocaleDateString('he-IL')}
+function teamRoleLabel(role){return ({owner:'בעלים',admin:'מנהל',accountant:'רואה חשבון',bookkeeper:'מנהל חשבונות',viewer:'צפייה בלבד'})[role]||role||'—'}
+function renderTeamManagement(){
+ if(!sharedWorkspaceModeActive||!sharedWorkspaceSession)return '';
+ const role=sharedBusinessRole(),canSeeMembers=['owner','admin','accountant'].includes(role),canManage=['owner','admin'].includes(role);
+ const inviteRoles=role==='owner'?[['admin','מנהל'],['accountant','רואה חשבון'],['bookkeeper','מנהל חשבונות'],['viewer','צפייה בלבד']]:[['accountant','רואה חשבון'],['bookkeeper','מנהל חשבונות'],['viewer','צפייה בלבד']];
+ return '<section class="business-section business-team-section"><div class="business-team-heading"><div><h3>ניהול צוות והרשאות</h3><p>חברי צוות מקבלים גישה לאותה סביבת עסק לפי התפקיד שהוגדר להם.</p></div><button type="button" class="secondary" id="bizTeamRefresh">רענון</button></div>'+
+ (canSeeMembers?'<div id="bizTeamMembers" class="business-team-list"><p class="business-muted">טוען חברי צוות…</p></div>':'<p class="business-muted">רשימת חברי הצוות זמינה לבעלים, למנהלים ולרואי חשבון.</p>')+
+ (canManage?'<div class="business-team-invite"><h4>הזמנת חבר צוות</h4><form id="bizTeamInviteForm" class="business-team-form"><label>כתובת אימייל<input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="name@example.com"></label><label>תפקיד<select name="role">'+inviteRoles.map(([value,label])=>'<option value="'+value+'">'+label+'</option>').join('')+'</select></label><button type="submit">יצירת הזמנה</button></form><div id="bizTeamInviteResult" aria-live="polite"></div><div id="bizTeamInvitations" class="business-team-list"><p class="business-muted">טוען הזמנות…</p></div></div>':'<p class="business-muted">רק בעלים ומנהלים יכולים ליצור ולבטל הזמנות.</p>')+
+ '</section><section class="business-section business-team-accept"><h3>קבלת הזמנה לעסק</h3><p>אם קיבלת קוד הזמנה, התחבר לחשבון MONEYTRACE שאומת עם כתובת האימייל שאליה נשלחה ההזמנה והדבק כאן את הקוד.</p><form id="bizTeamAcceptForm" class="business-team-form"><label>קוד הזמנה<input name="token" required inputmode="text" autocomplete="off" value="'+esc(new URLSearchParams(window.location.search).get("mt_invite")||"")+'" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></label><button type="submit">קבלת הזמנה</button></form></section>';
+}
+async function refreshTeamManagement(){
+ const session=sharedWorkspaceSession,role=sharedBusinessRole(),generation=++teamRequestGeneration;
+ if(!session||!sharedWorkspaceModeActive||currentModule!=='settings')return;
+ const membersNode=$('#bizTeamMembers'),invitesNode=$('#bizTeamInvitations');
+ try{
+  const requests=[];
+  if(['owner','admin','accountant'].includes(role))requests.push(session.listMembers());
+  else requests.push(Promise.resolve(null));
+  if(['owner','admin'].includes(role))requests.push(session.listInvitations());
+  else requests.push(Promise.resolve(null));
+  const [members,invitations]=await Promise.all(requests);
+  if(generation!==teamRequestGeneration||session!==sharedWorkspaceSession)return;
+  if(membersNode&&Array.isArray(members)){
+   membersNode.innerHTML='<h4>חברי העסק ('+members.length+')</h4>'+(members.length?'<div class="business-table-wrap"><table><thead><tr><th>אימייל</th><th>תפקיד</th><th>הצטרפות</th></tr></thead><tbody>'+members.map(member=>'<tr><td>'+esc(member.email||'משתמש ללא אימייל')+'</td><td>'+esc(teamRoleLabel(member.role))+'</td><td>'+teamDate(member.joinedAt)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="business-muted">עדיין אין חברי צוות נוספים.</p>');
+  }
+  if(invitesNode&&Array.isArray(invitations)){
+   const pending=invitations.filter(item=>!item.acceptedAt&&!item.revokedAt&&(!item.expiresAt||new Date(item.expiresAt)>new Date()));
+   invitesNode.innerHTML='<h4>הזמנות ('+pending.length+' ממתינות)</h4>'+(pending.length?'<div class="business-table-wrap"><table><thead><tr><th>אימייל</th><th>תפקיד</th><th>תוקף עד</th><th>פעולה</th></tr></thead><tbody>'+pending.map(item=>'<tr><td>'+esc(item.email)+'</td><td>'+esc(teamRoleLabel(item.role))+'</td><td>'+teamDate(item.expiresAt)+'</td><td><button type="button" class="secondary" data-biz-revoke-invite="'+esc(item.invitationId)+'">ביטול</button></td></tr>').join('')+'</tbody></table></div>':'<p class="business-muted">אין הזמנות ממתינות.</p>');
+  }
+ }catch(error){
+  if(generation!==teamRequestGeneration)return;
+  if(membersNode)membersNode.innerHTML='<p class="business-error">'+esc(error.message||'לא ניתן לטעון את חברי הצוות.')+'</p>';
+  if(invitesNode)invitesNode.innerHTML='<p class="business-error">'+esc(error.message||'לא ניתן לטעון את ההזמנות.')+'</p>';
+ }
+}
+
+function renderSettings(){return `<section class="business-section"><h3>התאמת סביבת העסק</h3><p>בחר אילו כלים להציג. אפשר להפעיל או לכבות מודולים בכל עת.</p><div class="business-settings">${MODULES.map(([k,n])=>`<label><input type="checkbox" data-biz-module="${k}" ${active(k)?'checked':''}>${n}</label>`).join('')}</div><div class="business-actions" style="margin-top:14px"><button id="bizEditProfile">שינוי סוג העסק / פרטים</button><button id="bizReset">איפוס סביבת העסק</button></div><small class="business-muted">הנתונים העסקיים נשמרים בנפרד מהתנועות האישיות. מצב הסנכרון מוצג בראש סביבת העסק; שינויים שלא אושרו על ידי הענן נשארים מסומנים במכשיר.</small></section>`+(sharedWorkspaceModeActive?renderTeamManagement():'')}
 function render(){
  const root=$('#businessRoot');if(!root)return;
  if(sharedWorkspaceModeActive&&sharedWorkspaceError){
@@ -825,6 +863,7 @@ function render(){
  const nav=available.map(([k,n])=>'<button type="button" class="business-tab '+(currentModule===k?'active':'')+'" data-biz-view="'+k+'">'+n+'</button>').join('');
  const editButton=sharedViewer()?'':'<button class="secondary" id="bizEditProfile">⚙ פרטי העסק</button>';
  root.innerHTML=renderSyncStatus()+'<div class="business-hero"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap"><div><span class="business-chip">Business Mode</span><h2>'+userContent(profile.name)+' · '+t.name+'</h2><p>'+t.desc+'. סביבת העסק שלך מופרדת מהמרחב האישי.</p>'+renderSharedWorkspaceSwitcher()+'</div>'+editButton+'</div></div><nav class="business-tabs" aria-label="ניווט עסקי">'+nav+'<button type="button" class="business-tab '+(currentModule==='settings'?'active':'')+'" data-biz-view="settings">⚙ הגדרות</button></nav><div class="business-page">'+(currentModule==='settings'?renderSettings():moduleSection(currentModule))+'</div>';
+ if(currentModule==='settings'&&sharedWorkspaceModeActive)refreshTeamManagement();
 }
 async function initialize(){
  if(!initialized){initialized=true;read();}
@@ -838,7 +877,7 @@ window.addEventListener('mt:user-ready',()=>{
  // Invalidate all in-flight accounting reads and switch the relational view to the new user.
  relationalLedgerLoadGeneration++;relationalAccountingState={status:'idle',userId:null,businessId:null,accounts:[],activeAccounts:[],accountByCode:{},journal:[],error:null};
  manualLedgerPumpActive=false;reversalLedgerPumpActive=false;legacyAccountingImportCloudAcknowledged=false;
- sharedWorkspaceSession=null;sharedWorkspaceApi=null;sharedWorkspaceUserId=null;sharedWorkspaceLoad=null;sharedWorkspaceModeActive=false;sharedWorkspaceError=null;sharedWorkspaceLegacySnapshot=null;
+ sharedWorkspaceSession=null;sharedWorkspaceApi=null;sharedWorkspaceUserId=null;sharedWorkspaceLoad=null;sharedWorkspaceModeActive=false;sharedWorkspaceError=null;sharedWorkspaceLegacySnapshot=null;teamRequestGeneration++;
  // Invalidate any in-flight load from the previous account before switching namespaces.
  cloudGeneration++;cloudLoading=null;cloudLoadingUser=null;cloudReady=false;cloudRevision=0;cloudConflict=false;
  // Always switch to the current account's own local namespace before cloud hydration.
@@ -851,7 +890,43 @@ window.addEventListener('mt:user-ready',()=>{
   render();
  }
 });
-document.addEventListener('submit',async e=>{const f=e.target;if(sharedViewer()&&f.id!=='bizAsk'){e.preventDefault();toast('לחשבון הזה יש הרשאת צפייה בלבד.');return}if(f.id==='bizSetup'){e.preventDefault();const old=profile;profile=defaultProfile(Object.fromEntries(new FormData(f)));if(old&&old.type===profile.type)profile.modules=old.modules;save();render();toast('סביבת העסק נשמרה');return}if(!profile)return;
+document.addEventListener('submit',async e=>{const f=e.target;
+ if(f.id==='bizTeamInviteForm'){
+  e.preventDefault();
+  if(!sharedWorkspaceSession||!['owner','admin'].includes(sharedBusinessRole())){toast('אין לך הרשאה להזמין חברי צוות.');return}
+  const values=Object.fromEntries(new FormData(f)),email=String(values.email||'').trim().toLowerCase(),role=String(values.role||'');
+  const allowed=sharedBusinessRole()==='owner'?['admin','accountant','bookkeeper','viewer']:['accountant','bookkeeper','viewer'];
+  if(!email||!allowed.includes(role)){toast('כתובת האימייל או התפקיד אינם תקינים.');return}
+  const submit=f.querySelector('button[type="submit"]');if(submit)submit.disabled=true;
+  try{
+   const invitation=await sharedWorkspaceSession.createInvitation(email,role);
+   const inviteUrl=window.MTBusinessSharedWorkspaces.createInvitationUrl(window.location.origin+window.location.pathname,invitation.token);
+   const result=$('#bizTeamInviteResult');
+   if(result)result.innerHTML='<div class="business-invite-created"><b>ההזמנה נוצרה</b><p>העתק את הקישור ושלח אותו למוזמן. MONEYTRACE עדיין לא שולח הזמנות בדוא״ל.</p><input aria-label="קישור הזמנה" readonly value="'+esc(inviteUrl)+'" onclick="this.select()"><small>הקישור תקף עד '+teamDate(invitation.expiresAt)+' וניתן להשתמש בו פעם אחת בלבד.</small></div>';
+   f.reset();await refreshTeamManagement();toast('ההזמנה נוצרה. יש לשלוח את הקישור למוזמן.');
+  }catch(error){toast(error.message||'לא ניתן ליצור הזמנה')}
+  finally{if(submit)submit.disabled=false}
+  return;
+ }
+ if(f.id==='bizTeamAcceptForm'){
+  e.preventDefault();
+  if(!sharedWorkspaceSession){toast('יש להתחבר ולפתוח סביבת עסק לפני קבלת הזמנה.');return}
+  const token=String(new FormData(f).get('token')||'').trim();
+  if(!window.MTBusinessSharedWorkspaces?.isValidId(token)){toast('קוד ההזמנה אינו תקין.');return}
+  const submit=f.querySelector('button[type="submit"]');if(submit)submit.disabled=true;
+  try{
+   const businessId=await sharedWorkspaceSession.acceptInvitation(token);
+   await sharedWorkspaceSession.refreshBusinesses();
+   const selected=await sharedWorkspaceSession.selectBusiness(String(businessId));
+   if(selected.status==='stale')throw new Error('החלפת סביבת העסק לא הושלמה. נסה לרענן.');
+   const state=sharedWorkspaceSession.state;
+   applySharedWorkspaceSnapshot(state.payload);cloudRevision=state.revision;cloudConflict=state.conflict;cloudReady=!state.conflict;cloudStatus=cloudConflict?'Conflict — unsynced local copy preserved':'Synced to company';
+   currentModule='dashboard';f.reset();render();toast('הצטרפת בהצלחה לסביבת העסק.');
+  }catch(error){toast(error.message||'לא ניתן לקבל את ההזמנה')}
+  finally{if(submit)submit.disabled=false}
+  return;
+ }
+if(sharedViewer()&&f.id!=='bizAsk'){if(f.id!=='bizTeamAcceptForm'){e.preventDefault();toast('לחשבון הזה יש הרשאת צפייה בלבד.');return}}if(f.id==='bizSetup'){e.preventDefault();const old=profile;profile=defaultProfile(Object.fromEntries(new FormData(f)));if(old&&old.type===profile.type)profile.modules=old.modules;save();render();toast('סביבת העסק נשמרה');return}if(!profile)return;
 if(f.id==='bizJournal'){e.preventDefault();if(['importing','finalizing'].includes(data.accountingLegacyImport?.status)||data.accountingLegacyImport?.status==='completed'&&!legacyAccountingImportCloudAcknowledged){toast('יש להשלים את ייבוא היומן הקיים לפני רישום פקודה חדשה.');return}const submitButton=f.querySelector('button[type="submit"]');if(submitButton?.disabled)return;if(submitButton)submitButton.disabled=true;try{
  const v=Object.fromEntries(new FormData(f)),amount=Number(v.amount);
  const entry={date:v.date,memo:String(v.memo||'').trim(),createdAt:new Date().toISOString(),lines:[{account:v.debitAccount,debit:amount,credit:0},{account:v.creditAccount,debit:0,credit:amount}]};
@@ -887,6 +962,16 @@ if(f.id==='bizVat'){e.preventDefault();profile.vat=+new FormData(f).get('vat');s
 if(f.id==='bizAsk'){e.preventDefault();const q=new FormData(f).get('question'),t=monthTotals(),open=data.invoices.filter(x=>x.status!=='paid'),low=data.products.filter(x=>x.stock<=x.reorder);const ans=`${profile.name}: החודש תועדו הכנסות של ${money(t.inc)}, הוצאות של ${money(t.out)} ורווח תפעולי של ${money(t.net)}. יש ${open.length} דרישות תשלום פתוחות ו-${low.length} פריטים במלאי שדורשים בדיקה. השאלה שלך: "${q}". כדי לקבל המלצה מדויקת יותר, הוסף תנועות, לקוחות ומוצרים מלאים.`;f.querySelector('#bizAnswer').textContent=ans}
 });
 document.addEventListener('click',e=>{
+
+ if(e.target.closest('#bizTeamRefresh')){refreshTeamManagement();return}
+ const revokeButton=e.target.closest('[data-biz-revoke-invite]');
+ if(revokeButton){
+  if(!sharedWorkspaceSession||!['owner','admin'].includes(sharedBusinessRole())){toast('אין לך הרשאה לבטל הזמנות.');return}
+  if(!confirm('לבטל את ההזמנה הזו?'))return;
+  revokeButton.disabled=true;
+  sharedWorkspaceSession.revokeInvitation(revokeButton.dataset.bizRevokeInvite).then(()=>{toast('ההזמנה בוטלה.');refreshTeamManagement()}).catch(error=>{revokeButton.disabled=false;toast(error.message||'לא ניתן לבטל את ההזמנה')});
+  return;
+ }
  if(e.target.closest('#bizCreateWorkspace')){createSharedBusiness();return}
  if(sharedViewer()&&e.target.closest('#bizStartLegacyImport,#bizRetryLegacyImport,#bizFinalizeLegacyImport,#bizRetryLedger,#bizRefreshLedger,#bizRetryAccountingQueue,#bizKeepLocalVersion')){toast('לחשבון הזה יש הרשאת צפייה בלבד.');return}
  if(e.target.closest('#bizStartLegacyImport')){try{startLegacyAccountingImport()}catch(error){toast(error.message||'לא ניתן להתחיל ייבוא')}return}
