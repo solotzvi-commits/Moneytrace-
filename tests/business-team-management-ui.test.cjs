@@ -38,6 +38,6 @@ test('invitation adapter validates token UUID and does not expose tokens in invi
   const invitations = await api.listInvitations('33333333-3333-4333-8333-333333333333');
   assert.equal(invitations[0].token, undefined);
   assert.equal(await api.acceptInvitation('44444444-4444-4444-8444-444444444444'), '22222222-2222-4222-8222-222222222222');
-  assert.throws(() => api.acceptInvitation('not-a-token'), /valid business or invitation ID/);
+  await assert.rejects(api.acceptInvitation('not-a-token'), /valid business or invitation ID/);
   assert.equal(calls.at(-1).name, 'mt_accept_business_invitation');
 });
