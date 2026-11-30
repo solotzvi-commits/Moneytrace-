@@ -47,7 +47,8 @@ test('permanent manual journal and reversal failures become visible blocked item
   const reversal = source.slice(source.indexOf('async function pumpReversalOutbox'), source.indexOf('function scheduleRelationalAccountingWork'));
   assert.match(manual, /const permanent=\['23505','42501','22023','55000','P0002'\]\.includes\(errorCode\)/);
   assert.match(reversal, /const permanent=\['23505','42501','22023','55000','P0002'\]\.includes\(errorCode\)/);
-  assert.match(source, /blockedDetails=/);
+  assert.match(source, /const blockedDetails=\[\.\.\.blockedCash\.map/);
+ assert.match(source, /blockedDetails\.map\(x=>'<li>'\+esc\(x\)\+'<\/li>'\)/);
   assert.match(source, /item\.status=permanent\?'blocked':'pending'/);
 });
 
@@ -58,9 +59,10 @@ test('manual journals and reversals cannot change the legacy journal during impo
 });
 
 test('cash, manual and reversal import queues wait for server confirmation and retain import source identities',()=>{
+ const importer=fs.readFileSync(require.resolve('../business-accounting-legacy-import.js'),'utf8');
  assert.match(source,/materializeReversals\(data,createAccountingRequestId\)/);
- assert.match(source,/legacyEntryId:item\.id/);
- assert.match(source,/legacyReversalId:item\.legacyReversalId/);
+ assert.match(importer,/legacyEntryId:item\.id/);
+ assert.match(importer,/legacyReversalId:item\.legacyReversalId/);
  assert.match(source,/await persistAccountingWorkspaceAcknowledged\(userId,generation\)/);
 });
 
