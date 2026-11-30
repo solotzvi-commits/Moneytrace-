@@ -169,3 +169,21 @@ test('unreadable pending snapshots are preserved and block silent cloud replacem
  assert.equal(storage.getItem(key),'{not valid json');
  await assert.rejects(session.resolveConflict('local'),/cannot be restored/);
 });
+
+test('a slow load from the previously selected business cannot replace the newly selected business',async()=>{
+ const api=apiMock(),storage=storageMock();api.businesses.push(membership(A),membership(B));
+ api.rows.set(B,{payload:{profile:{name:'Business B'},data:{entries:[]}},revision:5});
+ let releaseA;
+ api.loadWorkspace=id=>id===A?new Promise(resolve=>{releaseA=()=>resolve({payload:{profile:{name:'Business A'},data:{entries:[]}},revision:2})}):Promise.resolve(api.rows.get(id));
+ const session=create({api,storage,userId:'user-a',blankSnapshot:blank});
+ const firstLoad=session.initialize();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(typeof releaseA,'function');
+ await session.selectBusiness(B);
+ assert.equal(session.state.payload.profile.name,'Business B');
+ releaseA();
+ await firstLoad;
+ assert.equal(session.state.activeBusinessId,B);
+ assert.equal(session.state.payload.profile.name,'Business B');
+ assert.equal(session.state.revision,5);
+});
