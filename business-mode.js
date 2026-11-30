@@ -909,27 +909,37 @@ function renderAccounting(){
  return importPanel+'<section class="business-section"><div class="business-card-title"><div><h3>הנהלת חשבונות כפולה</h3><p>יומן פקודות, מאזן בוחן, רווח והפסד ומאזן. כל פקודה חייבת להיות מאוזנת.</p></div></div><div class="business-grid">'+stat('הכנסות חשבונאיות',fmt(summary.profitAndLoss.income)) + stat('הוצאות חשבונאיות',fmt(summary.profitAndLoss.expenses))+stat('רווח / הפסד',fmt(summary.profitAndLoss.net))+stat('תנועת מזומן נטו',fmt(summary.cashMovement))+'</div><div class="business-alert '+(summary.isBalanced?'':'business-alert-danger')+'">'+(summary.isBalanced?'המאזן מאוזן לפי הפקודות שנרשמו.':'נמצאה אי-התאמה במאזן. יש לבדוק את הפקודות.')+' זהו רישום ניהולי בלבד ואינו אישור חשבונאי או מס.</div><div class="business-forms"><form class="business-form" id="bizJournal"><h4>＋ רישום פקודת יומן</h4><label>תאריך<input name="date" type="date" value="'+today()+'" required></label><label>תיאור הפקודה<input name="memo" required placeholder="למשל: מכירה שהתקבלה בבנק"></label><label>חשבון חובה<select name="debitAccount">'+opts+'</select></label><label>חשבון זכות<select name="creditAccount">'+opts+'</select></label><label>סכום (₪)<input name="amount" type="number" min="0.01" step="0.01" required></label><button class="primary">בדיקה ושמירת פקודה מאוזנת</button><small class="business-muted">כל פקודה נשמרת ביומן. אין מחיקה או שינוי של פקודה לאחר רישומה.</small></form><div class="business-form"><h4>דוחות חשבונאיים</h4><div class="business-mini-metrics"><div><span>נכסים</span><b>'+fmt(summary.balanceSheet.assets)+'</b></div><div><span>התחייבויות</span><b>'+fmt(summary.balanceSheet.liabilities)+'</b></div><div><span>הון עצמי כולל רווח תקופתי</span><b>'+fmt(summary.balanceSheet.equity)+'</b></div><div><span>הפרש מאזן</span><b>'+fmt(summary.balanceSheet.difference)+'</b></div></div><button class="secondary" id="bizAccountingExport">ייצוא דוחות חשבונאיים (CSV)</button></div></div><div class="business-section"><h3>מאזן בוחן</h3><div class="business-table-wrap"><table><thead><tr><th>קוד</th><th>חשבון</th><th>חובה</th><th>זכות</th><th>יתרה</th></tr></thead><tbody>'+trial+'</tbody></table></div></div><div class="business-section"><h3>פקודות אחרונות</h3>'+(rows||'<div class="business-empty">עדיין לא נרשמו פקודות יומן.</div>')+'</div><small class="business-muted">יומן הנהלת החשבונות הוא חלק מנתוני סביבת העסק. כשהסנכרון פעיל הוא מסונכרן לענן; עד לקבלת אישור מהענן השינויים נשמרים בעותק המקומי ובהמתנה לסנכרון. MONEYTRACE אינו מפיק דוחות סטטוטוריים ואינו מגיש דיווחי מס.</small></section>';
 }
 function moduleSection(key){return ({dashboard:renderDashboard,accounting:renderAccounting,customers:renderCustomers,suppliers:renderSuppliers,invoices:renderInvoices,inventory:renderInventory,staff:renderStaff,special:renderSpecial,cashflow:renderCashflow,profit:renderProfit,tax:renderTax,reports:renderReports,ai:renderAI})[key]?.()||''}
-function renderSettings(){return `<section class="business-section"><h3>התאמת סביבת העסק</h3><p>בחר אילו כלים להציג. אפשר להפעיל או לכבות מודולים בכל עת.</p><div class="business-settings">${MODULES.map(([k,n])=>`<label><input type="checkbox" data-biz-module="${k}" ${active(k)?'checked':''}>${n}</label>`).join('')}</div><div class="business-actions" style="margin-top:14px"><button id="bizEditProfile">שינוי סוג העסק / פרטים</button><button id="bizReset">איפוס סביבת העסק</button></div><small class="business-muted">הנתונים העסקיים נשמרים בנפרד מהתנועות האישיות. מצב הסנכרון מוצג בראש סביבת העסק; שינויים שלא אושרו על ידי הענן נשארים מסומנים במכשיר.</small></section>`}
-function render(){const root=$('#businessRoot');if(!root)return;if(!profile){root.innerHTML=renderSyncStatus()+onboarding();return}const t=TYPES[profile.type]||TYPES.other;const available=MODULES.filter(([k])=>active(k));if(!available.some(([k])=>k===currentModule))currentModule=available[0]?.[0]||'dashboard';const nav=available.map(([k,n])=>`<button type="button" class="business-tab ${currentModule===k?'active':''}" data-biz-view="${k}">${n}</button>`).join('');root.innerHTML=renderSyncStatus()+`<div class="business-hero"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap"><div><span class="business-chip">Business Mode</span><h2>${userContent(profile.name)} · ${t.name}</h2><p>${t.desc}. סביבת העסק שלך מופרדת מהמרחב האישי.</p></div><button class="secondary" id="bizEditProfile">⚙ פרטי העסק</button></div></div><nav class="business-tabs" aria-label="ניווט עסקי">${nav}<button type="button" class="business-tab ${currentModule==='settings'?'active':''}" data-biz-view="settings">⚙ הגדרות</button></nav><div class="business-page">${currentModule==='settings'?renderSettings():moduleSection(currentModule)}</div>`}
-async function initialize(){
+function renderSettings(){
+ const manageProfile=!activeSharedWorkspace()||['owner','admin'].includes(sharedBusinessRole);
+ const resetBusiness=!activeSharedWorkspace()||sharedBusinessRole==='owner';
+ const team=renderSharedTeamPanel();
+ return `<section class="business-section"><h3>התאמת סביבת העסק</h3><p>בחר אילו כלים להציג. אפשר להפעיל או לכבות מודולים בכל עת.</p><div class="business-settings">${MODULES.map(([k,n])=>`<label><input type="checkbox" data-biz-module="${k}" ${active(k)?'checked':''}>${n}</label>`).join('')}</div><div class="business-actions" style="margin-top:14px">${manageProfile?'<button id="bizEditProfile">שינוי סוג העסק / פרטים</button>':''}${resetBusiness?'<button id="bizReset">איפוס סביבת העסק</button>':''}</div><small class="business-muted">הנתונים העסקיים נשמרים בנפרד מהתנועות האישיות. מצב הסנכרון מוצג בראש סביבת העסק; שינויים שלא אושרו על ידי הענן נשארים מסומנים במכשיר.</small></section>${team}`;
+}function render(){
+ const root=$('#businessRoot');if(!root)return;
+ if(!profile){root.innerHTML=renderSyncStatus()+renderSharedBusinessSwitcher()+onboarding();applySharedRoleRestrictions(root);return}
+ const t=TYPES[profile.type]||TYPES.other;
+ const available=MODULES.filter(([k])=>active(k));
+ if(!available.some(([k])=>k===currentModule))currentModule=available[0]?.[0]||'dashboard';
+ const nav=available.map(([k,n])=>`<button type="button" class="business-tab ${currentModule===k?'active':''}" data-biz-view="${k}">${n}</button>`).join('');
+ const canEditProfile=!activeSharedWorkspace()||['owner','admin'].includes(sharedBusinessRole);
+ root.innerHTML=renderSyncStatus()+renderSharedBusinessSwitcher()+`<div class="business-hero"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap"><div><span class="business-chip">Business Mode</span><h2>${userContent(profile.name)} · ${t.name}</h2><p>${t.desc}. סביבת העסק שלך מופרדת מהמרחב האישי.</p></div>${canEditProfile?'<button class="secondary" id="bizEditProfile">⚙ פרטי העסק</button>':''}</div></div><nav class="business-tabs" aria-label="ניווט עסקי">${nav}<button type="button" class="business-tab ${currentModule==='settings'?'active':''}" data-biz-view="settings">⚙ הגדרות</button></nav><div class="business-page">${currentModule==='settings'?renderSettings():moduleSection(currentModule)}</div>`;
+ applySharedRoleRestrictions(root);
+}async function initialize(){
  if(!initialized){initialized=true;read();}
- if(window.mtUser?.id&&window.mtSupabase&&!cloudReady){
-  await hydrateCloud();
- }
+ if(window.mtUser?.id&&window.mtSupabase&&!cloudReady)await hydrateCloud();
+ if(sharedEnabled()&&window.mtUser?.id&&window.mtSupabase)await hydrateSharedBusinesses();
  render();
 }
 window.renderBusinessMode=()=>{initialize().catch(error=>{console.error(error);render()})};
 window.addEventListener('mt:user-ready',()=>{
- // Invalidate all in-flight accounting reads and switch the relational view to the new user.
  relationalLedgerLoadGeneration++;relationalAccountingState={status:'idle',userId:null,businessId:null,accounts:[],activeAccounts:[],accountByCode:{},journal:[],error:null};
  manualLedgerPumpActive=false;reversalLedgerPumpActive=false;legacyAccountingImportCloudAcknowledged=false;
- // Invalidate any in-flight load from the previous account before switching namespaces.
  cloudGeneration++;cloudLoading=null;cloudLoadingUser=null;cloudReady=false;cloudRevision=0;cloudConflict=false;
- // Always switch to the current account's own local namespace before cloud hydration.
+ sharedBusinessId=null;sharedBusinessRole=null;sharedBusinesses=[];sharedMembers=[];sharedInvitations=[];sharedInviteUrl='';sharedTeamError='';sharedHydration=null;sharedHydrationUser=null;
  read();initialized=true;
  if(window.mtUser?.id&&window.mtSupabase){
   cloudReady=false;cloudRevision=0;
-  hydrateCloud().then(()=>{if(initialized)render()});
+  hydrateCloud().then(()=>sharedEnabled()?hydrateSharedBusinesses():null).then(()=>{if(initialized)render()});
  }else{
   cloudReady=false;cloudRevision=0;cloudConflict=false;cloudStatus='Local device storage';
   render();
