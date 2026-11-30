@@ -207,7 +207,9 @@ test('rapid saves serialize through successive revisions and never clear the lat
  assert.equal(typeof releaseFirst,'function');
  const second=session.save({profile:{name:'Second edit'},data:{entries:[]}});
  releaseFirst();
- await Promise.all([first,second]);
+ const [firstRevision,secondRevision]=await Promise.all([first,second]);
+ assert.equal(Number.isSafeInteger(firstRevision),true);
+ assert.equal(secondRevision,3);
  assert.equal(session.state.revision,3);
  assert.equal(session.state.payload.profile.name,'Second edit');
  assert.equal(api.rows.get(A).payload.profile.name,'Second edit');
@@ -258,4 +260,18 @@ test('a completed legacy handoff is not re-imported from stale user-keyed storag
  assert.equal(session.state.payload.profile.name,'Current shared company');
  assert.equal(session.state.revision,9);
  assert.equal(api.calls.some(call=>call[0]==='legacy'),false);
+});
+
+test('queued snapshots superseded before the first request starts resolve with numeric revisions',async()=>{
+ const api=apiMock(),storage=storageMock();api.businesses.push(membership(A));
+ api.rows.set(A,{payload:{profile:{name:'Start'},data:{entries:[]}},revision:1});
+ const session=create({api,storage,userId:'user-a',blankSnapshot:blank});
+ await session.initialize();
+ const first=session.save({profile:{name:'First edit'},data:{entries:[]}});
+ const second=session.save({profile:{name:'Second edit'},data:{entries:[]}});
+ const [firstRevision,secondRevision]=await Promise.all([first,second]);
+ assert.equal(firstRevision,1);
+ assert.equal(secondRevision,2);
+ assert.equal(api.rows.get(A).payload.profile.name,'Second edit');
+ assert.equal(session.state.revision,2);
 });
