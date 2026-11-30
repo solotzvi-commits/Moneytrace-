@@ -500,8 +500,10 @@ function renderRelationalAccounting(){
  const pendingManual=(data.accountingManualOutbox||[]).filter(x=>x?.status==='pending');
  const blockedManual=(data.accountingManualOutbox||[]).filter(x=>x?.status==='blocked');
  const pendingReversals=(data.accountingReversalOutbox||[]).filter(x=>x?.status==='pending');
+ const postedReversals=(data.accountingReversalOutbox||[]).filter(x=>x?.status==='posted');
  const reversedIds=new Set(journal.map(x=>x.reversalOf).filter(Boolean));
- const pendingReverseIds=new Set((data.accountingReversalOutbox||[]).filter(x=>x&&['pending','posted'].includes(x.status)).map(x=>String(x.originalEntryId)));
+ const pendingReverseIds=new Set(pendingReversals.map(x=>String(x.originalEntryId)));
+ const postedReverseIds=new Set(postedReversals.map(x=>String(x.originalEntryId)));
  const fmt=money;
  const options=state.activeAccounts.map(a=>'<option value="'+esc(a.code)+'">'+esc(a.code)+' · '+esc(a.name)+'</option>').join('');
  const debitDefault=state.accountByCode['1000']?'1000':String(state.activeAccounts[0]?.code||'');
@@ -511,7 +513,7 @@ function renderRelationalAccounting(){
   const accountNames=entry.lines.map(line=>esc(state.accounts.find(a=>String(a.code)===String(line.account))?.name||line.account)).join(' / ');
   const amount=entry.lines.reduce((n,line)=>n+Number(line.debit||0),0);
   const isReversal=!!entry.reversalOf,alreadyReversed=reversedIds.has(String(entry.id));
-  const action=isReversal?'<span class="business-chip">פקודת ביטול</span>':alreadyReversed?'<span class="business-chip">בוטלה</span>':pendingReverseIds.has(String(entry.id))?'<span class="business-chip">ביטול ממתין</span>':'<button type="button" class="business-chip" data-biz-reverse="'+esc(entry.id)+'">ביטול באמצעות פקודה נגדית</button>';
+  const action=isReversal?'<span class="business-chip">פקודת ביטול</span>':alreadyReversed?'<span class="business-chip">בוטלה</span>':postedReverseIds.has(String(entry.id))?'<span class="business-chip">ביטול התקבל — רענן היומן</span>':pendingReverseIds.has(String(entry.id))?'<span class="business-chip">ביטול ממתין</span>':'<button type="button" class="business-chip" data-biz-reverse="'+esc(entry.id)+'">ביטול באמצעות פקודה נגדית</button>';
   return '<div class="business-row"><div><b>'+esc(entry.memo)+'</b><small>#'+esc(entry.entryNumber||'')+' · '+esc(entry.date)+' · '+accountNames+' · '+esc(entry.source||'manual')+'</small></div><div class="business-actions"><strong>'+fmt(amount)+'</strong>'+action+'</div></div>';
  }).join('');
  const trial=summary.trialBalance.filter(a=>a.debit||a.credit).map(a=>'<tr><td>'+esc(a.code)+'</td><td>'+esc(a.name)+'</td><td>'+fmt(a.debit)+'</td><td>'+fmt(a.credit)+'</td><td>'+fmt(Math.abs(a.balance))+' '+(a.balance>=0?'חובה':'זכות')+'</td></tr>').join('');
