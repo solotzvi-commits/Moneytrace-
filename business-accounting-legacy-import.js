@@ -299,6 +299,7 @@
     legacyReversalId:item.legacyReversalId,
     legacyOriginalId:item.legacyOriginalId,
     originalEntryId:String(original.journalEntryId),
+    reversalDate:String(item.reversalDate),
     reason:String(item.reason||'Legacy reversal'),
     status:'pending',attempts:0,lastError:null,nextAttemptAt:null,createdAt:new Date().toISOString()
    });
