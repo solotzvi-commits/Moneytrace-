@@ -147,6 +147,8 @@ test('a save acknowledged after switching workspaces clears only its original pe
  const originalSave=api.saveWorkspace;
  api.saveWorkspace=(id,payload,revision)=>id===A?new Promise(resolve=>{release=async()=>resolve(await originalSave(id,payload,revision))}):originalSave(id,payload,revision);
  const pendingSave=session.save({profile:{name:'A updated'},data:{entries:[]}});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(typeof release,'function');
  await session.selectBusiness(B);
  await release();
  await pendingSave;
