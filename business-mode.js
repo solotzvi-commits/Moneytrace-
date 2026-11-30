@@ -477,11 +477,11 @@ function renderSyncStatus(){
  const labels={conflict:['נדרש טיפול בסנכרון','יש עותק מקומי שלא סונכרן. שמור גיבוי לפני בחירת גרסה.'],syncing:['הסנכרון מתבצע','השינויים נשמרים במכשיר בזמן שליחת העדכון.'],synced:['מסונכרן לענן','העדכון האחרון אושר על ידי הענן.'],ready:['הסנכרון זמין','נתונים חדשים יועלו לאחר שמירת שינוי.'],paused:['הסנכרון מושהה','השינויים נשמרים במכשיר. אפשר לנסות להתחבר שוב.'],local:['נשמר במכשיר זה','נתוני העסק המקומיים אינם מסונכרנים לחשבון.']};
  const [title,detail]=labels[state];
  let actions='';
- if(state==='conflict')actions='<button type="button" id="bizDownloadConflict">הורדת גיבוי מקומי</button><button type="button" id="bizKeepLocalVersion">השארת המכשיר והעלאה</button><button type="button" id="bizUseCloudVersion">טעינת גרסת הענן</button>';
+ if(state==='conflict')actions='<button type="button" id="bizDownloadConflict">הורדת גיבוי מקומי</button>'+(sharedViewer()?'':'<button type="button" id="bizKeepLocalVersion">השארת המכשיר והעלאה</button>')+'<button type="button" id="bizUseCloudVersion">טעינת גרסת הענן</button>';
  else if(state==='paused')actions='<button type="button" id="bizRetrySync">ניסיון סנכרון חוזר</button>';
  return '<section class="business-sync-card is-'+state+'" role="status" aria-live="polite"><span class="business-sync-indicator" aria-hidden="true"></span><div class="business-sync-copy"><b>'+title+'</b><small>'+detail+'</small></div>'+(actions?'<div class="business-sync-actions">'+actions+'</div>':'')+'</section>';
 }
-async function renderSharedWorkspaceSwitcher(){
+function renderSharedWorkspaceSwitcher(){
  if(!sharedWorkspaceModeActive||!sharedWorkspaceSession)return '';
  const businesses=sharedWorkspaceSession.state.businesses||[];
  const activeId=sharedWorkspaceSession.state.activeBusinessId;
@@ -538,6 +538,17 @@ function retryCloudSync(){cloudStatus='Connecting to cloud…';render();await hy
 async function keepLocalVersion(){
  const userId=window.mtUser?.id,client=window.mtSupabase;if(!userId||!client)return;
  if(!confirm('הורד תחילה גיבוי מקומי. להעלות את העותק שבמכשיר ולדרוס את הגרסה הנוכחית בענן?'))return;
+ if(sharedWorkspaceModeActive&&sharedWorkspaceSession){
+  if(sharedViewer()){toast('לחשבון הזה יש הרשאת צפייה בלבד.');return}
+  const session=sharedWorkspaceSession;
+  try{
+   const result=await session.resolveConflict('local');
+   if(result.status==='stale'||sharedWorkspaceSession!==session||window.mtUser?.id!==userId)return;
+   applySharedWorkspaceSnapshot(session.state.payload);cloudRevision=session.state.revision;
+   cloudConflict=false;cloudReady=true;cloudStatus='Synced to company';render();toast('העותק המקומי נשמר בסביבת העסק.');
+  }catch(error){cloudRevision=session.state.revision;cloudConflict=session.state.conflict;cloudReady=false;cloudStatus='Conflict — unsynced local copy preserved';render();toast(error.message||'לא ניתן לשחזר את העותק המקומי.')}
+  return;
+ }
  const generation=++cloudGeneration;cloudReady=false;cloudStatus='Connecting to cloud…';render();
  try{
   await cloudQueue;
@@ -551,6 +562,16 @@ async function keepLocalVersion(){
 async function useCloudVersion(){
  const userId=window.mtUser?.id,client=window.mtSupabase;if(!userId||!client)return;
  if(!confirm('הורד תחילה גיבוי מקומי. להחליף את העותק המקומי בגרסה הנוכחית שבענן?'))return;
+ if(sharedWorkspaceModeActive&&sharedWorkspaceSession){
+  const session=sharedWorkspaceSession;
+  try{
+   const result=await session.resolveConflict('cloud');
+   if(result.status==='stale'||sharedWorkspaceSession!==session||window.mtUser?.id!==userId)return;
+   applySharedWorkspaceSnapshot(session.state.payload);cloudRevision=session.state.revision;
+   cloudConflict=false;cloudReady=true;cloudStatus='Synced to company';render();toast('גרסת העסק מהענן נטענה.');
+  }catch(error){cloudReady=false;cloudConflict=true;cloudStatus='Conflict — unsynced local copy preserved';render();toast(error.message||'לא ניתן לטעון את גרסת העסק מהענן.')}
+  return;
+ }
  const generation=++cloudGeneration;cloudReady=false;cloudStatus='Connecting to cloud…';render();
  try{
   await cloudQueue;
