@@ -381,15 +381,16 @@ async function hydrateSharedWorkspace(){
  if(!user?.id||!client)return;
  if(sharedWorkspaceLoad&&sharedWorkspaceUserId===user.id)return sharedWorkspaceLoad;
  const generation=++cloudGeneration,userId=user.id;
+ const legacyLocalSnapshot=snapshotFor(userId);
  sharedWorkspaceUserId=userId;sharedWorkspaceModeActive=true;sharedWorkspaceError=null;
- cloudReady=false;cloudStatus='Connecting to shared business…';render();
+ profile=null;data=blank();cloudReady=false;cloudStatus='Connecting to shared business…';render();
  sharedWorkspaceLoad=(async()=>{
   try{
    if(!window.MTBusinessSharedWorkspaces||!window.MTBusinessWorkspaceSession)throw new Error('רכיבי סביבת העסק המשותפת אינם זמינים בגרסה הזו.');
    const legacyPendingRaw=localStorage.getItem(PENDING(userId));
    const legacyPending=window.MTBusinessCloudSyncGuards?.parsePending(legacyPendingRaw);
    if(legacyPendingRaw&&!legacyPending)throw new Error('נמצא עותק עסקי מקומי שלא ניתן לקרוא. הוא נשמר ללא שינוי ולא בוצעה העברה אוטומטית.');
-   const legacySnapshot=legacyPending?.snapshot||snapshotFor(userId);
+   const legacySnapshot=legacyPending?.snapshot||legacyLocalSnapshot;
    const api=window.MTBusinessSharedWorkspaces.create(client);
    const session=window.MTBusinessWorkspaceSession.create({api,storage:localStorage,userId,blankSnapshot:()=>({profile:null,data:blank()})});
    sharedWorkspaceApi=api;sharedWorkspaceSession=session;
@@ -547,6 +548,7 @@ async function createSharedBusiness(){
   sharedWorkspaceError=null;currentModule='dashboard';render();toast('סביבת העסק החדשה נוצרה');
  }catch(error){
   if(sharedWorkspaceSession===session){
+   applySharedWorkspaceSnapshot(session.state.payload);
    cloudReady=false;cloudConflict=session.state.conflict;cloudStatus=cloudConflict?'Conflict — unsynced local copy preserved':'Sync paused — local changes preserved';
    render();toast(error.message||'לא ניתן ליצור סביבת עסק חדשה');
   }
@@ -806,6 +808,10 @@ function render(){
  const root=$('#businessRoot');if(!root)return;
  if(sharedWorkspaceModeActive&&sharedWorkspaceError){
   root.innerHTML=renderSyncStatus()+renderSharedWorkspaceSwitcher()+'<section class="business-section"><h3>סביבת העסק המשותפת אינה זמינה</h3><p>'+esc(sharedWorkspaceError)+'</p><button type="button" class="secondary" id="bizRetrySync">ניסיון חיבור מחדש</button></section>';
+  return;
+ }
+ if(sharedWorkspaceModeActive&&!sharedWorkspaceSession){
+  root.innerHTML=renderSyncStatus()+'<section class="business-section"><h3>מתחבר לסביבת העסק</h3><p>הנתונים העסקיים נטענים מהמרחב המשותף. אין לבצע שינויים עד לסיום הטעינה.</p></section>';
   return;
  }
  if(!profile){
