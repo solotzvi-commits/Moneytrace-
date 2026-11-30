@@ -181,3 +181,20 @@ The relational accounting UI is implemented behind the two global release flags 
 ### Per-workspace import state (required before cutover)
 
 The completion marker must live inside the synced business workspace, not as a global `window` flag. The future preview/import step should stage a stable manifest and set `data.accountingLegacyImport = { version: 1, status: 'importing', manifest: ... }` only after the user explicitly confirms the preview. It may set `status: 'completed'` only after every manifest item is confirmed posted in the relational ledger and that completion state is acknowledged by workspace cloud sync. This makes cutover user/workspace-specific and safe across multiple accounts. No import UI or backfill is implemented in this PR.
+
+
+## Stage B implementation slice 4: per-workspace legacy preview and import
+
+The branch now includes a read-only preview and an explicit, per-workspace import flow:
+
+- The preview is a pure local calculation. It reads `data.entries`, `data.accountingJournal`, and existing outboxes but does not call Supabase or mutate the workspace.
+- Eligible past-dated cash rows are classified as customer receipts, supplier payments, other income, or other expenses. Existing staged source events are reused, and conflicting identities are blockers.
+- Future-dated cash rows are displayed as planned/deferred and are not posted as cash.
+- Manual journal entries are validated against the current chart and their original IDs are retained in the import manifest. Existing reversals are not converted into ordinary journal posts: they wait until the original entry has a server-confirmed relational ID, then use the immutable reversal RPC.
+- Invalid dates, amounts, unknown accounts, duplicate/conflicting IDs, orphan reversals, inconsistent reversal references, and previously blocked imports prevent the import from starting or completing.
+- A paid legacy invoice without a dated receipt entry does not create an income posting. This preserves the existing rule against inventing historical receipt dates.
+- A user must explicitly confirm the preview. The import manifest, stable source IDs, and manual-post idempotency keys are saved in the existing versioned workspace snapshot before any posting attempt.
+- The legacy journal remains visible while items are importing/finalizing. It is replaced only after every manifest item is server-confirmed and the completed marker is acknowledged by cloud workspace sync.
+- If completion acknowledgement fails, the old view remains active and the user can retry the finalization. Cloud hydration restores the acknowledgement state from the remote workspace snapshot.
+
+The runtime still requires the two global release flags for the hosted schema/read client. In addition, `data.accountingLegacyImport` must be completed and cloud-acknowledged **for the current workspace**. No global import flag can stand in for each user's review. The import UI and schema rollout remain disabled until the server deployment is separately approved.
