@@ -187,3 +187,28 @@ test('a slow load from the previously selected business cannot replace the newly
  assert.equal(session.state.payload.profile.name,'Business B');
  assert.equal(session.state.revision,5);
 });
+
+test('rapid saves serialize through successive revisions and never clear the latest pending snapshot early',async()=>{
+ const api=apiMock(),storage=storageMock();api.businesses.push(membership(A));
+ api.rows.set(A,{payload:{profile:{name:'Start'},data:{entries:[]}},revision:1});
+ const session=create({api,storage,userId:'user-a',blankSnapshot:blank});
+ await session.initialize();
+ const originalSave=api.saveWorkspace;
+ let releaseFirst;
+ let calls=0;
+ api.saveWorkspace=(id,payload,revision)=>{
+  calls++;
+  if(calls===1)return new Promise(resolve=>{releaseFirst=async()=>resolve(await originalSave(id,payload,revision))});
+  return originalSave(id,payload,revision);
+ };
+ const first=session.save({profile:{name:'First edit'},data:{entries:[]}});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(typeof releaseFirst,'function');
+ const second=session.save({profile:{name:'Second edit'},data:{entries:[]}});
+ releaseFirst();
+ await Promise.all([first,second]);
+ assert.equal(session.state.revision,3);
+ assert.equal(session.state.payload.profile.name,'Second edit');
+ assert.equal(api.rows.get(A).payload.profile.name,'Second edit');
+ assert.equal(storage.getItem(session.pendingKey(A)),null);
+});
