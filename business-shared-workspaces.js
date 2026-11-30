@@ -39,7 +39,23 @@
    throwRpcError(result?.error,name);
    return result?.data??null;
   }
+  const businessInput=(name,currency)=>{
+   const normalizedName=String(name||'').trim();
+   const normalizedCurrency=String(currency||'ILS').trim().toUpperCase();
+   if(normalizedName.length<1||normalizedName.length>160)throw new TypeError('Business name must contain 1 to 160 characters.');
+   if(!/^[A-Z]{3}$/.test(normalizedCurrency))throw new TypeError('A three-letter currency code is required.');
+   return {name:normalizedName,currency:normalizedCurrency};
+  };
   return Object.freeze({
+   async createBusiness(name,currency='ILS'){
+    const input=businessInput(name,currency);
+    return requiredId(await rpc('mt_create_business',{p_name:input.name,p_currency:input.currency}));
+   },
+   async getOrCreateLegacyBusiness(name,currency='ILS'){
+    // One-time bridge for the original user-keyed workspace; the server makes this idempotent per user.
+    const input=businessInput(name,currency);
+    return requiredId(await rpc('mt_get_or_create_workspace_business',{p_name:input.name,p_currency:input.currency}));
+   },
    async listBusinesses(){
     return asRows(await rpc('mt_list_my_businesses')).map(row=>({
      businessId:requiredId(row.business_id),
@@ -118,7 +134,7 @@
   const inviteToken=requiredId(token);
   let url;
   try{url=new URL(String(baseUrl||''));}catch{throw new TypeError('A valid app URL is required.');}
-  if(url.protocol!=='https:'&&url.hostname!=='localhost')throw new TypeError('Invitation links must use HTTPS.');
+  if(url.protocol!=='https:'&&!(url.protocol==='http:'&&url.hostname==='localhost'))throw new TypeError('Invitation links must use HTTPS.');
   url.searchParams.set('mt_invite',inviteToken);
   return url.toString();
  }
