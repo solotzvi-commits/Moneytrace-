@@ -20,7 +20,7 @@ Migration `20261130200000_shared_business_workspaces.sql` adds:
 1. **Business-keyed workspace snapshots** in `private.mt_business_workspace_snapshots`. Members read through `mt_load_business_workspace`; owner, admin, accountant and bookkeeper write through `mt_save_business_workspace`. Writes use expected-revision compare-and-swap, so a concurrent employee update cannot silently overwrite another.
 2. **Verified-email invitations** in `private.mt_business_invitations`. Owners can invite any supported role. Admins can invite accountant, bookkeeper and viewer but cannot grant admin. Tokens expire after seven days, are single-use, can be revoked, and can only be accepted by the matching verified account email.
 3. **Membership discovery** through `mt_list_my_businesses`, `mt_list_business_members`, and `mt_list_business_invitations`.
-4. **Compatibility copy** of already-linked user snapshots into business-keyed storage during the local migration, preserving the old user-keyed row.
+4. **Compatibility copy** of already-linked user snapshots into business-keyed storage during the local migration, preserving the old user-keyed row. `mt_initialize_shared_business_workspace` also performs an owner-only, idempotent copy for an existing business link created after the migration; the legacy row is retained.
 
 No direct client grants are made on the private invitation or snapshot tables. All operations go through security-definer RPCs with an empty search path and explicit membership/role checks. Invitation creation, acceptance and revocation are written to the business audit log.
 
