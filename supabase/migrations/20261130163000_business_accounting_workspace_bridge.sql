@@ -86,7 +86,7 @@ create or replace function public.mt_post_business_source_event(
   p_source_id text,
   p_entry_date date,
   p_memo text,
-  p_lines jsonb
+  p_amount numeric
 ) returns uuid
 language plpgsql
 security definer
@@ -97,6 +97,12 @@ declare
   v_role text;
   v_source_id text := trim(coalesce(p_source_id,''));
   v_memo text := trim(coalesce(p_memo,''));
+  v_debit_code text;
+  v_credit_code text;
+  v_debit_account uuid;
+  v_credit_account uuid;
+  v_amount numeric(18,2);
+  v_lines jsonb;
   v_payload jsonb;
   v_existing_payload jsonb;
   v_existing_entry uuid;
@@ -120,9 +126,50 @@ begin
      or p_entry_date is null
      or p_entry_date in ('infinity'::date,'-infinity'::date)
      or length(v_memo) not between 1 and 500
-     or p_lines is null
-     or jsonb_typeof(p_lines) is distinct from 'array' then
+     or p_amount is null
+     or p_amount::text in ('NaN','Infinity','-Infinity')
+     or p_amount <= 0 then
     raise exception 'Invalid business source event' using errcode = '22023';
+  end if;
+
+  v_amount := round(p_amount,2)::numeric(18,2);
+  if v_amount <= 0 then
+    raise exception 'Source amount must round to at least one cent' using errcode = '22023';
+  end if;
+
+  -- Cash-basis source types have server-owned account mappings. Clients send
+  -- only the amount; they cannot relabel arbitrary accounts as receipts/payments.
+  case p_source_type
+    when 'customer_receipt' then
+      v_debit_code := '1000'; -- Cash and bank
+      v_credit_code := '4000'; -- Sales revenue
+      v_journal_source := 'invoice';
+    when 'supplier_payment' then
+      v_debit_code := '5500'; -- Other expense, conservative fallback
+      v_credit_code := '1000'; -- Cash and bank
+      v_journal_source := 'bill';
+    when 'other_income' then
+      v_debit_code := '1000'; -- Cash and bank
+      v_credit_code := '4100'; -- Other income
+      v_journal_source := 'manual';
+    when 'other_expense' then
+      v_debit_code := '5500'; -- Other expense, conservative fallback
+      v_credit_code := '1000'; -- Cash and bank
+      v_journal_source := 'manual';
+  end case;
+
+  select a.id into v_debit_account
+  from public.mt_accounts a
+  where a.business_id = p_business_id and a.code = v_debit_code and a.is_active;
+  if not found then
+    raise exception 'Required debit account is unavailable for source event' using errcode = '55000';
+  end if;
+
+  select a.id into v_credit_account
+  from public.mt_accounts a
+  where a.business_id = p_business_id and a.code = v_credit_code and a.is_active;
+  if not found then
+    raise exception 'Required credit account is unavailable for source event' using errcode = '55000';
   end if;
 
   -- Serialize retries for the same event, including the initial request when no row exists yet.
@@ -138,7 +185,9 @@ begin
     'source_id',v_source_id,
     'entry_date',p_entry_date,
     'memo',v_memo,
-    'lines',p_lines
+    'amount',v_amount,
+    'debit_account',v_debit_account,
+    'credit_account',v_credit_account
   );
 
   select e.request_payload,e.journal_entry_id
@@ -157,22 +206,20 @@ begin
     return v_existing_entry;
   end if;
 
+  v_lines := jsonb_build_array(
+    jsonb_build_object(
+      'account_id',v_debit_account,'description',v_memo,'debit',v_amount,'credit',0
+    ),
+    jsonb_build_object(
+      'account_id',v_credit_account,'description',v_memo,'debit',0,'credit',v_amount
+    )
+  );
   v_idempotency_key := gen_random_uuid();
-  v_journal_source := case
-    when p_source_type = 'customer_receipt' then 'invoice'
-    when p_source_type = 'supplier_payment' then 'bill'
-    else 'manual'
-  end;
 
   -- Journal creation and source-event recording share the caller's transaction.
   -- If either operation fails, PostgreSQL rolls back both.
   v_journal_entry := public.mt_post_journal_entry(
-    p_business_id,
-    p_entry_date,
-    v_memo,
-    p_lines,
-    v_idempotency_key,
-    v_journal_source
+    p_business_id,p_entry_date,v_memo,v_lines,v_idempotency_key,v_journal_source
   );
 
   insert into private.mt_business_source_events(
@@ -188,6 +235,6 @@ end
 $$;
 
 revoke all on function public.mt_get_or_create_workspace_business(text,char) from public,anon;
-revoke all on function public.mt_post_business_source_event(uuid,text,text,date,text,jsonb) from public,anon;
+revoke all on function public.mt_post_business_source_event(uuid,text,text,date,text,numeric) from public,anon;
 grant execute on function public.mt_get_or_create_workspace_business(text,char) to authenticated;
 grant execute on function public.mt_post_business_source_event(uuid,text,text,date,text,jsonb) to authenticated;
