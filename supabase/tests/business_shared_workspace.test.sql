@@ -1,7 +1,7 @@
 -- Shared business workspaces: membership, invitation, role and CAS tests.
 -- Run only against the disposable local Supabase database.
 begin;
-select extensions.plan(25);
+select extensions.plan(26);
 
 create temporary table mt_shared_workspace_context (
   user_owner uuid not null,
@@ -78,6 +78,20 @@ select extensions.is(
   (select business_id::text from mt_shared_workspace_context),
   'the existing owner workspace link remains idempotent'
 );
+
+insert into public.mt_business_workspace_data(user_id,payload,revision,updated_at)
+select user_owner,
+  '{"profile":{"name":"Legacy owner business"},"data":{"entries":[]}}'::jsonb,
+  4,now()-interval '1 day'
+from mt_shared_workspace_context;
+select extensions.ok(
+  exists(
+    select 1 from public.mt_initialize_shared_business_workspace(
+      (select business_id from mt_shared_workspace_context)
+    ) x where x.revision=4 and x.migrated_legacy
+  ),
+  'the verified owner can initialize the shared snapshot from their legacy cloud data'
+);
 select extensions.is(
   (select count(*)::integer from public.mt_list_my_businesses()),
   1,
@@ -150,9 +164,9 @@ select extensions.is(
   public.mt_save_business_workspace(
     (select business_id from mt_shared_workspace_context),
     '{"profile":{"name":"Shared Company"},"data":{"entries":[]}}'::jsonb,
-    0
+    4
   ),
-  1,
+  5,
   'a bookkeeper can create the shared workspace snapshot'
 );
 select extensions.ok(
@@ -160,7 +174,7 @@ select extensions.ok(
     select 1 from public.mt_load_business_workspace(
       (select business_id from mt_shared_workspace_context)
     ) s
-    where s.revision=1 and s.payload->'profile'->>'name'='Shared Company'
+    where s.revision=5 and s.payload->'profile'->>'name'='Shared Company'
   ),
   'a bookkeeper can read the shared workspace snapshot'
 );
@@ -171,7 +185,7 @@ select extensions.throws_ok(
   'a bookkeeper cannot invite other employees'
 );
 select extensions.throws_ok(
-  $$select public.mt_save_business_workspace((select business_id from mt_shared_workspace_context),'{"profile":{"name":"stale"}}'::jsonb,0)$$,
+  $select public.mt_save_business_workspace((select business_id from mt_shared_workspace_context),'{"profile":{"name":"stale"}}'::jsonb,4)$,
   '40001',
   'Workspace changed on another device. Reload before saving again.',
   'a stale snapshot revision cannot overwrite another member update'
@@ -200,7 +214,7 @@ select extensions.ok(
   exists(
     select 1 from public.mt_load_business_workspace(
       (select business_id from mt_shared_workspace_context)
-    ) s where s.revision=1
+    ) s where s.revision=5
   ),
   'a viewer can read the shared workspace'
 );
