@@ -10,7 +10,10 @@ create table if not exists private.mt_workspace_business_links (
   user_id uuid primary key references auth.users(id) on delete restrict,
   business_id uuid not null unique references public.mt_businesses(id) on delete restrict,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  constraint mt_workspace_business_links_owner_fk
+    foreign key (business_id,user_id)
+    references public.mt_business_members(business_id,user_id) on delete restrict
 );
 
 alter table private.mt_workspace_business_links enable row level security;
