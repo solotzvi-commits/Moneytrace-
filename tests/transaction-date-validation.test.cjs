@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const dates = require('../date-validation.js');
+const {validateTransactions}=require('../backup-restore.js');
 
 const app = fs.readFileSync(require.resolve('../app.js'), 'utf8');
 const features = fs.readFileSync(require.resolve('../features.js'), 'utf8');
@@ -27,5 +28,8 @@ test('CSV and PDF date imports accept supported formats and reject impossible da
 });
 
 test('backup restore validates calendar dates rather than normalized timestamps', () => {
-  assert.match(app, /!window\.MoneytraceDates\.isValidIsoDate\(date\)/);
+  const valid={id:'row-1',description:'Test',category:'Other',date:'2026-11-30',type:'expense',amount:1};
+  assert.equal(validateTransactions([valid]).length,1);
+  assert.throws(()=>validateTransactions([{...valid,date:'2026-02-30'}]),/invalid transaction/i);
+  assert.throws(()=>validateTransactions([{...valid,date:'2026-2-3'}]),/invalid transaction/i);
 });

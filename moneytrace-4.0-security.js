@@ -4,8 +4,6 @@
 (()=>{'use strict';
 const $=s=>document.querySelector(s);
 const userId=()=>window.mtUser?.id||'local';
-const scoped=(name)=>`moneytrace_${name}_v1_user_${userId()}`;
-const safeRead=(key)=>{try{return JSON.parse(localStorage.getItem(key)||'null')}catch{return null}};
 const download=(name,data)=>{const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 function toast(msg){window.showToast?.(msg);if(!window.showToast)alert(msg)}
 function addRecoveryUI(){
@@ -28,9 +26,8 @@ function addSecuritySettings(){
  $('#mtSignOutAll').addEventListener('click',async()=>{if(!window.mtSupabase||!window.mtUser){toast('יש להתחבר תחילה');return}if(!confirm('להתנתק מכל המכשירים המחוברים לחשבון?'))return;const {error}=await window.mtSupabase.auth.signOut({scope:'global'});if(error){toast('ההתנתקות נכשלה: '+error.message);return}toast('ההתנתקות מכל המכשירים בוצעה')});
 }
 function fullBackup(){
- const id=userId(),keys=[scoped('transactions'),scoped('business_data'),scoped('business_profile'),scoped('preferences'),scoped('workspace'),'moneytrace_transactions_v1','moneytrace_budgets_v1','moneytrace_goals_v1','moneytrace_savings_pool_v1','moneytrace_savings_ledger_v1','moneytrace_savings_destination_v1','moneytrace_last_processed_week_v1','moneytrace_financial_settings_owner_v1','mt_bank_balance','mt_month_limit','mt_challenge_goal'];
- const values={};for(const k of keys){const v=localStorage.getItem(k);if(v!==null)values[k]=safeRead(k)??v}
- const backup={format:'MONEYTRACE_FULL_BACKUP',version:1,createdAt:new Date().toISOString(),userId:id,warning:'קובץ זה עשוי להכיל מידע פיננסי אישי ועסקי. שמור אותו במקום פרטי ומאובטח.',data:values};
+ const backup=window.MoneytraceBackup.create(localStorage,userId());
+ backup.warning='קובץ זה עשוי להכיל מידע פיננסי אישי ועסקי. שמור אותו במקום פרטי ומאובטח.';
  download('moneytrace-full-backup-'+new Date().toISOString().slice(0,10)+'.json',backup);toast('קובץ גיבוי מלא הורד למכשיר');
 }
 function addBackupButton(){const actions=$('.settings-card .settings-actions');if(!actions||$('#mtFullBackup'))return;const b=document.createElement('button');b.id='mtFullBackup';b.type='button';b.className='secondary';b.textContent='הורדת גיבוי מלא (אישי + עסקי)';b.addEventListener('click',fullBackup);actions.appendChild(b)}

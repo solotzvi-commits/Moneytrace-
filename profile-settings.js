@@ -23,6 +23,7 @@ $('#settingLanguage')?.addEventListener('change',event=>window.MoneytraceLanguag
 $('#settingsSave')?.addEventListener('click',()=>{const p={theme:$('#settingTheme').value,currency:$('#settingCurrency').value,font:$('#settingFont').value};try{localStorage.setItem(prefKey(),JSON.stringify(p))}catch{}loadPrefs();$('#settingsOverlay').classList.add('hidden');window.dispatchEvent(new Event('mt:preferences-changed'));window.showToast?.('ההגדרות נשמרו')});
 $('#settingsExport')?.addEventListener('click',()=>{$('#settingsOverlay').classList.add('hidden');$('#downloadCsv')?.click()});
 window.addEventListener('mt:user-ready',()=>{read();loadPrefs()});
+window.addEventListener('mt:backup-restored',()=>{const savedLanguage=localStorage.getItem('moneytrace_ui_language_v1');if(['he','en'].includes(savedLanguage))window.MoneytraceLanguage?.setLanguage(savedLanguage);read();loadPrefs();refreshViews()});
 const watch=()=>{if(window.mtUser){read();loadPrefs()}};document.addEventListener('DOMContentLoaded',watch);setTimeout(watch,0);
 loadCachedRates();window.MoneytraceProfile={setMode,getMode:()=>mode,refreshRates:()=>updateRates(true),getRates:()=>({...fx}),formatCurrency};
 })();
