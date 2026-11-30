@@ -12,7 +12,7 @@ test('Business Mode shows distinct local, syncing, synced, paused, and conflict 
 });
 
 test('every business screen keeps sync status visible and describes server acknowledgement accurately',()=>{
- assert.match(business,/root\.innerHTML=renderSyncStatus\(\)\+`/);
+ assert.match(business,/root\.innerHTML=renderSyncStatus\(\)\+renderSharedBusinessSwitcher\(\)\+`/);
  assert.match(business,/העדכון האחרון אושר על ידי הענן/);
  assert.match(business,/changes preserved|local changes saved/);
 });
