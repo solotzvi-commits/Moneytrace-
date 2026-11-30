@@ -50,7 +50,7 @@ test('legacy local business data is preserved as a conflict when it differs from
 });
 
 test('changed browser scripts parse successfully',()=>{
- for(const path of ['../app.js','../features.js','../profile-settings.js','../business-mode.js','../business-cloud-sync-guards.js','../csv-safety.js','../date-validation.js','../sw.js']){
+ for(const path of ['../app.js','../features.js','../profile-settings.js','../business-mode.js','../business-cloud-sync-guards.js','../business-accounting-cloud.js','../csv-safety.js','../date-validation.js','../sw.js']){
   new vm.Script(fs.readFileSync(require.resolve(path),'utf8'),{filename:path});
  }
 });

@@ -116,6 +116,18 @@ test('the Business Mode UI records receipts and prevents deleting paid requests'
   assert.match(source, /key==='invoice'&&data\.invoices\.some\(x=>x\.id===del\.dataset\.id&&x\.status==='paid'\)/);
 });
 
+test('new cash operations stage into the workspace outbox without backfilling historical rows', () => {
+  const source = fs.readFileSync(require.resolve('../business-mode.js'), 'utf8');
+  assert.match(source, /accountingOutbox:\[\]/);
+  assert.match(source, /stageAccountingSource\(entry,entry\.kind==='income'\?'other_income':'other_expense'\)/);
+  assert.match(source, /stageAccountingSource\(entry,'supplier_payment'\)/);
+  assert.match(source, /if\(!result\.reused&&result\.entry\)stageAccountingSource\(result\.entry,'customer_receipt'\)/);
+  assert.match(source, /window\.MONEYTRACE_ACCOUNTING_LEDGER_ENABLED===true&&window\.MONEYTRACE_ACCOUNTING_LEDGER_READ_MODEL_READY===true/);
+  assert.match(source, /scheduleAccountingOutbox\(\)/);
+  const hydrate = source.slice(source.indexOf('async function hydrateCloud()'), source.indexOf('function toast('));
+  assert.doesNotMatch(hydrate, /stageAccountingSource\(/);
+});
+
 test('cash-flow forecast treats transactions dated today as already posted, not future planned movement', () => {
   const Accounting = require('../business-accounting-core.js');
   const result = Accounting.cashflowForecast([

@@ -143,3 +143,19 @@ Migration source: `supabase/migrations/20261130163000_business_accounting_worksp
 Tests are in `supabase/tests/business_accounting_workspace_bridge.test.sql`. The CI database job also runs `tests/business-accounting-concurrency.test.cjs` while the disposable local Supabase stack is live, exercising eight concurrent retries of the same source event and asserting one source record, one journal entry and one balanced line pair.
 
 The client is intentionally not switched over by this slice: no UI path reports a relational posting, and no existing JSON workspace entries are backfilled. Client outbox integration and the reviewed cutover remain separate work.
+
+
+## Stage B implementation slice 2: client outbox preparation
+
+The Business Mode client now stages **newly created** cash operations into `data.accountingOutbox`, which is part of the same versioned workspace snapshot as the operational record:
+
+- a new customer receipt creates a `customer_receipt` outbox item; reused/legacy receipts are deliberately not staged;
+- a newly recorded supplier bill payment creates a `supplier_payment` item;
+- a new manual operational income/expense row creates `other_income` or `other_expense` respectively;
+- merely loading an old workspace does not convert or stage any existing `data.entries` or `data.accountingJournal` rows.
+
+The new `business-accounting-cloud.js` adapter is lazy-loaded with Business Mode. It validates source IDs, dates, descriptions and cent amounts; provisions/locates the workspace ledger business; and posts through the Stage B source-event RPC. A successful RPC response is the only condition that marks an outbox item as posted. Transient failures remain pending with exponential backoff, changed-payload conflicts are blocked for review, and a lost response can be retried with the same source identity.
+
+**The posting path is deliberately locked off in the application.** It requires both `window.MONEYTRACE_ACCOUNTING_LEDGER_ENABLED === true` and `window.MONEYTRACE_ACCOUNTING_LEDGER_READ_MODEL_READY === true`. Neither flag is configured. The second gate exists because the UI still calculates accounting reports from the legacy JSON `data.accountingJournal` and does not yet display/query relational journal entries. Do not set either flag until the hosted migration rollout is separately authorized and the relational read model/manual journal/reversal cutover is implemented and tested.
+
+The outbox adapter is covered by `tests/business-accounting-cloud.test.cjs`; Business Mode staging and no-legacy-backfill behavior are covered by `tests/business-payments.test.cjs`. It is still preparation, not a live production ledger integration.
