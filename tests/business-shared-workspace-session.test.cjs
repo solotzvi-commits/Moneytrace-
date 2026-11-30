@@ -34,6 +34,7 @@ test('first run creates the legacy bridge and copies only the original local sna
  assert.deepEqual(session.state.payload,legacy);
  assert.deepEqual(api.calls.map(x=>x[0]),['legacy','initialize','load','save']);
  assert.notEqual(storage.getItem(session.cacheKey(A)),null);
+ assert.equal(storage.getItem('moneytrace_business_legacy_handoff_v1_user_user-a'),'1');
 });
 
 test('existing memberships select the remembered business without creating a legacy company',async()=>{
@@ -242,4 +243,19 @@ test('a legacy local snapshot that differs from the migrated cloud snapshot beco
  const resolved=await session.resolveConflict('local');
  assert.equal(resolved.revision,6);
  assert.equal(session.state.payload.profile.name,'Local copy');
+});
+
+test('a completed legacy handoff is not re-imported from stale user-keyed storage on later sessions',async()=>{
+ const api=apiMock(),storage=storageMock();
+ api.businesses.push(membership(A));
+ api.rows.set(A,{payload:{profile:{name:'Current shared company'},data:{entries:[{id:'new'}]}},revision:9});
+ storage.setItem('moneytrace_business_selected_v1_user_user-a',A);
+ storage.setItem('moneytrace_business_legacy_handoff_v1_user_user-a','1');
+ const staleLegacy={profile:{name:'Old device copy'},data:{entries:[{id:'old'}]}};
+ const session=create({api,storage,userId:'user-a',blankSnapshot:blank});
+ const result=await session.initialize({legacySnapshot:staleLegacy,importLegacySnapshot:true});
+ assert.equal(result.status,'loaded');
+ assert.equal(session.state.payload.profile.name,'Current shared company');
+ assert.equal(session.state.revision,9);
+ assert.equal(api.calls.some(call=>call[0]==='legacy'),false);
 });
