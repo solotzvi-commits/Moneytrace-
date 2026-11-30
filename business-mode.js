@@ -562,7 +562,7 @@ function renderLegacyAccountingImportPanel(){
 function startLegacyAccountingImport(){
  const Import=window.MTBusinessAccountingLegacyImport,cloud=window.MTBusinessAccountingCloud;
  if(!Import||!cloud)throw new Error('רכיב ייבוא הנהלת החשבונות לא נטען.');
- if(!accountingLedgerRuntimeReady())throw new Error('שירות היומן החדש עדיין לא אושר להפעלה.');
+ if(!accountingLedgerRuntimeReady())throw new Error('שירות היומן החדש עדיין לא אושר להפעלה.');if(!window.mtUser?.id||!window.mtSupabase||!cloudReady||cloudConflict)throw new Error('נדרש חיבור ענן פעיל וללא התנגשויות לפני תחילת הייבוא.');
  const preview=Import.preview(data,{today:today(),accountCodes:window.MTBusinessAccounting?.ACCOUNTS?.map(x=>x.code),validateJournal:window.MTBusinessAccounting?.validateJournal});
  if(!preview.canStart)throw new Error('יש לפתור את כל הבעיות שמופיעות בסקירה לפני תחילת הייבוא.');
  const summary='נמצאו '+preview.counts.cash+' תנועות מזומן, '+preview.counts.manual+' פקודות יומן ו-'+preview.counts.reversals+' פקודות ביטול. '+preview.counts.futureCash+' תנועות עתידיות יישארו מחוץ ליומן המזומן. להתחיל ייבוא?';
