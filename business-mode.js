@@ -22,6 +22,7 @@ let profile=null,data=blank(),currentModule='dashboard';
 let initialized=false,cloudReady=false,cloudLoading=null,cloudLoadingUser=null,cloudGeneration=0,cloudRevision=0,cloudQueue=Promise.resolve(),cloudStatus='Local device storage',cloudConflict=false,accountingOutboxPumpActive=false;
 let relationalAccountingState={status:'idle',userId:null,businessId:null,accounts:[],activeAccounts:[],accountByCode:{},journal:[],error:null};
 let relationalLedgerLoadGeneration=0,manualLedgerPumpActive=false,reversalLedgerPumpActive=false;
+let legacyAccountingImportCloudAcknowledged=false;
 function read(){try{profile=JSON.parse(localStorage.getItem(PROFILE())||'null')}catch{profile=null}try{data={...blank(),...JSON.parse(localStorage.getItem(STORE())||'{}')}}catch{data=blank()}if(profile){profile.modules=profile.modules||[];if(!profile.modules.includes('accounting'))profile.modules.push('accounting');}}
 function snapshotFor(userId=window.mtUser?.id){
  if(userId===window.mtUser?.id)return JSON.parse(JSON.stringify({profile,data}));
@@ -71,6 +72,8 @@ async function pumpAccountingOutbox(){
  const isCurrent=()=>window.mtUser?.id===userId&&generation===cloudGeneration&&cloudReady&&!cloudConflict;
  accountingOutboxPumpActive=true;
  try{
+  await persistAccountingWorkspaceAcknowledged(userId,generation);
+  if(!isCurrent())return {status:'stale',processed:0};
   return await adapter.drain({
    enabled:true,client:window.mtSupabase,userId,businessName:profile?.name||'MONEYTRACE Business',currency:'ILS',
    events:data.accountingOutbox,isCurrent,
@@ -83,6 +86,7 @@ async function pumpAccountingOutbox(){
     const snapshot=snapshotFor(userId);
     persistPending(userId,snapshot,cloudRevision);
     await queueCloudSave(snapshot);
+    render();
    }
   });
  }finally{accountingOutboxPumpActive=false}
@@ -103,7 +107,7 @@ function createAccountingRequestId(){
  }
  throw new Error('Secure request IDs are unavailable in this browser. Use a supported secure browser.');
 }
-function accountingLedgerUiEnabled(){return accountingLedgerRuntimeReady()&&data.accountingLegacyImport?.version===1&&data.accountingLegacyImport?.status==='completed';}
+function accountingLedgerUiEnabled(){return accountingLedgerRuntimeReady()&&legacyAccountingImportCloudAcknowledged&&data.accountingLegacyImport?.version===1&&data.accountingLegacyImport?.status==='completed';}
 function currentRelationalLedger(){return relationalAccountingState.userId===window.mtUser?.id&&relationalAccountingState.status==='ready';}
 async function loadRelationalAccountingLedger(force=false){
  const userId=window.mtUser?.id,client=window.mtSupabase;
@@ -152,6 +156,13 @@ async function persistAccountingWorkspaceAcknowledged(userId,generation){
 async function pumpManualJournalOutbox(){
  const userId=window.mtUser?.id,generation=cloudGeneration;
  if(!accountingLedgerPostingAllowed()||manualLedgerPumpActive||!currentRelationalLedger()||!userId||!Array.isArray(data.accountingManualOutbox))return {status:'disabled',processed:0};
+ if(data.accountingLegacyImport?.status==='importing'&&window.MTBusinessAccountingLegacyImport){
+  const materialized=window.MTBusinessAccountingLegacyImport.materializeReversals(data,createAccountingRequestId);
+  if(materialized.created){
+   writeLocalSnapshot();persistPending(userId,snapshotFor(userId),cloudRevision);
+   await persistAccountingWorkspaceAcknowledged(userId,generation);
+  }
+ }
  const pending=data.accountingManualOutbox.filter(item=>item&&item.status==='pending'&&(!item.nextAttemptAt||!Number.isFinite(Date.parse(item.nextAttemptAt))||Date.parse(item.nextAttemptAt)<=Date.now()));
  if(!pending.length)return {status:'empty',processed:0};
  manualLedgerPumpActive=true;let processed=0;
@@ -168,6 +179,7 @@ async function pumpManualJournalOutbox(){
     });
     if(!isCurrent())return {status:'stale',processed};
     item.status='posted';item.journalEntryId=journalEntryId;item.postedAt=new Date().toISOString();item.lastError=null;item.nextAttemptAt=null;processed++;
+    if(data.accountingLegacyImport?.status==='importing')window.MTBusinessAccountingLegacyImport?.materializeReversals(data,createAccountingRequestId);
     writeLocalSnapshot();persistPending(userId,snapshotFor(userId),cloudRevision);
     await persistAccountingWorkspaceAcknowledged(userId,generation);
     await loadRelationalAccountingLedger(true);
@@ -406,7 +418,9 @@ async function useCloudVersion(){
   const {data:row,error}=await client.from('mt_business_workspace_data').select('payload,revision').eq('user_id',userId).maybeSingle();
   if(error)throw error;if(generation!==cloudGeneration||window.mtUser?.id!==userId)return;
   if(!row?.payload)throw new Error('לא נמצאה גרסת ענן. העותק המקומי נשמר ללא שינוי.');
-  profile=row.payload.profile||null;data={...blank(),...(row.payload.data||{})};writeLocalSnapshot();
+  profile=row.payload.profile||null;data={...blank(),...(row.payload.data||{})};
+  legacyAccountingImportCloudAcknowledged=data.accountingLegacyImport?.version===1&&data.accountingLegacyImport?.status==='completed';
+  writeLocalSnapshot();
   localStorage.removeItem(PENDING(userId));cloudRevision=Number(row.revision||1);cloudConflict=false;cloudReady=true;cloudStatus='Synced to cloud';render();toast('גרסת הענן נטענה.');
  }catch(error){if(generation===cloudGeneration&&window.mtUser?.id===userId){cloudReady=false;cloudConflict=true;cloudStatus='Conflict — unsynced local copy preserved';render();toast(error.message||'לא ניתן לטעון את גרסת הענן. העותק המקומי נשמר.')}}
 }
@@ -520,16 +534,64 @@ function renderRelationalAccounting(){
  const queue=(pendingManual.length||blockedManual.length||pendingReversals.length)?'<div class="business-alert">'+pendingManual.length+' פקודות ממתינות · '+pendingReversals.length+' ביטולים ממתינים'+(blockedManual.length?' · '+blockedManual.length+' פקודות דורשות בדיקה':'')+' <button type="button" class="business-chip" id="bizRetryAccountingQueue">ניסיון סנכרון</button></div>':'';
  return '<section class="business-section"><div class="business-card-title"><div><h3>הנהלת חשבונות כפולה</h3><p>מקור הנתונים: היומן החשבונאי בענן. כתיבה וביטול מתבצעים באמצעות פעולות מאובטחות במסד הנתונים.</p></div><span class="business-chip">יומן ענן</span></div><div class="business-grid">'+stat('הכנסות חשבונאיות',fmt(summary.profitAndLoss.income))+stat('הוצאות חשבונאיות',fmt(summary.profitAndLoss.expenses))+stat('רווח / הפסד',fmt(summary.profitAndLoss.net))+stat('תנועת מזומן נטו',fmt(summary.cashMovement))+'</div><div class="business-alert '+(summary.isBalanced?'':'business-alert-danger')+'">'+(summary.isBalanced?'מאזן היומן מאוזן לפי הפקודות שהתקבלו מהשרת.':'נמצאה אי-התאמה במאזן.')+' זהו רישום ניהולי בלבד ואינו אישור חשבונאי או מס.</div>'+queue+'<div class="business-forms"><form class="business-form" id="bizJournal"><h4>＋ רישום פקודת יומן</h4><label>תאריך<input name="date" type="date" value="'+today()+'" required></label><label>תיאור הפקודה<input name="memo" required maxlength="500" placeholder="למשל: מכירה שהתקבלה בבנק"></label><label>חשבון חובה<select name="debitAccount" required>'+options.replace('value="'+debitDefault+'"','value="'+debitDefault+'" selected')+'</select></label><label>חשבון זכות<select name="creditAccount" required>'+options.replace('value="'+creditDefault+'"','value="'+creditDefault+'" selected')+'</select></label><label>סכום (₪)<input name="amount" type="number" min="0.01" step="0.01" required></label><button class="primary" type="submit"'+(canPostManual?'':' disabled')+'>בדיקה ושמירת פקודה מאוזנת</button>'+(canPostManual?'':'<div class="business-alert business-alert-danger">נדרשים לפחות שני חשבונות פעילים שונים כדי לרשום פקודה ידנית.</div>')+'<small class="business-muted">פקודה תסומן כהושלמה רק לאחר אישור מהשרת. בקשות שלא קיבלו אישור יישארו בתור עם אותו מפתח ניסיון.</small></form><div class="business-form"><h4>דוחות חשבונאיים</h4><div class="business-mini-metrics"><div><span>נכסים</span><b>'+fmt(summary.balanceSheet.assets)+'</b></div><div><span>התחייבויות</span><b>'+fmt(summary.balanceSheet.liabilities)+'</b></div><div><span>הון עצמי כולל רווח תקופתי</span><b>'+fmt(summary.balanceSheet.equity)+'</b></div><div><span>הפרש מאזן</span><b>'+fmt(summary.balanceSheet.difference)+'</b></div></div><button class="secondary" id="bizAccountingExport">ייצוא דוחות חשבונאיים (CSV)</button><button class="secondary" id="bizRefreshLedger">רענון היומן</button></div></div><div class="business-section"><h3>מאזן בוחן</h3><div class="business-table-wrap"><table><thead><tr><th>קוד</th><th>חשבון</th><th>חובה</th><th>זכות</th><th>יתרה</th></tr></thead><tbody>'+trial+'</tbody></table></div></div><div class="business-section"><h3>פקודות אחרונות</h3>'+(rows||'<div class="business-empty">עדיין לא נרשמו פקודות יומן בענן.</div>')+'</div><small class="business-muted">הדוחות מחושבים מהפקודות שהתקבלו מהיומן היחסי. MONEYTRACE אינו מפיק דוחות סטטוטוריים ואינו מגיש דיווחי מס.</small></section>';
 }
+function renderLegacyAccountingImportPanel(){
+ if(!accountingLedgerRuntimeReady())return '';
+ const Import=window.MTBusinessAccountingLegacyImport;
+ if(!Import)return '<section class="business-section"><div class="business-alert business-alert-danger">רכיב בדיקת הנתונים ההיסטוריים לא נטען.</div></section>';
+ const state=data.accountingLegacyImport;
+ if(state?.status==='completed')return '';
+ if(state?.status==='importing'||state?.status==='finalizing'){
+  const p=Import.progress(data);
+  const retry=(p.pending||p.blocked)?'<button type="button" class="secondary" id="bizRetryLegacyImport">ניסיון סנכרון מחדש</button>':'';
+  const finalize=state.status==='importing'&&p.canFinalize?'<button type="button" class="primary" id="bizFinalizeLegacyImport">אישור סופי והצגת היומן החדש</button>':'';
+  const retryFinal=state.status==='finalizing'?'<button type="button" class="primary" id="bizFinalizeLegacyImport">ניסיון השלמת המעבר</button>':'';
+  return '<section class="business-section"><h3>ייבוא הנהלת החשבונות הקיימת</h3><div class="business-alert">'+(state.status==='finalizing'?'כל הרשומות נקלטו. ממתין לאישור שמירת מצב המעבר בענן.':'הייבוא אושר ונמצא בתהליך. היומן הישן נשאר מוצג עד שכל הרשומות ייקלטו.')+'</div><div class="business-grid">'+stat('נקלטו',p.posted+' / '+p.total)+stat('ממתינות',p.pending)+stat('חסומות לבדיקה',p.blocked)+stat('ממתינות לפקודת מקור',p.waiting)+'</div>'+(p.issues?'<div class="business-alert business-alert-danger">'+p.issues+' בעיות דורשות פתרון לפני השלמת הייבוא.</div>':'')+retry+finalize+retryFinal+'<small class="business-muted">אין למחוק או לערוך את היומן הישן בזמן הייבוא. דרישות תשלום ישנות שסומנו כשולמו ללא תנועת תקבול מתוארכת אינן נרשמות אוטומטית כהכנסה.</small></section>';
+ }
+ let p;
+ try{p=Import.preview(data,{today:today(),accountCodes:window.MTBusinessAccounting?.ACCOUNTS?.map(x=>x.code),validateJournal:window.MTBusinessAccounting?.validateJournal});}
+ catch(error){return '<section class="business-section"><h3>בדיקת רשומות קיימות</h3><div class="business-alert business-alert-danger">'+esc(error.message||'לא ניתן לבדוק את הרשומות.')+'</div></section>';}
+ const issues=p.issues.slice(0,12).map(issue=>'<li>'+esc(issue.message)+'</li>').join('');
+ const more=p.issues.length>12?'<li>ועוד '+(p.issues.length-12)+' בעיות נוספות.</li>':'';
+ const startDisabled=p.canStart?'':' disabled';
+ return '<section class="business-section"><h3>בדיקת הנהלת החשבונות הקיימת</h3><p>לפני מעבר ליומן החשבונאי החדש, MONEYTRACE יבדוק את התנועות ואת פקודות היומן שכבר נשמרו בסביבת העסק. הבדיקה אינה משנה נתונים ואינה פונה למסד הנתונים.</p><div class="business-grid">'+stat('תקבולים והוצאות לתיעוד',p.counts.cash)+stat('פקודות יומן קיימות',p.counts.manual)+stat('פקודות ביטול',p.counts.reversals)+stat('תנועות עתידיות שלא יירשמו כמזומן',p.counts.futureCash)+'</div><div class="business-alert">פקודות ותנועות עבר ייקלטו רק לאחר שתאשר את הסקירה. תנועות שכבר נמצאות בתור הסנכרון יזוהו ולא יוכפלו.</div>'+(p.issues.length?'<div class="business-alert business-alert-danger"><b>נדרשת בדיקה לפני ייבוא</b><ul>'+issues+more+'</ul></div>':'<div class="business-alert">לא נמצאו בעיות מבניות ברשומות שנבדקו.</div>')+'<button type="button" class="primary" id="bizStartLegacyImport"'+startDisabled+'>אישור והתחלת ייבוא הרשומות</button><small class="business-muted">תנועות עתידיות נשארות בתחזית ולא נרשמות כתנועת מזומן. חשבוניות ישנות שסומנו כשולמו ללא תקבול מתוארך לא יוצרות תקבול בדיעבד. מעבר לתצוגת היומן החדש יתבצע רק לאחר אישור שכל הרשומות הרלוונטיות נקלטו ושמצב ההשלמה נשמר בענן.</small></section>';
+}
+async function finalizeLegacyAccountingImport(){
+ const Import=window.MTBusinessAccountingLegacyImport;
+ if(!Import)throw new Error('רכיב ייבוא הנהלת החשבונות לא נטען.');
+ const userId=window.mtUser?.id,generation=cloudGeneration;
+ if(!userId||!cloudReady||cloudConflict)throw new Error('נדרש חיבור ענן פעיל לפני השלמת מעבר היומן.');
+ const state=data.accountingLegacyImport;
+ if(!state||!['importing','finalizing'].includes(state.status))throw new Error('לא נמצא ייבוא פעיל להשלמה.');
+ const checkData=state.status==='finalizing'?{...data,accountingLegacyImport:{...state,status:'importing'}}:data;
+ if(!Import.progress(checkData).canFinalize)throw new Error('עדיין יש רשומות שלא נקלטו ביומן.');
+ if(state.status==='importing'){Import.setFinalizing(data);save();}
+ await persistAccountingWorkspaceAcknowledged(userId,generation);
+ if(window.mtUser?.id!==userId||generation!==cloudGeneration)throw new Error('החשבון השתנה בזמן השלמת הייבוא.');
+ const completedSnapshot=snapshotFor(userId);
+ Import.setCompleted(completedSnapshot.data);
+ data.accountingLegacyImport=completedSnapshot.data.accountingLegacyImport;
+ legacyAccountingImportCloudAcknowledged=false;
+ save();
+ await persistAccountingWorkspaceAcknowledged(userId,generation);
+ if(window.mtUser?.id!==userId||generation!==cloudGeneration)throw new Error('החשבון השתנה בזמן שמירת האישור בענן.');
+ const pending=window.MTBusinessCloudSyncGuards?.parsePending(localStorage.getItem(PENDING(userId)));
+ if(pending)throw new Error('אישור המעבר עדיין לא נשמר בענן. היומן הישן נשאר מוצג; אפשר לנסות שוב.');
+ legacyAccountingImportCloudAcknowledged=true;
+ render();
+ await loadRelationalAccountingLedger(true);
+ toast('הייבוא הושלם. היומן החשבונאי החדש נטען מהענן.');
+}
 function renderAccounting(){
  const A=window.MTBusinessAccounting;if(!A)return '<section class="business-section">רכיב הנהלת החשבונות לא נטען. רענן את האפליקציה.</section>';
  if(accountingLedgerUiEnabled())return renderRelationalAccounting();
+ const importPanel=renderLegacyAccountingImportPanel();
  data.accountingJournal=data.accountingJournal||[];
  const summary=A.summarize(data.accountingJournal),money2=money;
  const opts=A.ACCOUNTS.map(a=>'<option value="'+a.code+'">'+a.code+' · '+esc(a.name)+'</option>').join('');
  const fmt=n=>money2(n);
  const rows=data.accountingJournal.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,8).map(e=>'<div class="business-row"><div><b>'+esc(e.memo)+'</b><small>'+esc(e.date)+' · '+e.lines.map(l=>esc(A.ACCOUNTS.find(a=>a.code===l.account)?.name||l.account)).join(' / ')+(e.reversalOf?' · פקודת ביטול':'')+'</small></div><div class="business-actions"><strong>'+fmt(e.lines.reduce((n,l)=>n+Number(l.debit||0),0))+'</strong>'+(e.reversalOf?'':'<button class="business-chip" data-biz-reverse="'+esc(e.id)+'">ביטול באמצעות פקודה נגדית</button>')+'</div></div>').join('');
  const trial=summary.trialBalance.filter(a=>a.debit||a.credit).map(a=>'<tr><td>'+a.code+'</td><td>'+esc(a.name)+'</td><td>'+fmt(a.debit)+'</td><td>'+fmt(a.credit)+'</td><td>'+fmt(Math.abs(a.balance))+' '+(a.balance>=0?'חובה':'זכות')+'</td></tr>').join('');
- return '<section class="business-section"><div class="business-card-title"><div><h3>הנהלת חשבונות כפולה</h3><p>יומן פקודות, מאזן בוחן, רווח והפסד ומאזן. כל פקודה חייבת להיות מאוזנת.</p></div></div><div class="business-grid">'+stat('הכנסות חשבונאיות',fmt(summary.profitAndLoss.income)) + stat('הוצאות חשבונאיות',fmt(summary.profitAndLoss.expenses))+stat('רווח / הפסד',fmt(summary.profitAndLoss.net))+stat('תנועת מזומן נטו',fmt(summary.cashMovement))+'</div><div class="business-alert '+(summary.isBalanced?'':'business-alert-danger')+'">'+(summary.isBalanced?'המאזן מאוזן לפי הפקודות שנרשמו.':'נמצאה אי-התאמה במאזן. יש לבדוק את הפקודות.')+' זהו רישום ניהולי בלבד ואינו אישור חשבונאי או מס.</div><div class="business-forms"><form class="business-form" id="bizJournal"><h4>＋ רישום פקודת יומן</h4><label>תאריך<input name="date" type="date" value="'+today()+'" required></label><label>תיאור הפקודה<input name="memo" required placeholder="למשל: מכירה שהתקבלה בבנק"></label><label>חשבון חובה<select name="debitAccount">'+opts+'</select></label><label>חשבון זכות<select name="creditAccount">'+opts.replace('value="1000"','value="1000"')+'</select></label><label>סכום (₪)<input name="amount" type="number" min="0.01" step="0.01" required></label><button class="primary">בדיקה ושמירת פקודה מאוזנת</button><small class="business-muted">כל פקודה נשמרת ביומן. אין מחיקה או שינוי של פקודה לאחר רישומה.</small></form><div class="business-form"><h4>דוחות חשבונאיים</h4><div class="business-mini-metrics"><div><span>נכסים</span><b>'+fmt(summary.balanceSheet.assets)+'</b></div><div><span>התחייבויות</span><b>'+fmt(summary.balanceSheet.liabilities)+'</b></div><div><span>הון עצמי כולל רווח תקופתי</span><b>'+fmt(summary.balanceSheet.equity)+'</b></div><div><span>הפרש מאזן</span><b>'+fmt(summary.balanceSheet.difference)+'</b></div></div><button class="secondary" id="bizAccountingExport">ייצוא דוחות חשבונאיים (CSV)</button></div></div><div class="business-section"><h3>מאזן בוחן</h3><div class="business-table-wrap"><table><thead><tr><th>קוד</th><th>חשבון</th><th>חובה</th><th>זכות</th><th>יתרה</th></tr></thead><tbody>'+trial+'</tbody></table></div></div><div class="business-section"><h3>פקודות אחרונות</h3>'+(rows||'<div class="business-empty">עדיין לא נרשמו פקודות יומן.</div>')+'</div><small class="business-muted">יומן הנהלת החשבונות הוא חלק מנתוני סביבת העסק. כשהסנכרון פעיל הוא מסונכרן לענן; עד לקבלת אישור מהענן השינויים נשמרים בעותק המקומי ובהמתנה לסנכרון. MONEYTRACE אינו מפיק דוחות סטטוטוריים ואינו מגיש דיווחי מס.</small></section>';
+ return importPanel+'<section class="business-section"><div class="business-card-title"><div><h3>הנהלת חשבונות כפולה</h3><p>יומן פקודות, מאזן בוחן, רווח והפסד ומאזן. כל פקודה חייבת להיות מאוזנת.</p></div></div><div class="business-grid">'+stat('הכנסות חשבונאיות',fmt(summary.profitAndLoss.income)) + stat('הוצאות חשבונאיות',fmt(summary.profitAndLoss.expenses))+stat('רווח / הפסד',fmt(summary.profitAndLoss.net))+stat('תנועת מזומן נטו',fmt(summary.cashMovement))+'</div><div class="business-alert '+(summary.isBalanced?'':'business-alert-danger')+'">'+(summary.isBalanced?'המאזן מאוזן לפי הפקודות שנרשמו.':'נמצאה אי-התאמה במאזן. יש לבדוק את הפקודות.')+' זהו רישום ניהולי בלבד ואינו אישור חשבונאי או מס.</div><div class="business-forms"><form class="business-form" id="bizJournal"><h4>＋ רישום פקודת יומן</h4><label>תאריך<input name="date" type="date" value="'+today()+'" required></label><label>תיאור הפקודה<input name="memo" required placeholder="למשל: מכירה שהתקבלה בבנק"></label><label>חשבון חובה<select name="debitAccount">'+opts+'</select></label><label>חשבון זכות<select name="creditAccount">'+opts.replace('value="1000"','value="1000"')+'</select></label><label>סכום (₪)<input name="amount" type="number" min="0.01" step="0.01" required></label><button class="primary">בדיקה ושמירת פקודה מאוזנת</button><small class="business-muted">כל פקודה נשמרת ביומן. אין מחיקה או שינוי של פקודה לאחר רישומה.</small></form><div class="business-form"><h4>דוחות חשבונאיים</h4><div class="business-mini-metrics"><div><span>נכסים</span><b>'+fmt(summary.balanceSheet.assets)+'</b></div><div><span>התחייבויות</span><b>'+fmt(summary.balanceSheet.liabilities)+'</b></div><div><span>הון עצמי כולל רווח תקופתי</span><b>'+fmt(summary.balanceSheet.equity)+'</b></div><div><span>הפרש מאזן</span><b>'+fmt(summary.balanceSheet.difference)+'</b></div></div><button class="secondary" id="bizAccountingExport">ייצוא דוחות חשבונאיים (CSV)</button></div></div><div class="business-section"><h3>מאזן בוחן</h3><div class="business-table-wrap"><table><thead><tr><th>קוד</th><th>חשבון</th><th>חובה</th><th>זכות</th><th>יתרה</th></tr></thead><tbody>'+trial+'</tbody></table></div></div><div class="business-section"><h3>פקודות אחרונות</h3>'+(rows||'<div class="business-empty">עדיין לא נרשמו פקודות יומן.</div>')+'</div><small class="business-muted">יומן הנהלת החשבונות הוא חלק מנתוני סביבת העסק. כשהסנכרון פעיל הוא מסונכרן לענן; עד לקבלת אישור מהענן השינויים נשמרים בעותק המקומי ובהמתנה לסנכרון. MONEYTRACE אינו מפיק דוחות סטטוטוריים ואינו מגיש דיווחי מס.</small></section>';
 }
 function moduleSection(key){return ({dashboard:renderDashboard,accounting:renderAccounting,customers:renderCustomers,suppliers:renderSuppliers,invoices:renderInvoices,inventory:renderInventory,staff:renderStaff,special:renderSpecial,cashflow:renderCashflow,profit:renderProfit,tax:renderTax,reports:renderReports,ai:renderAI})[key]?.()||''}
 function renderSettings(){return `<section class="business-section"><h3>התאמת סביבת העסק</h3><p>בחר אילו כלים להציג. אפשר להפעיל או לכבות מודולים בכל עת.</p><div class="business-settings">${MODULES.map(([k,n])=>`<label><input type="checkbox" data-biz-module="${k}" ${active(k)?'checked':''}>${n}</label>`).join('')}</div><div class="business-actions" style="margin-top:14px"><button id="bizEditProfile">שינוי סוג העסק / פרטים</button><button id="bizReset">איפוס סביבת העסק</button></div><small class="business-muted">הנתונים העסקיים נשמרים בנפרד מהתנועות האישיות. מצב הסנכרון מוצג בראש סביבת העסק; שינויים שלא אושרו על ידי הענן נשארים מסומנים במכשיר.</small></section>`}
@@ -545,7 +607,7 @@ window.renderBusinessMode=()=>{initialize().catch(error=>{console.error(error);r
 window.addEventListener('mt:user-ready',()=>{
  // Invalidate all in-flight accounting reads and switch the relational view to the new user.
  relationalLedgerLoadGeneration++;relationalAccountingState={status:'idle',userId:null,businessId:null,accounts:[],activeAccounts:[],accountByCode:{},journal:[],error:null};
- manualLedgerPumpActive=false;reversalLedgerPumpActive=false;
+ manualLedgerPumpActive=false;reversalLedgerPumpActive=false;legacyAccountingImportCloudAcknowledged=false;
  // Invalidate any in-flight load from the previous account before switching namespaces.
  cloudGeneration++;cloudLoading=null;cloudLoadingUser=null;cloudReady=false;cloudRevision=0;cloudConflict=false;
  // Always switch to the current account's own local namespace before cloud hydration.
