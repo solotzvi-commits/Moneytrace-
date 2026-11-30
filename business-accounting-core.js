@@ -28,7 +28,7 @@ function cashflowForecast(entries,invoices,fromDate,horizonDays=30){
  const overdueReceivables=round(open.filter(x=>x.due<fromDate).reduce((n,x)=>n+Number(x.amount),0));
  const dueInvoices=open.filter(x=>x.due>=fromDate&&x.due<=endDate);
  const receivablesDue=round(dueInvoices.reduce((n,x)=>n+Number(x.amount),0));
- const planned=(entries||[]).filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(String(x.date||''))&&x.date>=fromDate&&x.date<=endDate&&validAmount(x)&&(x.kind==='income'||x.kind==='expense'));
+ const planned=(entries||[]).filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(String(x.date||''))&&x.date>fromDate&&x.date<=endDate&&validAmount(x)&&(x.kind==='income'||x.kind==='expense'));
  const plannedIncome=round(planned.filter(x=>x.kind==='income').reduce((n,x)=>n+Number(x.amount),0));
  const plannedExpenses=round(planned.filter(x=>x.kind==='expense').reduce((n,x)=>n+Number(x.amount),0));
  const schedule=[...dueInvoices.map(x=>({date:x.due,kind:'receivable',label:String(x.customer||x.title||'Customer invoice'),amount:Number(x.amount)})),...planned.map(x=>({date:x.date,kind:x.kind,label:String(x.title||x.description||'Planned transaction'),amount:Number(x.amount)}))].sort((a,b)=>a.date.localeCompare(b.date));
