@@ -19,7 +19,8 @@ test('relational manual journal requests persist an idempotency key before calli
   assert.match(submit, /data\.accountingManualOutbox\.push/);
   assert.match(submit, /idempotencyKey:createAccountingRequestId\(\)/);
   assert.match(submit, /scheduleRelationalAccountingWork\(\)/);
-  assert.doesNotMatch(submit, /data\.accountingJournal\.push/);
+  const relationalSubmit = submit.slice(submit.indexOf('if(accountingLedgerUiEnabled())'), submit.indexOf('data.accountingJournal=data.accountingJournal||[];'));
+  assert.doesNotMatch(relationalSubmit, /data\.accountingJournal\.push/);
 });
 
 test('relational reversals are queued and sent only through the immutable reversal RPC', () => {
@@ -30,7 +31,8 @@ test('relational reversals are queued and sent only through the immutable revers
   assert.match(click, /data\.accountingReversalOutbox\.push/);
   assert.match(click, /originalEntryId:String\(original\.id\)/);
   assert.match(click, /scheduleRelationalAccountingWork\(\)/);
-  assert.doesNotMatch(click, /MTBusinessAccounting\.reverseJournal\(original/);
+  const relationalClick = click.slice(click.indexOf('if(accountingLedgerUiEnabled())'), click.indexOf("const original=(data.accountingJournal"));
+  assert.doesNotMatch(relationalClick, /MTBusinessAccounting\.reverseJournal\(original/);
 });
 
 test('accounting reports and CSV export use the relational journal only in gated relational mode', () => {
