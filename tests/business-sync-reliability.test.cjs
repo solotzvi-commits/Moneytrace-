@@ -12,7 +12,7 @@ test('Business Mode shows distinct local, syncing, synced, paused, and conflict 
 });
 
 test('every business screen keeps sync status visible and describes server acknowledgement accurately',()=>{
- assert.match(business,/root\.innerHTML=renderSyncStatus\(\)\+`/);
+ assert.match(business,/root\.innerHTML=renderSyncStatus\(\)\+renderSharedBusinessSwitcher\(\)\+`/);
  assert.match(business,/העדכון האחרון אושר על ידי הענן/);
  assert.match(business,/changes preserved|local changes saved/);
 });
@@ -50,7 +50,37 @@ test('legacy local business data is preserved as a conflict when it differs from
 });
 
 test('changed browser scripts parse successfully',()=>{
- for(const path of ['../app.js','../features.js','../profile-settings.js','../business-mode.js','../business-cloud-sync-guards.js','../business-accounting-cloud.js','../business-accounting-ledger.js','../business-accounting-legacy-import.js','../csv-safety.js','../date-validation.js','../sw.js']){
+ for(const path of ['../app.js','../features.js','../profile-settings.js','../business-mode.js','../business-shared-workspace-client.js','../business-cloud-sync-guards.js','../business-accounting-cloud.js','../business-accounting-ledger.js','../business-accounting-legacy-import.js','../csv-safety.js','../date-validation.js','../sw.js']){
   new vm.Script(fs.readFileSync(require.resolve(path),'utf8'),{filename:path});
  }
+});
+
+test('shared Business Mode stays off unless explicitly enabled and retains legacy user storage keys',()=>{
+ assert.match(business,/window\.MONEYTRACE_SHARED_BUSINESS_WORKSPACES_ENABLED===true/);
+ assert.match(business,/moneytrace_business_profile_v1_user_/);
+ assert.match(business,/moneytrace_business_data_v1_user_/);
+ assert.match(business,/moneytrace_business_profile_v2_user_\$\{userId\|\|'local'\}_business_/);
+ assert.match(business,/moneytrace_business_data_v2_user_\$\{userId\|\|'local'\}_business_/);
+ assert.match(business,/moneytrace_business_pending_sync_v2_user_/);
+ assert.match(business,/legacyPendingKey\(userId\)/);
+});
+test('shared workspace sync is business-scoped and uses compare-and-swap RPC writes',()=>{
+ const save=business.slice(business.indexOf('async function queueSharedCloudSave'),business.indexOf('async function loadSharedTeam'));
+ assert.match(save,/saveWorkspace\(window\.mtSupabase,businessId,snapshot,cloudRevision,role\)/);
+ assert.match(save,/sharedBusinessId===businessId/);
+ assert.match(save,/error\?\.code==='40001'/);
+ assert.match(business,/initializeLegacyWorkspace\(client,sharedBusinessId,sharedBusinessRole\)/);
+});
+test('shared workspace bootstrap waits for old owner sync and refuses unresolved legacy pending data',()=>{
+ const hydrate=business.slice(business.indexOf('async function hydrateSharedBusinesses'),business.indexOf('async function switchSharedBusiness'));
+ assert.ok(hydrate.indexOf('await cloudQueue')<hydrate.indexOf('legacyPendingKey(userId)'));
+ assert.match(hydrate,/if\(!cloudReady\|\|cloudConflict\)throw/);
+ assert.match(hydrate,/mt_get_or_create_workspace_business/);
+});
+test('shared Business Mode does not expose invitations to non-manager roles and restricts viewer controls',()=>{
+ const sharedClient=fs.readFileSync(require.resolve('../business-shared-workspace-client.js'),'utf8');
+ assert.match(business,/\['owner','admin'\]\.includes\(sharedBusinessRole\)/);
+ assert.match(sharedClient,/Only a business owner or administrator can invite members/);
+ assert.match(business,/applySharedRoleRestrictions\(root\)/);
+ assert.match(business,/לתפקיד/);
 });

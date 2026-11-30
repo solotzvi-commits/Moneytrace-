@@ -1,4 +1,4 @@
-# Shared Business Mode: server foundation
+# Shared Business Mode: backend and browser integration
 
 ## Decision
 
@@ -13,7 +13,7 @@ Do not treat the current JSON row keyed by `user_id` as a shared workspace. It i
 - The Stage B workspace link maps one original user to one relational ledger business. It does not provide an employee invitation flow or a company-level operational snapshot.
 - The relational accounting foundation remains unreleased and is not installed in the hosted project.
 
-## New server foundation in this branch
+## Server foundation (merged in PR #65)
 
 Migration `20261130200000_shared_business_workspaces.sql` adds:
 
@@ -34,19 +34,35 @@ No direct client grants are made on the private invitation or snapshot tables. A
 | Bookkeeper | Yes | Yes | No | No |
 | Viewer | Yes | No | No | No |
 
-This slice does not yet implement member removal, role changes, ownership transfer, invitation email delivery, or browser UI. Accounting-specific rights continue to be enforced by the Stage A journal RPCs: bookkeepers can post ordinary entries but cannot reverse; owner/admin/accountant can reverse.
+The server foundation does not implement member removal, role changes, ownership transfer or invitation email delivery. Accounting-specific rights continue to be enforced by the Stage A journal RPCs: bookkeepers can post ordinary entries but cannot reverse; owner/admin/accountant can reverse.
 
-## Next integration slice
+## Browser integration (PR #66)
 
-1. Add a business switcher that calls `mt_list_my_businesses` and selects one business ID.
-2. Change local cache and pending-sync keys from user ID to business ID, retaining a migration path for the owner's old local snapshot.
-3. Replace direct `mt_business_workspace_data` table calls with the load/save RPCs and business ID. Keep revision conflict handling.
-4. Add an invitation screen that creates an invitation and delivers the returned one-time link using a trusted email service. Never put a Supabase service-role key in browser code.
-5. Add member list, pending invitation list, revoke, and role-change UX. Member removal and ownership transfer require separate audited RPCs and tests.
+The browser client is RPC-only: it does not read or write the private snapshot or invitation tables directly. It adds:
+
+1. A business selector for memberships returned by `mt_list_my_businesses`. The selected business ID is remembered per signed-in user.
+2. Local profile/data/pending-sync namespaces keyed by both the signed-in user and selected business ID, preventing local browser cache reuse across accounts. Existing user-keyed caches remain intact as the compatibility source.
+3. Owner handoff that first finishes the legacy user-keyed cloud sync, refuses to proceed if a legacy pending/conflicted copy exists, calls the owner-only initializer, then loads the canonical shared snapshot. If the server snapshot is absent, only an owner may seed it from the already-acknowledged local/legacy snapshot using expected revision zero.
+4. Shared saves through `mt_save_business_workspace` with the last acknowledged revision. A stale revision keeps the local pending copy and requires a backup/reload rather than forcing an overwrite.
+5. A team panel with member directory, pending invitations, revoke, and creation of a one-time invitation link. The link is manually copied/shared; the browser does not send email or use a service-role secret. Acceptance is processed after sign-in and the server checks the verified account email.
+6. Viewer controls are disabled in the browser, and the save path also refuses writes. All permissions remain enforced by the RPCs.
+
+The switcher appears when the account belongs to more than one business. The server supports several memberships; this slice does not add a generic "create another business" operation.
+
+## Rollout status
+
+`window.MONEYTRACE_SHARED_BUSINESS_WORKSPACES_ENABLED` must be explicitly set to `true` before the browser calls any shared-workspace RPC. It is not enabled by this PR. When absent or false, Business Mode continues to use the existing user-keyed cloud path.
+
+## Remaining work
+
+- Configure a trusted invitation email sender/Edge Function if automatic delivery is desired. Until then, users share the generated link manually.
+- Implement audited member removal, role changes and ownership transfer before exposing those actions.
+- Integrate shared business ID into the relational ledger client before enabling the accounting ledger feature flags. The current shared workspace integration must not accidentally use the old per-user ledger resolver.
+- Perform hosted migration-history reconciliation and a separate production migration/rollout review before enabling this feature for real accounts.
 
 ## Release safety
 
 - This migration depends on the unreleased Stage A/Stage B accounting schema.
 - GitHub Actions applies it only to the disposable local Supabase stack and runs pgTAP tests.
-- No hosted Supabase migration, data import, feature flag, email delivery or production setting is changed in this branch.
+- No hosted Supabase migration, data import, feature flag, email delivery or production setting was changed by PR #65 or #66.
 - Production migration-history reconciliation must be handled as a separate, reviewed rollout before this migration can ever be applied to the hosted project.
