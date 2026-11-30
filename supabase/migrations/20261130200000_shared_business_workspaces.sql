@@ -96,7 +96,7 @@ returns table (
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_actor uuid := auth.uid();
   v_role text;
@@ -162,7 +162,7 @@ begin
 
   return query select v_revision,v_migrated;
 end
-$;
+$$;
 
 create or replace function public.mt_list_my_businesses()
 returns table (
