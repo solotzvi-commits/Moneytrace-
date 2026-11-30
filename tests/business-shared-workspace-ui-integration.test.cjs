@@ -69,3 +69,12 @@ test('legacy handoff preserves conflicting local data until a user explicitly ch
  assert.match(session,/if\(choice==='local'\)/);
  assert.match(session,/if\(choice==='cloud'\)/);
 });
+
+test('backup restoration writes into the selected shared company only for writers without a pending conflict',()=>{
+ const handler=source.slice(source.indexOf("window.addEventListener('mt:backup-restored'"),source.indexOf('function queueCloudSave'));
+ assert.ok(handler.indexOf('if(sharedViewer())')<handler.indexOf('read();'));
+ assert.ok(handler.indexOf('if(cloudConflict||sharedWorkspaceSession.state.conflict)')<handler.indexOf('read();'));
+ assert.match(handler,/applySharedWorkspaceSnapshot\(sharedWorkspaceSession\.state\.payload\)/);
+ assert.match(handler,/הגיבוי שיובא נשאר שמור במכשיר/);
+ assert.match(handler,/read\(\);\s*save\(\);return/);
+});
