@@ -134,6 +134,7 @@ test('materializes legacy reversals only after their originals have server-confi
  assert.deepEqual(Import.materializeReversals(data,()=>uuid(2)),{created:1,waiting:0});
  assert.equal(data.accountingReversalOutbox[0].originalEntryId,uuid(99));
  assert.equal(data.accountingReversalOutbox[0].legacyReversalId,'manual-reversal-1');
+ assert.equal(data.accountingReversalOutbox[0].reversalDate,'2026-11-28');
  assert.equal(data.accountingReversalOutbox[0].status,'pending');
 });
 
