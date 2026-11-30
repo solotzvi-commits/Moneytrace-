@@ -1,0 +1,56 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+
+const source=fs.readFileSync(require.resolve('../business-mode.js'),'utf8');
+const loader=fs.readFileSync(require.resolve('../js/runtime/feature-loader.js'),'utf8');
+const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
+
+test('legacy import preview is lazy-loaded with Business Mode',()=>{
+ assert.match(loader,/business-accounting-legacy-import\.js/);
+ assert.match(source,/window\.MTBusinessAccountingLegacyImport/);
+});
+
+test('relational accounting remains hidden until a completed import marker is acknowledged from cloud',()=>{
+ assert.match(source,/function accountingLedgerUiEnabled\(\)\{return accountingLedgerRuntimeReady\(\)&&legacyAccountingImportCloudAcknowledged&&data\.accountingLegacyImport\?\.version===1&&data\.accountingLegacyImport\?\.status==='completed';\}/);
+ assert.match(source,/legacyAccountingImportCloudAcknowledged=data\.accountingLegacyImport\?\.version===1&&data\.accountingLegacyImport\?\.status==='completed'/);
+ assert.match(source,/legacyAccountingImportCloudAcknowledged=false/);
+ assert.doesNotMatch(html,/MONEYTRACE_ACCOUNTING_LEDGER_(?:ENABLED|READ_MODEL_READY)/);
+});
+
+test('preview is displayed above the legacy journal and does not hide old data during import',()=>{
+ assert.match(source,/const importPanel=renderLegacyAccountingImportPanel\(\)/);
+ assert.match(source,/return importPanel\+'<section class="business-section"/);
+ assert.match(source,/state\?\.status==='importing'\|\|state\?\.status==='finalizing'/);
+ assert.match(source,/היומן הישן נשאר מוצג עד שכל הרשומות ייקלטו/);
+});
+
+test('starting an import requires an authenticated, cloud-ready workspace and explicit confirmation',()=>{
+ const start=source.slice(source.indexOf('function startLegacyAccountingImport'),source.indexOf('async function finalizeLegacyAccountingImport'));
+ assert.match(start,/window\.mtUser\?\.id/);
+ assert.match(start,/cloudReady\|\|cloudConflict/);
+ assert.match(start,/Import\.preview\(data/);
+ assert.match(start,/if\(!confirm\(summary\)\)return false/);
+ assert.match(start,/Import\.begin\(data,preview,createAccountingRequestId/);
+});
+
+test('completion is acknowledged by workspace cloud sync before the relational view is enabled',()=>{
+ const finish=source.slice(source.indexOf('async function finalizeLegacyAccountingImport'),source.indexOf('function renderAccounting'));
+ assert.ok(finish.indexOf('save();')<finish.indexOf('await persistAccountingWorkspaceAcknowledged(userId,generation)'));
+ assert.ok(finish.indexOf('await persistAccountingWorkspaceAcknowledged(userId,generation)')<finish.indexOf('legacyAccountingImportCloudAcknowledged=true'));
+ assert.ok(finish.indexOf('legacyAccountingImportCloudAcknowledged=true')<finish.indexOf('await loadRelationalAccountingLedger(true)'));
+});
+
+test('manual journals and reversals cannot change the legacy journal during import',()=>{
+ assert.match(source,/\['importing','finalizing'\]\.includes\(data\.accountingLegacyImport\?\.status\)/);
+ assert.match(source,/יש להשלים את ייבוא היומן הקיים לפני רישום פקודה חדשה/);
+ assert.match(source,/יש להשלים את ייבוא היומן הקיים לפני ביטול פקודה/);
+});
+
+test('cash, manual and reversal import queues wait for server confirmation and retain import source identities',()=>{
+ assert.match(source,/materializeReversals\(data,createAccountingRequestId\)/);
+ assert.match(source,/legacyEntryId:item\.id/);
+ assert.match(source,/legacyReversalId:item\.legacyReversalId/);
+ assert.match(source,/await persistAccountingWorkspaceAcknowledged\(userId,generation\)/);
+});
+
