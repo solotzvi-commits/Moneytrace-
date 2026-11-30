@@ -1,15 +1,14 @@
 -- Stage B workspace-link and source-event integrity tests.
 -- Runs only against the disposable local database via `supabase test db`.
 begin;
-select extensions.plan(17);
+select extensions.plan(23);
 
 create temporary table mt_workspace_bridge_context (
   user_a uuid not null,
   user_b uuid not null,
   user_viewer uuid not null,
   business_a uuid,
-  business_b uuid,
-  journal_entry uuid
+  business_b uuid
 ) on commit drop;
 insert into mt_workspace_bridge_context(user_a,user_b,user_viewer)
 values(gen_random_uuid(),gen_random_uuid(),gen_random_uuid());
@@ -53,74 +52,129 @@ select extensions.is(
   'workspace provisioning seeds the standard chart of accounts'
 );
 
-select set_config('test.bridge_accounts',(
-  select jsonb_build_object(
-    'cash',(select id from public.mt_accounts where business_id=business_a and code='1000'),
-    'sales',(select id from public.mt_accounts where business_id=business_a and code='4000')
-  )::text from mt_workspace_bridge_context
-),true);
-select set_config('test.bridge_lines',(
-  select jsonb_build_array(
-    jsonb_build_object('account_id',(test_accounts->>'cash'),'debit',125.75,'credit',0),
-    jsonb_build_object('account_id',(test_accounts->>'sales'),'debit',0,'credit',125.75)
-  )::text
-  from (select current_setting('test.bridge_accounts')::jsonb as test_accounts) q
-),true);
-
 select set_config('test.bridge_entry',public.mt_post_business_source_event(
   (select business_a from mt_workspace_bridge_context),
   'customer_receipt','receipt-bridge-001',date '2026-11-30',
-  'Customer receipt · bridge test',current_setting('test.bridge_lines')::jsonb
+  'Customer receipt · bridge test',125.75
 )::text,true);
 select extensions.ok(
   current_setting('test.bridge_entry') is not null,
   'valid customer receipt creates a journal entry'
 );
+select extensions.ok(
+  exists(
+    select 1 from public.mt_journal_lines l
+    join public.mt_accounts a on a.id=l.account_id and a.business_id=l.business_id
+    where l.journal_entry_id=current_setting('test.bridge_entry')::uuid
+      and a.code='1000' and l.debit=125.75 and l.credit=0
+  ) and exists(
+    select 1 from public.mt_journal_lines l
+    join public.mt_accounts a on a.id=l.account_id and a.business_id=l.business_id
+    where l.journal_entry_id=current_setting('test.bridge_entry')::uuid
+      and a.code='4000' and l.debit=0 and l.credit=125.75
+  ),
+  'customer receipt uses the server-owned cash and sales accounts'
+);
 select extensions.is(
   public.mt_post_business_source_event(
     (select business_a from mt_workspace_bridge_context),
     'customer_receipt','receipt-bridge-001',date '2026-11-30',
-    'Customer receipt · bridge test',current_setting('test.bridge_lines')::jsonb
+    'Customer receipt · bridge test',125.75
   )::text,
   current_setting('test.bridge_entry'),
-  'identical source-event retry returns the original journal entry'
+  'identical customer receipt retry returns the original journal entry'
 );
 select extensions.is(
   (select count(*)::integer from private.mt_business_source_events
    where business_id=(select business_a from mt_workspace_bridge_context)
      and source_type='customer_receipt' and source_id='receipt-bridge-001'),
   1,
-  'identical retries create only one source-event record'
+  'identical retries create only one customer source-event record'
 );
-select extensions.is(
-  (select count(*)::integer from public.mt_journal_entries
-   where business_id=(select business_a from mt_workspace_bridge_context)
-     and id=current_setting('test.bridge_entry')::uuid),
-  1,
-  'source event is linked to exactly one journal entry'
+
+select set_config('test.supplier_entry',public.mt_post_business_source_event(
+  (select business_a from mt_workspace_bridge_context),
+  'supplier_payment','supplier-bridge-001',date '2026-11-30',
+  'Supplier payment · bridge test',20
+)::text,true);
+select extensions.ok(
+  current_setting('test.supplier_entry') is not null
+  and exists(
+    select 1 from public.mt_journal_lines l
+    join public.mt_accounts a on a.id=l.account_id and a.business_id=l.business_id
+    where l.journal_entry_id=current_setting('test.supplier_entry')::uuid
+      and a.code='5500' and l.debit=20 and l.credit=0
+  ) and exists(
+    select 1 from public.mt_journal_lines l
+    join public.mt_accounts a on a.id=l.account_id and a.business_id=l.business_id
+    where l.journal_entry_id=current_setting('test.supplier_entry')::uuid
+      and a.code='1000' and l.debit=0 and l.credit=20
+  ),
+  'supplier payment uses the server-owned expense and cash accounts'
 );
+
+select set_config('test.other_income_entry',public.mt_post_business_source_event(
+  (select business_a from mt_workspace_bridge_context),
+  'other_income','income-bridge-001',date '2026-11-30',
+  'Other income · bridge test',7.5
+)::text,true);
+select extensions.ok(
+  exists(
+    select 1 from public.mt_journal_lines l
+    join public.mt_accounts a on a.id=l.account_id and a.business_id=l.business_id
+    where l.journal_entry_id=current_setting('test.other_income_entry')::uuid
+      and a.code='1000' and l.debit=7.5 and l.credit=0
+  ) and exists(
+    select 1 from public.mt_journal_lines l
+    join public.mt_accounts a on a.id=l.account_id and a.business_id=l.business_id
+    where l.journal_entry_id=current_setting('test.other_income_entry')::uuid
+      and a.code='4100' and l.debit=0 and l.credit=7.5
+  ),
+  'other income uses the server-owned cash and other-income accounts'
+);
+
+select set_config('test.other_expense_entry',public.mt_post_business_source_event(
+  (select business_a from mt_workspace_bridge_context),
+  'other_expense','expense-bridge-001',date '2026-11-30',
+  'Other expense · bridge test',6.25
+)::text,true);
+select extensions.ok(
+  exists(
+    select 1 from public.mt_journal_lines l
+    join public.mt_accounts a on a.id=l.account_id and a.business_id=l.business_id
+    where l.journal_entry_id=current_setting('test.other_expense_entry')::uuid
+      and a.code='5500' and l.debit=6.25 and l.credit=0
+  ) and exists(
+    select 1 from public.mt_journal_lines l
+    join public.mt_accounts a on a.id=l.account_id and a.business_id=l.business_id
+    where l.journal_entry_id=current_setting('test.other_expense_entry')::uuid
+      and a.code='1000' and l.debit=0 and l.credit=6.25
+  ),
+  'other expense uses the server-owned expense and cash accounts'
+);
+
 select extensions.throws_ok(
-  $$select public.mt_post_business_source_event((select business_a from mt_workspace_bridge_context),'customer_receipt','receipt-bridge-001',date '2026-11-30','Changed receipt amount',jsonb_build_array(jsonb_build_object('account_id',(current_setting('test.bridge_accounts')::jsonb->>'cash'),'debit',126,'credit',0),jsonb_build_object('account_id',(current_setting('test.bridge_accounts')::jsonb->>'sales'),'debit',0,'credit',126)))$$,
+  $$select public.mt_post_business_source_event((select business_a from mt_workspace_bridge_context),'customer_receipt','receipt-bridge-001',date '2026-11-30','Changed receipt amount',126)$$,
   '23505',
   'Source identity was already posted with a different payload',
   'same source identity cannot be reused with changed financial data'
 );
 select extensions.throws_ok(
-  $$select public.mt_post_business_source_event((select business_a from mt_workspace_bridge_context),'supplier_payment','bill-bridge-invalid',date '2026-11-30','Unbalanced supplier payment',jsonb_build_array(jsonb_build_object('account_id',(current_setting('test.bridge_accounts')::jsonb->>'cash'),'debit',125,'credit',0),jsonb_build_object('account_id',(current_setting('test.bridge_accounts')::jsonb->>'sales'),'debit',0,'credit',124)))$$,
+  $$select public.mt_post_business_source_event((select business_a from mt_workspace_bridge_context),'supplier_payment','supplier-bridge-invalid',date '2026-11-30','Sub-cent payment',0.004)$$,
   '22023',
-  'Journal entry is not balanced after cent normalization',
-  'unbalanced source events are rejected by the journal validator'
+  'Source amount must round to at least one cent',
+  'cash source amounts that round to zero are rejected'
 );
 select extensions.is(
   (select count(*)::integer from private.mt_business_source_events
    where business_id=(select business_a from mt_workspace_bridge_context)),
-  1,
-  'failed journal posting leaves no source-event record'
+  4,
+  'failed source-event requests leave no source-event records'
 );
 
 select set_config('request.jwt.claim.sub',(select user_b::text from mt_workspace_bridge_context),true);
 select extensions.throws_ok(
-  $$select public.mt_post_business_source_event((select business_a from mt_workspace_bridge_context),'customer_receipt','cross-business-001',date '2026-11-30','Cross-business posting','[]'::jsonb)$$,
+  $$select public.mt_post_business_source_event((select business_a from mt_workspace_bridge_context),'customer_receipt','cross-business-001',date '2026-11-30','Cross-business posting',125)$$,
   '42501',
   'Insufficient business permission',
   'a user cannot post source events into another workspace business'
@@ -134,7 +188,7 @@ select extensions.ok(
 );
 select extensions.ok(
   not has_function_privilege('anon','public.mt_get_or_create_workspace_business(text,character)','EXECUTE')
-  and not has_function_privilege('anon','public.mt_post_business_source_event(uuid,text,text,date,text,jsonb)','EXECUTE'),
+  and not has_function_privilege('anon','public.mt_post_business_source_event(uuid,text,text,date,text,numeric)','EXECUTE'),
   'anonymous clients cannot execute bridge RPCs'
 );
 select extensions.ok(
@@ -150,7 +204,7 @@ select set_config('test.viewer_business',(select business_a::text from mt_worksp
 select set_config('request.jwt.claim.sub',current_setting('test.viewer_user'),true);
 set local role authenticated;
 select extensions.throws_ok(
-  $select public.mt_post_business_source_event(current_setting('test.viewer_business')::uuid,'customer_receipt','viewer-post-001',date '2026-11-30','Viewer posting','[]'::jsonb)$,
+  $$select public.mt_post_business_source_event(current_setting('test.viewer_business')::uuid,'customer_receipt','viewer-post-001',date '2026-11-30','Viewer posting',10)$$,
   '42501',
   'Insufficient business permission',
   'viewer role cannot post source events'
