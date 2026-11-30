@@ -154,7 +154,7 @@
 
   for(const entry of normalizedJournal.filter(item=>!item.reversalOf)){
    const existing=manualOutbox.find(item=>String(item?.legacyEntryId||'')===entry.id);
-   if(existing&&!sameLines(existing.lines,entry.lines)){
+   if(existing&&(String(existing.date)!==entry.date||String(existing.memo)!==entry.memo||!sameLines(existing.lines,entry.lines))){
     issues.push({type:'manual_journal',sourceId:entry.id,message:'An existing import request conflicts with legacy journal '+entry.id+'.'});
     continue;
    }
