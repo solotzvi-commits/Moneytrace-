@@ -21,7 +21,7 @@ jobs:
         with:
           version: 3.4.0
       - name: Start isolated local Supabase stack
-        run: supabase start -x studio,edge-runtime,logflare,vector
+        run: supabase db start
       - name: Rebuild schema from every checked-in migration
         run: supabase db reset --local --no-seed
       - name: Run database integrity tests
