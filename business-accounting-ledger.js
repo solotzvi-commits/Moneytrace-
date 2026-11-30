@@ -60,9 +60,12 @@
    .order('code',{ascending:true});
   if(accountQuery.error)throw accountQuery.error;
   if(!Array.isArray(accountQuery.data))throw new Error('The ledger returned an invalid account list.');
-  const accounts=accountQuery.data.filter(account=>account.is_active!==false);
+  // Keep inactive accounts in the read model: historical journal lines may
+  // legitimately reference an account that is no longer available for new posts.
+  const accounts=accountQuery.data;
+  const activeAccounts=accounts.filter(account=>account.is_active!==false);
   const accountById=new Map(accounts.map(account=>[String(account.id),account]));
-  const accountByCode=new Map(accounts.map(account=>[String(account.code),account]));
+  const accountByCode=new Map(activeAccounts.map(account=>[String(account.code),account]));
 
   const entries=await readAll(client,'mt_journal_entries',
    'id,entry_number,entry_date,memo,source,reversal_of,created_at',
@@ -98,7 +101,7 @@
   }));
   const validator=rootAccountingValidator();
   if(validator?.validateJournalSet)validator.validateJournalSet(journal);
-  return {businessId,accounts,accountByCode:Object.fromEntries([...accountByCode].map(([code,account])=>[code,account.id])),journal};
+  return {businessId,accounts,activeAccounts,accountByCode:Object.fromEntries([...accountByCode].map(([code,account])=>[code,account.id])),journal};
  }
  function rootAccountingValidator(){
   return typeof globalThis!=='undefined'?globalThis.MTBusinessAccounting:null;
