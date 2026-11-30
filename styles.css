@@ -581,3 +581,19 @@ body.mt-light #businessRoot .business-quick-buttons button:first-child{backgroun
  #businessRoot .business-quick-actions{padding:13px}
 }
 @media(prefers-reduced-motion:reduce){#businessRoot *{scroll-behavior:auto!important;transition:none!important}}
+
+/* Shared business team management */
+.business-team-section,.business-team-accept{display:flex;flex-direction:column;gap:16px}
+.business-team-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.business-team-heading h3,.business-team-invite h4,.business-team-list h4{margin:0 0 6px}
+.business-team-heading p,.business-team-accept p{margin:0;color:var(--business-muted,#687386)}
+.business-team-invite{border-top:1px solid var(--business-border,#e5e9f0);padding-top:18px;display:flex;flex-direction:column;gap:12px}
+.business-team-form{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.business-team-form label{display:flex;flex-direction:column;gap:6px;min-width:220px;flex:1;font-size:.9rem}
+.business-team-form input,.business-team-form select,.business-invite-created input{width:100%;min-height:42px;border:1px solid var(--business-border,#dce2eb);border-radius:10px;padding:9px 12px;background:var(--business-surface,#fff);color:inherit}
+.business-team-form button{min-height:42px}
+.business-team-list{min-width:0}
+.business-invite-created{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid var(--business-border,#dce2eb);border-radius:12px;background:var(--business-surface-soft,#f7f9fc)}
+.business-invite-created p,.business-invite-created small{margin:0;color:var(--business-muted,#687386)}
+.business-error{color:#b42318}
+@media(max-width:640px){.business-team-form{align-items:stretch;flex-direction:column}.business-team-form label{min-width:0;width:100%}.business-team-form button{width:100%}.business-team-heading{align-items:center}}
