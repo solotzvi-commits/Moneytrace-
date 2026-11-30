@@ -114,6 +114,7 @@ begin
   end if;
 
   if p_business_id is null
+     or p_source_type is null
      or p_source_type not in ('customer_receipt','supplier_payment','other_income','other_expense')
      or length(v_source_id) not between 1 and 160
      or p_entry_date is null
