@@ -23,7 +23,7 @@ let initialized=false,cloudReady=false,cloudLoading=null,cloudLoadingUser=null,c
 let relationalAccountingState={status:'idle',userId:null,businessId:null,accounts:[],activeAccounts:[],accountByCode:{},journal:[],error:null};
 let relationalLedgerLoadGeneration=0,manualLedgerPumpActive=false,reversalLedgerPumpActive=false;
 let legacyAccountingImportCloudAcknowledged=false;
-let sharedWorkspaceSession=null,sharedWorkspaceApi=null,sharedWorkspaceUserId=null,sharedWorkspaceLoad=null,sharedWorkspaceModeActive=false,sharedWorkspaceError=null;
+let sharedWorkspaceSession=null,sharedWorkspaceApi=null,sharedWorkspaceUserId=null,sharedWorkspaceLoad=null,sharedWorkspaceModeActive=false,sharedWorkspaceError=null,sharedWorkspaceLegacySnapshot=null;
 const sharedWorkspacesEnabled=()=>window.MONEYTRACE_SHARED_BUSINESS_WORKSPACES_ENABLED===true;
 const sharedBusinessRole=()=>sharedWorkspaceSession?.state?.activeBusiness?.role||null;
 const sharedViewer=()=>sharedWorkspaceModeActive&&sharedBusinessRole()==='viewer';
@@ -381,7 +381,8 @@ async function hydrateSharedWorkspace(){
  if(!user?.id||!client)return;
  if(sharedWorkspaceLoad&&sharedWorkspaceUserId===user.id)return sharedWorkspaceLoad;
  const generation=++cloudGeneration,userId=user.id;
- const legacyLocalSnapshot=snapshotFor(userId);
+ const legacyLocalSnapshot=sharedWorkspaceLegacySnapshot?.userId===userId?sharedWorkspaceLegacySnapshot.snapshot:snapshotFor(userId);
+ sharedWorkspaceLegacySnapshot={userId,snapshot:legacyLocalSnapshot};
  sharedWorkspaceUserId=userId;sharedWorkspaceModeActive=true;sharedWorkspaceError=null;
  profile=null;data=blank();cloudReady=false;cloudStatus='Connecting to shared business…';render();
  sharedWorkspaceLoad=(async()=>{
@@ -837,7 +838,7 @@ window.addEventListener('mt:user-ready',()=>{
  // Invalidate all in-flight accounting reads and switch the relational view to the new user.
  relationalLedgerLoadGeneration++;relationalAccountingState={status:'idle',userId:null,businessId:null,accounts:[],activeAccounts:[],accountByCode:{},journal:[],error:null};
  manualLedgerPumpActive=false;reversalLedgerPumpActive=false;legacyAccountingImportCloudAcknowledged=false;
- sharedWorkspaceSession=null;sharedWorkspaceApi=null;sharedWorkspaceUserId=null;sharedWorkspaceLoad=null;sharedWorkspaceModeActive=false;sharedWorkspaceError=null;
+ sharedWorkspaceSession=null;sharedWorkspaceApi=null;sharedWorkspaceUserId=null;sharedWorkspaceLoad=null;sharedWorkspaceModeActive=false;sharedWorkspaceError=null;sharedWorkspaceLegacySnapshot=null;
  // Invalidate any in-flight load from the previous account before switching namespaces.
  cloudGeneration++;cloudLoading=null;cloudLoadingUser=null;cloudReady=false;cloudRevision=0;cloudConflict=false;
  // Always switch to the current account's own local namespace before cloud hydration.
