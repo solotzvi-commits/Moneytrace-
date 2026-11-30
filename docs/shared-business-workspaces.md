@@ -42,6 +42,12 @@ This slice does not yet implement member removal, role changes, ownership transf
 
 The adapter is not yet connected to Business Mode and no release flag is enabled. Existing user-keyed Business Mode sync remains unchanged until the following integration and the required production migration rollout are separately approved.
 
+## Business-scoped session layer (implemented, not yet connected to UI)
+
+`business-shared-workspace-session.js` provides a testable session manager above the RPC adapter. It maintains the selected business per signed-in user, stores operational snapshots and pending writes under business IDs, performs the legacy owner handoff only when the account has no memberships, supports company creation and workspace switching, and handles optimistic-revision conflicts with explicit local/cloud resolution. A viewer role cannot write. A completed save clears only the matching business pending marker even if the user switches companies while the request is in flight.
+
+The release flag `MONEYTRACE_SHARED_BUSINESS_WORKSPACES_ENABLED` is explicitly `false` in the browser config. The current app remains on the existing user-keyed Business Mode implementation. The session manager and adapter are prepared and loaded lazily, but the business selector, team screens, and app-level save/hydrate wiring are still not connected. This is intentional until the hosted database schema is separately deployed and verified.
+
 ## Remaining integration slice
 
 1. Add a business switcher that calls `mt_list_my_businesses` and selects one business ID.
