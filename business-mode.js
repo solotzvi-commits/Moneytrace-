@@ -810,7 +810,7 @@ function render(){
   root.innerHTML=renderSyncStatus()+renderSharedWorkspaceSwitcher()+'<section class="business-section"><h3>סביבת העסק המשותפת אינה זמינה</h3><p>'+esc(sharedWorkspaceError)+'</p><button type="button" class="secondary" id="bizRetrySync">ניסיון חיבור מחדש</button></section>';
   return;
  }
- if(sharedWorkspaceModeActive&&!sharedWorkspaceSession){
+ if(sharedWorkspaceModeActive&&(!sharedWorkspaceSession||!sharedWorkspaceSession.state.initialized)){
   root.innerHTML=renderSyncStatus()+'<section class="business-section"><h3>מתחבר לסביבת העסק</h3><p>הנתונים העסקיים נטענים מהמרחב המשותף. אין לבצע שינויים עד לסיום הטעינה.</p></section>';
   return;
  }
