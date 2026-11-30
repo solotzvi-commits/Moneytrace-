@@ -140,4 +140,6 @@ Migration source: `supabase/migrations/20261130163000_business_accounting_worksp
 - The server owns the initial account map: customer receipt (1000/4000), supplier payment (5500/1000), other income (1000/4100), and other expense (5500/1000), where the first account is debited and the second credited. Supplier and general expense use the conservative 5500 fallback until category mapping is explicitly configured.
 - Source event journal posting delegates to `public.mt_post_journal_entry`, retaining its balanced-entry checks, cent normalization, membership rules and audit event.
 
-Tests are in `supabase/tests/business_accounting_workspace_bridge.test.sql`. The client is intentionally not switched over by this slice: no UI path reports a relational posting, and no existing JSON workspace entries are backfilled. Client outbox integration and the reviewed cutover remain separate work.
+Tests are in `supabase/tests/business_accounting_workspace_bridge.test.sql`. The CI database job also runs `tests/business-accounting-concurrency.test.cjs` while the disposable local Supabase stack is live, exercising eight concurrent retries of the same source event and asserting one source record, one journal entry and one balanced line pair.
+
+The client is intentionally not switched over by this slice: no UI path reports a relational posting, and no existing JSON workspace entries are backfilled. Client outbox integration and the reviewed cutover remain separate work.
