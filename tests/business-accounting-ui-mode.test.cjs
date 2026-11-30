@@ -42,6 +42,13 @@ test('accounting reports and CSV export use the relational journal only in gated
   assert.match(exportBlock, /accountingLedgerUiEnabled\(\)\?\(relationalAccountingState\.journal\|\|\[\]\):\(data\.accountingJournal\|\|\[\]\)/);
 });
 
+test('manual journal form requires two distinct active accounts', () => {
+  assert.match(source, /state\.activeAccounts\.length>=2&&debitDefault!==creditDefault/);
+  assert.match(source, /type="submit"\$\{canPostManual\?'':' disabled'\}/);
+  assert.match(source, /entry\.lines\[0\]\.account===entry\.lines\[1\]\.account/);
+  assert.match(source, /יש לבחור חשבון חובה וחשבון זכות שונים/);
+});
+
 test('account changes invalidate in-flight relational reads and posting queues', () => {
   const handler = source.slice(source.indexOf("window.addEventListener('mt:user-ready'"), source.indexOf("document.addEventListener('submit'"));
   assert.match(handler, /relationalLedgerLoadGeneration\+\+/);
