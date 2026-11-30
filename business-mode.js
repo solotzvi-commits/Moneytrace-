@@ -534,7 +534,7 @@ async function createSharedBusiness(){
   }
  }
 }
-function retryCloudSync(){cloudStatus='Connecting to cloud…';render();await hydrateCloud();render()}
+async function retryCloudSync(){cloudStatus='Connecting to cloud…';render();await hydrateCloud();render()}
 async function keepLocalVersion(){
  const userId=window.mtUser?.id,client=window.mtSupabase;if(!userId||!client)return;
  if(!confirm('הורד תחילה גיבוי מקומי. להעלות את העותק שבמכשיר ולדרוס את הגרסה הנוכחית בענן?'))return;
