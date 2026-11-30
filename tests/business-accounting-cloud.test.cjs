@@ -92,6 +92,62 @@ test('posts an enabled cash source with server-owned arguments and persists ackn
   assert.equal(updates[0].status, 'posted');
 });
 
+test('future-dated cash is deferred and does not call the ledger before its date', async () => {
+  const data = {};
+  const staged = Cloud.stage(data, event({ date: '2026-12-02' }), 'other_expense').event;
+  assert.equal(staged.status, 'deferred');
+  const client = deferredClient();
+  const updates = [];
+  const result = await Cloud.drain({
+    enabled: true, client, userId: 'user-1', businessName: 'Acme',
+    events: data.accountingOutbox,
+    now: () => Date.parse('2026-11-30T12:00:00.000Z'),
+    onUpdate: async row => updates.push({ ...row })
+  });
+  assert.equal(result.status, 'empty');
+  assert.equal(staged.status, 'deferred');
+  assert.equal(client.calls.length, 0);
+  assert.equal(updates.length, 0);
+});
+
+test('pending future cash is converted to deferred and persisted without a posting RPC', async () => {
+  const data = { accountingOutbox: [{
+    sourceType: 'other_expense', sourceId: 'future-1', date: '2026-12-02',
+    memo: 'Planned expense', amount: 20, status: 'pending', attempts: 0
+  }] };
+  const client = deferredClient();
+  const updates = [];
+  const result = await Cloud.drain({
+    enabled: true, client, userId: 'user-1', businessName: 'Acme',
+    events: data.accountingOutbox,
+    now: () => Date.parse('2026-11-30T12:00:00.000Z'),
+    onUpdate: async row => updates.push({ ...row })
+  });
+  assert.equal(result.status, 'deferred_updated');
+  assert.equal(data.accountingOutbox[0].status, 'deferred');
+  assert.equal(updates.length, 1);
+  assert.equal(client.calls.length, 0);
+});
+
+test('deferred cash becomes postable on its accounting date and retains its source identity', async () => {
+  const data = {};
+  const staged = Cloud.stage(data, event({ date: '2026-12-02' }), 'other_expense').event;
+  const client = deferredClient();
+  const updates = [];
+  const result = await Cloud.drain({
+    enabled: true, client, userId: 'user-1', businessName: 'Acme',
+    events: data.accountingOutbox,
+    now: () => Date.parse('2026-12-02T08:00:00.000Z'),
+    onUpdate: async row => updates.push({ ...row })
+  });
+  assert.equal(result.status, 'complete');
+  assert.equal(staged.status, 'posted');
+  assert.equal(client.calls[1].args.p_source_id, 'receipt-1');
+  assert.equal(client.calls[1].args.p_entry_date, '2026-12-02');
+  assert.ok(updates.some(row => row.status === 'pending'));
+  assert.ok(updates.some(row => row.status === 'posted'));
+});
+
 test('a lost RPC response remains pending and a later retry reuses the same source identity', async () => {
   let committed = false;
   const client = deferredClient({
