@@ -44,7 +44,7 @@ test('accounting reports and CSV export use the relational journal only in gated
 
 test('manual journal form requires two distinct active accounts', () => {
   assert.match(source, /state\.activeAccounts\.length>=2&&debitDefault!==creditDefault/);
-  assert.match(source, /type="submit"\$\{canPostManual\?'':' disabled'\}/);
+  assert.match(source, /type="submit"'\+\(canPostManual\?'':' disabled'\)\+/);
   assert.match(source, /entry\.lines\[0\]\.account===entry\.lines\[1\]\.account/);
   assert.match(source, /יש לבחור חשבון חובה וחשבון זכות שונים/);
 });
