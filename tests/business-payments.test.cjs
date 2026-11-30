@@ -123,7 +123,9 @@ test('new cash operations stage into the workspace outbox without backfilling hi
   assert.match(source, /stageAccountingSource\(entry,'supplier_payment'\)/);
   assert.match(source, /if\(!result\.reused&&result\.entry\)stageAccountingSource\(result\.entry,'customer_receipt'\)/);
   assert.match(source, /window\.MONEYTRACE_ACCOUNTING_LEDGER_ENABLED===true\s*&&window\.MONEYTRACE_ACCOUNTING_LEDGER_READ_MODEL_READY===true/);
-  assert.match(source, /data\.accountingLegacyImport\?\.version===1\s*&&\['importing','completed'\]\.includes\(data\.accountingLegacyImport\?\.status\)/);
+  assert.match(source, /function accountingLedgerPostingAllowed\(\)/);
+  assert.match(source, /data\.accountingLegacyImport\?\.version===1\s*&&\(data\.accountingLegacyImport\?\.status==='importing'\s*\|\|\(data\.accountingLegacyImport\?\.status==='completed'&&legacyAccountingImportCloudAcknowledged\)\)/);
+  assert.match(source, /if\(!accountingLedgerPostingAllowed\(\)\|\|!adapter\|\|accountingOutboxPumpActive/);
   assert.match(source, /scheduleAccountingOutbox\(\)/);
   const hydrate = source.slice(source.indexOf('async function hydrateCloud()'), source.indexOf('function toast('));
   assert.doesNotMatch(hydrate, /stageAccountingSource\(/);
