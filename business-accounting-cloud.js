@@ -75,7 +75,7 @@
 
   const attemptAt=now();
   const pending=events.filter(event=>event&&event.status==='pending'
-   &&(!event.nextAttemptAt||Date.parse(event.nextAttemptAt)<=attemptAt));
+   &&(!event.nextAttemptAt||!Number.isFinite(Date.parse(event.nextAttemptAt))||Date.parse(event.nextAttemptAt)<=attemptAt));
   if(!pending.length)return {status:'empty',processed:0};
   let businessId;
   try{
