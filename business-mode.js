@@ -24,6 +24,7 @@ let relationalAccountingState={status:'idle',userId:null,businessId:null,account
 let relationalLedgerLoadGeneration=0,manualLedgerPumpActive=false,reversalLedgerPumpActive=false;
 let legacyAccountingImportCloudAcknowledged=false;
 let sharedWorkspaceSession=null,sharedWorkspaceApi=null,sharedWorkspaceUserId=null,sharedWorkspaceLoad=null,sharedWorkspaceModeActive=false,sharedWorkspaceError=null,sharedWorkspaceLegacySnapshot=null;
+let sharedTeamMembers=[],sharedTeamInvitations=[],sharedTeamLoading=false,sharedTeamError=null,sharedTeamLoadedFor=null,sharedTeamInviteLink=null,sharedWorkspaceNotice=null,sharedTeamGeneration=0;
 const sharedWorkspacesEnabled=()=>window.MONEYTRACE_SHARED_BUSINESS_WORKSPACES_ENABLED===true;
 const sharedBusinessRole=()=>sharedWorkspaceSession?.state?.activeBusiness?.role||null;
 const sharedViewer=()=>sharedWorkspaceModeActive&&sharedBusinessRole()==='viewer';
@@ -508,6 +509,90 @@ function renderSharedWorkspaceSwitcher(){
  const roleLabels={owner:'בעלים',admin:'מנהל',accountant:'רואה חשבון',bookkeeper:'מנהל חשבונות',viewer:'צפייה בלבד'};
  const options=businesses.map(item=>'<option value="'+esc(item.businessId)+'" '+(item.businessId===activeId?'selected':'')+'>'+esc(item.name||'עסק ללא שם')+'</option>').join('');
  return '<div class="business-workspace-controls"><label><span>סביבת עסק</span><select id="bizWorkspaceSelect" aria-label="בחירת סביבת עסק">'+options+'</select></label><span class="business-workspace-role">'+esc(roleLabels[sharedBusinessRole()]||sharedBusinessRole()||'חבר צוות')+'</span><button type="button" class="secondary" id="bizCreateWorkspace">＋ עסק נוסף</button></div>';
+}
+function sharedTeamPermission(){
+ const role=sharedBusinessRole();
+ return role==='owner'||role==='admin'||role==='accountant';
+}
+function sharedTeamManagePermission(){
+ const role=sharedBusinessRole();
+ return role==='owner'||role==='admin';
+}
+function renderSharedTeam(){
+ const role=sharedBusinessRole();
+ if(!sharedTeamPermission())return '<section class="business-section"><h3>ניהול צוות</h3><p>לחשבון שלך אין הרשאה לצפות ברשימת חברי העסק.</p></section>';
+ if(sharedTeamLoading)return '<section class="business-section"><h3>צוות העסק</h3><p>טוען חברים והזמנות…</p></section>';
+ if(sharedTeamError)return '<section class="business-section"><h3>צוות העסק</h3><p>'+esc(sharedTeamError)+'</p><button type="button" class="secondary" id="bizTeamRetry">טעינה מחדש</button></section>';
+ const members=sharedTeamMembers.map(member=>'<div class="business-team-row"><div><b>'+esc(member.email||'משתמש ללא כתובת דוא״ל')+'</b><small>'+esc(member.role||'')+'</small></div><span>'+((member.joinedAt&&Number.isFinite(Date.parse(member.joinedAt)))?new Date(member.joinedAt).toLocaleDateString('he-IL'):'')+'</span></div>').join('')||'<p class="business-team-empty">לא נמצאו חברי צוות.</p>';
+ const invitations=sharedTeamManagePermission()?sharedTeamInvitations.map(invite=>{
+  const pending=!invite.acceptedAt&&!invite.revokedAt&&Date.parse(invite.expiresAt)>Date.now();
+  const status=invite.acceptedAt?'התקבלה':invite.revokedAt?'בוטלה':pending?'ממתינה':'פג תוקף';
+  return '<div class="business-team-row"><div><b>'+esc(invite.email)+'</b><small>'+esc(invite.role||'')+' · '+status+'</small></div>'+(pending?'<button type="button" class="secondary business-team-revoke" data-biz-revoke-invite="'+esc(invite.invitationId)+'">ביטול הזמנה</button>':'')+'</div>';
+ }).join(''):'';
+ const inviteForm=sharedTeamManagePermission()?'<form id="bizInviteMember" class="business-team-invite-form"><label>כתובת דוא״ל<input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="name@example.com"></label><label>תפקיד<select name="role" required>'+ (role==='owner'?'<option value="admin">מנהל</option>':'')+'<option value="accountant">רואה חשבון</option><option value="bookkeeper">מנהל חשבונות</option><option value="viewer">צפייה בלבד</option></select></label><button type="submit" class="primary">יצירת הזמנה</button></form><p class="business-team-hint">המערכת תיצור קישור הזמנה מאובטח. יש לשלוח אותו לאדם שהוזמן; שליחת דוא״ל אוטומטית עדיין אינה מחוברת.</p>':'';
+ const link=sharedTeamInviteLink?'<div class="business-team-link"><label>קישור הזמנה חד-פעמי<input id="bizInviteLink" type="text" readonly value="'+esc(sharedTeamInviteLink)+'"></label><button type="button" class="secondary" id="bizCopyInviteLink">העתקת קישור</button><small>הקישור מכיל אסימון אישי. שתף אותו רק עם כתובת הדוא״ל שהוזמנה.</small></div>':'';
+ const inviteSection=sharedTeamManagePermission()?'<section class="business-section"><h3>הזמנת חבר צוות</h3>'+inviteForm+link+'</section><section class="business-section"><h3>הזמנות פתוחות וקודמות</h3>'+(invitations||'<p class="business-team-empty">אין הזמנות להצגה.</p>')+'</section>':'';
+ return '<section class="business-section"><div class="business-team-heading"><div><h3>חברי העסק</h3><p>גישה לסביבת העסק ולנתונים המשותפים</p></div><button type="button" class="secondary" id="bizTeamRefresh">רענון</button></div><div class="business-team-list">'+members+'</div></section>'+inviteSection;
+}
+async function loadSharedTeam(){
+ const session=sharedWorkspaceSession,role=sharedBusinessRole(),businessId=session?.state?.activeBusinessId;
+ if(!session||!businessId||!sharedTeamPermission())return;
+ const generation=++sharedTeamGeneration;
+ sharedTeamLoading=true;sharedTeamError=null;sharedTeamLoadedFor=businessId;render();
+ try{
+  const memberPromise=session.listMembers();
+  const invitePromise=sharedTeamManagePermission()?session.listInvitations():Promise.resolve([]);
+  const [members,invitations]=await Promise.all([memberPromise,invitePromise]);
+  if(generation!==sharedTeamGeneration||sharedWorkspaceSession!==session||session.state.activeBusinessId!==businessId)return;
+  sharedTeamMembers=members;sharedTeamInvitations=invitations;sharedTeamLoadedFor=businessId;
+ }catch(error){
+  if(generation!==sharedTeamGeneration)return;
+  sharedTeamError=String(error?.message||'לא ניתן לטעון את רשימת הצוות.');
+ }finally{
+  if(generation===sharedTeamGeneration){sharedTeamLoading=false;render()}
+ }
+}
+async function revokeSharedInvitation(invitationId){
+ const session=sharedWorkspaceSession;
+ if(!session||!sharedTeamManagePermission())return;
+ if(!confirm('לבטל את ההזמנה? הקישור לא יאפשר עוד הצטרפות לעסק.'))return;
+ try{
+  await session.revokeInvitation(invitationId);
+  sharedTeamInviteLink=null;
+  await loadSharedTeam();
+  toast('ההזמנה בוטלה');
+ }catch(error){toast(error.message||'לא ניתן לבטל את ההזמנה')}
+}
+async function createSharedInvitation(form){
+ const session=sharedWorkspaceSession;
+ if(!session||!sharedTeamManagePermission())return;
+ const values=Object.fromEntries(new FormData(form));
+ const email=String(values.email||'').trim().toLowerCase(),role=String(values.role||'');
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast('יש להזין כתובת דוא״ל תקינה');return}
+ if(!['accountant','bookkeeper','viewer',...(sharedBusinessRole()==='owner'?['admin']:[])].includes(role)){toast('התפקיד שנבחר אינו מורשה');return}
+ try{
+  const invite=await session.createInvitation(email,role);
+  const link=window.MTBusinessSharedWorkspaces.createInvitationUrl(window.location.href,invite.token);
+  sharedTeamInviteLink=link;
+  await loadSharedTeam();
+  render();
+  toast('ההזמנה נוצרה. העתק את הקישור ושלח אותו לנמען.');
+ }catch(error){toast(error.message||'לא ניתן ליצור הזמנה')}
+}
+async function acceptSharedInvitationFromUrl(api){
+ const url=new URL(window.location.href),token=url.searchParams.get('mt_invite');
+ if(!token)return {businessId:null,notice:null};
+ try{
+  const businessId=await api.acceptInvitation(token);
+  url.searchParams.delete('mt_invite');
+  const clean=url.pathname+url.search+url.hash;
+  window.history.replaceState(window.history.state,'',clean);
+  return {businessId,notice:'ההזמנה התקבלה. הצטרפת לעסק בהצלחה.'};
+ }catch(error){
+  const message=String(error?.message||'');
+  const notice=/does not match|email/i.test(message)?'ההזמנה מיועדת לכתובת דוא״ל אחרת. התחבר לחשבון המתאים ופתח שוב את קישור ההזמנה.':/expired/i.test(message)?'תוקף ההזמנה פג. בקש מבעל העסק לשלוח הזמנה חדשה.':'לא ניתן לקבל את ההזמנה. ייתכן שהיא בוטלה או כבר נוצלה.';
+  return {businessId:null,notice};
+ }
 }
 async function switchSharedBusiness(id){
  const session=sharedWorkspaceSession;
