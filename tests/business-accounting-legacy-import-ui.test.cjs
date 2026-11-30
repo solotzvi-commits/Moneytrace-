@@ -3,6 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 
 const source=fs.readFileSync(require.resolve('../business-mode.js'),'utf8');
+const importer=fs.readFileSync(require.resolve('../business-accounting-legacy-import.js'),'utf8');
 const loader=fs.readFileSync(require.resolve('../js/runtime/feature-loader.js'),'utf8');
 const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
 
