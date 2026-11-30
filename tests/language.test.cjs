@@ -103,3 +103,34 @@ test('PWA and password visibility controls translate in English and Hebrew',()=>
  assert.equal(h.api.translate('הצגת סיסמה'),'הצגת סיסמה');
  assert.equal(h.html.dir,'rtl');
 });
+
+test('section menu labels translate in both languages while language changes keep RTL and LTR',()=>{
+ const h=createHarness();
+ assert.equal(h.api.translate('Section menu'),'תפריט מקטע');
+ h.api.setLanguage('en');
+ assert.equal(h.api.translate('פתיחת תפריט מקטע'),'Open section menu');
+ assert.equal(h.api.translate('מודולים עסקיים'),'Business modules');
+ assert.equal(h.api.translate('מקטעים בעמוד'),'Sections on this page');
+ assert.equal(h.html.dir,'ltr');
+ h.api.setLanguage('he');
+ assert.equal(h.api.translate('Section menu'),'תפריט מקטע');
+ assert.equal(h.html.dir,'rtl');
+});
+
+test('additional dynamic assistant and security text has English translations',()=>{
+ const h=createHarness();h.api.setLanguage('en');
+ assert.equal(h.api.translate('שאל אותי משהו על הכסף שלך…'),'Ask me something about your money…');
+ assert.equal(h.api.translate('היעד הושג!'),'Goal reached!');
+ assert.equal(h.api.translate('הדף אינו נטען בהקשר מאובטח'),'This page is not loaded in a secure context');
+ assert.equal(h.api.translate('הסיסמה עודכנה בהצלחה.'),'Password updated successfully.');
+});
+
+test('business sync statuses are localized when generated dynamically in either language',()=>{
+ const h=createHarness();
+ assert.equal(h.api.translate('Synced to cloud'),'סונכרן לענן');
+ assert.equal(h.api.translate('Cloud sync unavailable'),'סנכרון ענן אינו זמין');
+ h.api.setLanguage('en');
+ assert.equal(h.api.translate('סונכרן לענן'),'Synced to cloud');
+ assert.equal(h.api.translate('מוכן לסנכרון'),'Ready to sync');
+});
+
