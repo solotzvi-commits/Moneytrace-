@@ -36,6 +36,29 @@ test('preview is read-only and separates past cash events from future planned en
  assert.deepEqual(result.cash.map(x=>x.sourceType),['customer_receipt','supplier_payment','other_income']);
 });
 
+test('a legacy paid invoice without a dated receipt does not create an income source event',()=>{
+ const data=fixture();
+ data.invoices=[{id:'legacy-paid-without-receipt',status:'paid',amount:999,customer:'Old customer'}];
+ const result=Import.preview(data,options);
+ assert.equal(result.cash.some(item=>item.sourceId==='legacy-paid-without-receipt'),false);
+ assert.equal(result.cash.filter(item=>item.sourceType==='customer_receipt').length,1);
+});
+
+test('preview blocks previously blocked or conflicting manual and reversal requests',()=>{
+ const manual=fixture();
+ manual.accountingManualOutbox.push({
+  legacyEntryId:'manual-1',date:'2026-11-27',memo:'Opening funds',
+  lines:manual.accountingJournal[0].lines,status:'blocked',lastError:'Account unavailable'
+ });
+ assert.ok(Import.preview(manual,options).issues.some(issue=>/blocked import request/.test(issue.message)));
+ const reversal=fixture();
+ reversal.accountingReversalOutbox.push({
+  legacyReversalId:'manual-reversal-1',legacyOriginalId:'manual-1',
+  status:'blocked',lastError:'Original has already been reversed'
+ });
+ assert.ok(Import.preview(reversal,options).issues.some(issue=>/blocked import request/.test(issue.message)));
+});
+
 test('preview detects bad dates, invalid amounts, duplicate source IDs and unsupported cash types',()=>{
  const data=fixture();
  data.entries.push(
