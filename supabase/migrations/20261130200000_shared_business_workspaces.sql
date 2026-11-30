@@ -183,6 +183,7 @@ begin
   if p_business_id is null
      or length(v_email) not between 3 and 254
      or v_email !~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
+     or p_role is null
      or p_role not in ('admin','accountant','bookkeeper','viewer') then
     raise exception 'Invalid business invitation' using errcode = '22023';
   end if;
@@ -244,9 +245,7 @@ begin
   ) values (
     p_business_id,v_email,p_role,v_actor
   )
-  returning private.mt_business_invitations.invitation_id,
-            private.mt_business_invitations.invite_token,
-            private.mt_business_invitations.expires_at
+  returning invitation_id,invite_token,expires_at
   into v_invitation_id,v_token,v_expires_at;
 
   insert into public.mt_audit_events(
