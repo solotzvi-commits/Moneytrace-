@@ -185,7 +185,7 @@ select extensions.throws_ok(
   'a bookkeeper cannot invite other employees'
 );
 select extensions.throws_ok(
-  $select public.mt_save_business_workspace((select business_id from mt_shared_workspace_context),'{"profile":{"name":"stale"}}'::jsonb,4)$,
+  $$select public.mt_save_business_workspace((select business_id from mt_shared_workspace_context),'{"profile":{"name":"stale"}}'::jsonb,4)$$,
   '40001',
   'Workspace changed on another device. Reload before saving again.',
   'a stale snapshot revision cannot overwrite another member update'
