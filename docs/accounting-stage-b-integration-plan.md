@@ -1,0 +1,129 @@
+# Accounting Stage B: Business Mode ↔ relational ledger integration
+
+## Status
+
+Design only. This document does not change the database schema, call a database RPC, import workspace records, or deploy anything. Stage A's relational accounting migration remains unreleased and must not be pushed to the hosted project as-is.
+
+## What exists today
+
+There are three distinct stores/flows, and they must not be conflated:
+
+1. **Business Mode operational workspace.** `business-mode.js` saves `profile` and the full `data` object locally, then syncs the snapshot through `mt_business_workspace_data`. The server row is keyed by `user_id` and guarded by a revision. This is where customers, invoices, supplier bills, products and operational income/expense entries live.
+2. **In-workspace double-entry journal.** `data.accountingJournal` is part of that same JSON workspace. Manual journal entries are validated by `business-accounting-core.js`, then saved with the workspace snapshot. The current journal view calculates trial balance, P&L and balance sheet from this array.
+3. **Relational accounting foundation.** `supabase/migrations/202611060001_business_accounting.sql` defines `mt_businesses`, members, accounts, journal entries/lines, audit events, and RPCs. Business Mode does not currently call these RPCs or query these tables.
+
+The operational and journal flows are not yet connected to each other either:
+- Customer collections are recorded by `business-payments-core.js` as `data.entries` income rows.
+- Supplier bill payments are added to `data.entries` as expense rows.
+- The manual double-entry form writes to `data.accountingJournal`.
+- These independent arrays can currently disagree. A payment does not automatically create a double-entry journal.
+
+The current accounting screen also still says its records are stored only on the device. That is stale: the journal array is included in the Business Mode workspace snapshot and is cloud-synced when that workspace sync is acknowledged. Until then, the local pending copy is retained.
+
+## Why a direct RPC call from `save()` is unsafe
+
+Do not call `mt_post_journal_entry` for every workspace save:
+- `save()` runs for profile changes, inventory, customers, invoices, settings and other non-accounting edits.
+- The workspace save queue and a database journal RPC are separate transactions. A failure between them can leave one side updated and the other stale.
+- Retrying a save must not create a second journal entry.
+- The existing SQL ledger has no stable link from the one-per-user Business Mode workspace to an `mt_businesses.id`.
+- `mt_create_business` is a create operation, not an idempotent workspace resolver. Calling it from two tabs/devices can create duplicate businesses.
+- The current journal uses account **codes** in browser JSON; the SQL journal lines require account **UUIDs** scoped to a business.
+- The local journal and relational journal must not both become independent sources of truth.
+
+## Target boundary
+
+Keep the operational workspace as the system of record for operational objects (customers, invoices, supplier bills, products and their workflow state). Make the relational tables the authoritative record for double-entry journals once Stage B is rolled out. Treat any browser-side journal data as a cache/read model, not a second independent ledger.
+
+All journal writes must go through narrowly scoped RPCs. Do not grant browser clients direct insert/update/delete rights on journal tables.
+
+### 1. Stable workspace-to-business link
+
+The current app supports one Business Mode workspace per signed-in user: `mt_business_workspace_data` has one row per `user_id`. For the first integration, add a private server-side link table with:
+- `user_id` as the primary key and FK to `auth.users`;
+- `business_id` as a unique FK to `mt_businesses`;
+- created/updated timestamps.
+
+Add an authenticated, idempotent `mt_get_or_create_workspace_business(name, currency)` RPC. It must:
+- require `auth.uid()`;
+- serialize concurrent first-time calls for the same user (transaction-scoped advisory lock);
+- return the existing linked business when present;
+- otherwise create the business, owner membership, default chart of accounts, and link in one transaction;
+- never create a second ledger business for the same current workspace;
+- keep the link table inaccessible for direct client writes.
+
+This is intentionally a one-workspace-per-user bridge. Supporting several legal entities, multiple workspaces per user, or several users collaborating in one workspace requires a later explicit workspace/member model; do not pretend the current JSON workspace already supports that.
+
+### 2. Atomic source-event posting and replay protection
+
+Add a server-side source-event table keyed by `(business_id, source_type, source_id)`. Store a canonical source payload, a generated idempotency key, and the resulting journal-entry ID. The table should have RLS enabled and no direct client DML grants.
+
+Add one RPC (name to settle during implementation, e.g. `mt_post_business_source_event`) that, in a single database transaction:
+1. Checks authenticated membership and the required role.
+2. Locks the source identity so concurrent requests cannot post it twice.
+3. Compares the canonical payload with any existing source event. Same source + same payload returns the original journal ID; same source + different payload fails with a conflict.
+4. For a new source, creates the source event/idempotency key, invokes the balanced journal posting logic, and stores the resulting journal ID.
+5. Rolls back both the source event and journal entry on any error.
+
+This makes the network retry safe even when the server accepted a post but the browser did not receive the response. Preserve the existing journal RPC's balanced-entry validation, cent normalization, membership checks and immutable-reversal approach.
+
+### 3. Controlled event mapping
+
+Start with explicitly supported, cash-basis operational events only:
+
+| Business event | Debit | Credit | Notes |
+| --- | --- | --- | --- |
+| Customer collection | 1000 Cash and bank | 4000 Sales revenue | Current UI records full collection only. Do not invent an invoice accrual or VAT split. |
+| Other operational income | 1000 Cash and bank | 4100 Other income | Only where the source is an actual received income entry. |
+| Supplier bill payment | 5500 Other expense initially | 1000 Cash and bank | Use 5500 as a conservative fallback until an explicit category-to-account mapping is configured. Do not infer tax treatment from a category label. |
+| Other paid operational expense | 5500 Other expense initially | 1000 Cash and bank | Planned/unpaid items must not be posted as cash movement. |
+| Manual journal | User-selected account codes resolved to that business's account IDs | User-selected account codes resolved to that business's account IDs | Validate and post via the server RPC; do not maintain a second editable JSON journal. |
+
+This is management bookkeeping for received/paid amounts, not statutory accounting. Partial receipts, invoice accruals, VAT, foreign-exchange revaluation, payroll, inventory costing, depreciation, tax submissions and certified documents remain out of scope until separately designed and reviewed.
+
+### 4. Durable client outbox and retry
+
+When a qualifying operational event is created, persist a stable source ID and a pending-accounting state in the workspace record before attempting the RPC. Keep the local record and mark it pending if the request fails. Retry pending events on the next authenticated Business Mode load and through a bounded retry path.
+
+After the RPC acknowledges the journal ID, persist that ID/status in the workspace. If the response was lost after the database committed, retry with the same source identity; the RPC must return the original journal ID. Never show an event as posted before acknowledgement. Keep pending/failed status visible and preserve the operational record.
+
+For manual journal entries, post to the relational ledger first, then show the server-confirmed journal entry. Reversals must use the server reversal RPC. A client-side-only reversal is not sufficient once Stage B is live.
+
+### 5. Existing data and cutover
+
+Do not silently backfill all existing `data.entries` or `data.accountingJournal` on app load. Build a one-time preview/import tool that:
+- counts eligible income/expense source rows and existing manual journal entries;
+- identifies invalid dates, invalid amounts, duplicate source links and conflicting records;
+- proposes exact debit/credit mappings before writing;
+- uses stable source identities so the preview can be safely retried;
+- requires explicit user confirmation and reports imported/skipped/failed counts.
+
+Do not auto-post old paid invoices when there is no corresponding dated receipt. Preserve the existing behavior that does not invent a payment date for legacy paid invoices.
+
+The cutover should be versioned and reversible at the application layer: until the relational ledger is verified, continue the existing workspace path. After an explicit feature rollout, relational journals become authoritative and the JSON journal becomes a cache only. Never run both writers independently.
+
+## Required tests before enabling the integration
+
+### PostgreSQL / pgTAP
+- workspace business provisioning is idempotent under repeated and concurrent calls;
+- a user cannot resolve or post into another user's business;
+- viewers cannot post; bookkeepers can post but cannot reverse if that remains the Stage A role policy;
+- source event retry with identical payload returns one journal ID;
+- source identity with a changed amount/date/account payload is rejected;
+- concurrent identical source events create exactly one journal entry;
+- source-event and journal insertion roll back together on invalid/unbalanced lines;
+- all lines and reversal links remain business-scoped;
+- direct client DML remains denied.
+
+### Browser / JavaScript
+- operational receipt/expense records stay intact if the RPC is unavailable;
+- no UI reports “posted” before server acknowledgement;
+- a lost response followed by retry does not duplicate a journal;
+- pending source events are retried after reload and account changes cannot leak events across users;
+- a conflicting payload remains visible for review rather than being overwritten;
+- manual journal creation and reversal use the relational RPC after the cutover flag is enabled;
+- pre-cutover users and local-only mode retain current behavior.
+
+## Deployment gate
+
+This integration depends on the unreleased accounting migration and new link/source-event schema. It must be implemented and tested locally first. Production rollout requires a separate, explicitly reviewed migration-history reconciliation because the repository's local bootstrap and accounting migration are not in the verified production migration ledger. No `supabase db push --remote`, hosted SQL migration, or production data backfill is part of Stage B development.
