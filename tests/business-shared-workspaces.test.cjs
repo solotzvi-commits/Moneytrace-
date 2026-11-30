@@ -61,7 +61,7 @@ test('accept and revoke use the server-side single-use token and invitation ID',
  await api.acceptInvitation(INVITE);
  await api.revokeInvitation(BUSINESS_A);
  assert.deepEqual(mock.calls,[
-  {name:'mt_accept_business_invitation',args:{p_token:INVITE}},
+  {name:'mt_accept_business_invitation',args:{p_invite_token:INVITE}},
   {name:'mt_revoke_business_invitation',args:{p_invitation_id:BUSINESS_A}}
  ]);
 });

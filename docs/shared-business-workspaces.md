@@ -48,6 +48,13 @@ The adapter is not yet connected to Business Mode and no release flag is enabled
 
 The release flag `MONEYTRACE_SHARED_BUSINESS_WORKSPACES_ENABLED` is explicitly `false` in the browser config. The current app remains on the existing user-keyed Business Mode implementation. The session manager and adapter are prepared and loaded lazily, but the business selector, team screens, and app-level save/hydrate wiring are still not connected. This is intentional until the hosted database schema is separately deployed and verified.
 
+
+## Browser integration (implemented behind an off-by-default gate)
+
+Business Mode now contains the first shared-workspace UI integration: it can show the signed-in user's company selector, switch between company snapshots, and create another company. Business-ID snapshots are hydrated and saved through the shared RPC session manager. Viewers can navigate and export data but cannot edit business data or operate accounting mutation controls. Conflict actions use the business-specific revision API rather than the former single-user table.
+
+The gate is explicitly false in `supabase-config.js` (`MONEYTRACE_SHARED_BUSINESS_WORKSPACES_ENABLED=false`). With it off, the original user-keyed Business Mode sync path remains in effect. With it on, the current PR still does not add the team invitation/member management screen or invitation email delivery. No hosted migration or production setting has been changed.
+
 ## Remaining integration slice
 
 1. Add a business switcher that calls `mt_list_my_businesses` and selects one business ID.

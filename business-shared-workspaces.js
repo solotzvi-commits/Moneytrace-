@@ -122,7 +122,7 @@
     return {invitationId:requiredId(row.invitation_id),token,expiresAt:row.expires_at||null};
    },
    async acceptInvitation(token){
-    return rpc('mt_accept_business_invitation',{p_token:requiredId(token)});
+    return rpc('mt_accept_business_invitation',{p_invite_token:requiredId(token)});
    },
    async revokeInvitation(invitationId){
     return rpc('mt_revoke_business_invitation',{p_invitation_id:requiredId(invitationId)});

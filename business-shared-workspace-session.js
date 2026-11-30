@@ -18,12 +18,16 @@
   if(!api||!storage||!userId)throw new TypeError('An API, storage provider and signed-in user ID are required.');
   const blank=typeof options.blankSnapshot==='function'?options.blankSnapshot:emptySnapshot;
   const selectedKey='moneytrace_business_selected_v1_user_'+userId;
+  const legacyResolvedKey='moneytrace_business_legacy_handoff_v1_user_'+userId;
   const cacheKey=id=>'moneytrace_business_snapshot_v2_business_'+id;
   const pendingKey=id=>'moneytrace_business_pending_v2_business_'+id;
   const state={businesses:[],activeBusinessId:null,activeBusiness:null,payload:null,revision:0,conflict:false,pendingSnapshot:null,initialized:false,legacyBusinessId:null};
-  let queue=Promise.resolve(),selectionGeneration=0;
+  let queue=Promise.resolve(),selectionGeneration=0,legacySnapshotForBridge=null;
 
   function persistSnapshot(id,snapshot){storage.setItem(cacheKey(id),JSON.stringify(snapshot))}
+  function markLegacyHandoffResolved(id){
+   if(id===state.legacyBusinessId)storage.setItem(legacyResolvedKey,'1');
+  }
   function readSnapshot(id){return safeParse(storage.getItem(cacheKey(id)))}
   function readPending(id){return safeParse(storage.getItem(pendingKey(id)))}
   function persistPending(id,snapshot,baseRevision){
@@ -31,7 +35,11 @@
    storage.setItem(pendingKey(id),JSON.stringify(pending));
    return pending;
   }
-  function sameSnapshot(left,right){return JSON.stringify(left)===JSON.stringify(right)}
+  function normalizedSnapshot(snapshot){
+   const base=blank()||{};
+   return {profile:snapshot?.profile||null,data:{...(base.data||{}),...(snapshot?.data||{})}};
+  }
+  function sameSnapshot(left,right){return JSON.stringify(normalizedSnapshot(left))===JSON.stringify(normalizedSnapshot(right))}
   function updatePendingBase(id,pending,baseRevision){
    const updated={...pending,baseRevision,snapshot:clone(pending.snapshot)};
    storage.setItem(pendingKey(id),JSON.stringify(updated));
@@ -77,7 +85,7 @@
      const nextRevision=await api.saveWorkspace(id,pending.snapshot,remote.revision);
      storage.removeItem(pendingKey(id));persistSnapshot(id,pending.snapshot);
      if(!isCurrent())return {status:'stale',business,revision:nextRevision};
-     state.revision=nextRevision;state.payload=clone(pending.snapshot);state.pendingSnapshot=null;
+     state.revision=nextRevision;state.payload=clone(pending.snapshot);state.pendingSnapshot=null;markLegacyHandoffResolved(id);
      return {status:'recovered',business,revision:nextRevision};
     }catch(error){
      if(!isCurrent())return {status:'stale',business,revision:remote.revision,error};
@@ -86,7 +94,13 @@
     }
    }
    if(remotePayload){
-    state.payload=remotePayload;persistSnapshot(id,remotePayload);
+    if(options.initialSnapshot&&writerRoles.has(business.role)&&!sameSnapshot(remotePayload,options.initialSnapshot)){
+     state.pendingSnapshot=clone(options.initialSnapshot);
+     persistPending(id,state.pendingSnapshot,null);
+     state.payload=remotePayload;state.conflict=true;
+     return {status:'conflict',business,revision:remote.revision};
+    }
+    state.payload=remotePayload;persistSnapshot(id,remotePayload);markLegacyHandoffResolved(id);
    }else{
     const initial=options.initialSnapshot&&writerRoles.has(business.role)?options.initialSnapshot:blank();
     const initialSnapshot=clone(initial);
@@ -96,7 +110,7 @@
      const nextRevision=await api.saveWorkspace(id,initialSnapshot,remote.revision);
      storage.removeItem(pendingKey(id));persistSnapshot(id,initialSnapshot);
      if(!isCurrent())return {status:'stale',business,revision:nextRevision};
-     state.revision=nextRevision;
+     state.revision=nextRevision;markLegacyHandoffResolved(id);
     }
    }
    if(!isCurrent())return {status:'stale',business,revision:state.revision};
@@ -104,24 +118,26 @@
   }
   async function selectBusiness(id,options={}){
    useBusiness(id);
-   return loadSelected(options);
+   const initialSnapshot=options.initialSnapshot||(id===state.legacyBusinessId?legacySnapshotForBridge:null);
+   return loadSelected({initialSnapshot});
   }
   async function initialize(options={}){
    await refreshBusinesses();
-   let createdLegacy=false;
-   if(!state.businesses.length){
-    const legacy=options.legacySnapshot||null;
+   const legacy=options.legacySnapshot||null;
+   const hasLegacyData=!!legacy?.profile||Object.values(legacy?.data||{}).some(value=>Array.isArray(value)&&value.length>0);
+   const legacyHandoffResolved=storage.getItem(legacyResolvedKey)==='1';
+   const needsLegacyBridge=!state.businesses.length||(!legacyHandoffResolved&&options.importLegacySnapshot===true&&hasLegacyData);
+   if(needsLegacyBridge){
     const name=legacy?.profile?.name||options.legacyName||'MONEYTRACE Business';
     const id=await api.getOrCreateLegacyBusiness(name,options.currency||'ILS');
-    state.legacyBusinessId=id;createdLegacy=true;
+    state.legacyBusinessId=id;legacySnapshotForBridge=legacy;
     await api.initializeWorkspace(id);
     await refreshBusinesses();
     if(!state.businesses.some(item=>item.businessId===id))throw new Error('The legacy business bridge did not create an active membership.');
    }
    const remembered=storage.getItem(selectedKey);
    const chosen=state.businesses.find(item=>item.businessId===remembered)||state.businesses[0];
-   const initialSnapshot=createdLegacy&&options.legacySnapshot?options.legacySnapshot:null;
-   const result=await selectBusiness(chosen.businessId,{initialSnapshot});
+   const result=await selectBusiness(chosen.businessId);
    state.initialized=true;
    return result;
   }
@@ -147,8 +163,8 @@
    queue=queue.catch(()=>{}).then(async()=>{
     const latest=readPending(id);
     // A newer edit superseded this queued snapshot before its request began.
-    if(!latest||!sameSnapshot(latest.snapshot,next))return {status:'superseded'};
-    if(state.activeBusinessId!==id)return {status:'deferred'};
+    if(!latest||!sameSnapshot(latest.snapshot,next))return state.activeBusinessId===id?state.revision:baseRevision;
+    if(state.activeBusinessId!==id)return baseRevision;
     const baseRevision=state.revision;
     const savedRevision=await api.saveWorkspace(id,next,baseRevision);
     const pendingAfter=readPending(id);
@@ -185,7 +201,7 @@
     const remote=await api.loadWorkspace(id);
     if(!isCurrent())return {status:'stale',revision:remote.revision};
     state.revision=remote.revision;state.payload=remote.payload?clone(remote.payload):clone(blank());
-    state.pendingSnapshot=null;state.conflict=false;storage.removeItem(pendingKey(id));persistSnapshot(id,state.payload);
+    state.pendingSnapshot=null;state.conflict=false;storage.removeItem(pendingKey(id));persistSnapshot(id,state.payload);markLegacyHandoffResolved(id);
     return {status:'cloud',revision:state.revision};
    }
    if(choice==='local'){
@@ -197,7 +213,7 @@
     const revision=await api.saveWorkspace(id,local,remote.revision);
     storage.removeItem(pendingKey(id));persistSnapshot(id,local);
     if(!isCurrent())return {status:'stale',revision};
-    state.revision=revision;state.payload=local;state.pendingSnapshot=null;state.conflict=false;
+    state.revision=revision;state.payload=local;state.pendingSnapshot=null;state.conflict=false;markLegacyHandoffResolved(id);
     return {status:'local',revision};
    }
    throw new TypeError('Conflict choice must be cloud or local.');

@@ -13,7 +13,7 @@ test('legacy import preview is lazy-loaded with Business Mode',()=>{
 });
 
 test('relational accounting remains hidden until a completed import marker is acknowledged from cloud',()=>{
- assert.match(source,/function accountingLedgerUiEnabled\(\)\{return accountingLedgerRuntimeReady\(\)&&legacyAccountingImportCloudAcknowledged&&data\.accountingLegacyImport\?\.version===1&&data\.accountingLegacyImport\?\.status==='completed';\}/);
+ assert.match(source,/function accountingLedgerUiEnabled\(\)\{return !sharedWorkspaceModeActive&&accountingLedgerRuntimeReady\(\)&&legacyAccountingImportCloudAcknowledged&&data\.accountingLegacyImport\?\.version===1&&data\.accountingLegacyImport\?\.status==='completed';\}/);
  assert.match(source,/legacyAccountingImportCloudAcknowledged=data\.accountingLegacyImport\?\.version===1&&data\.accountingLegacyImport\?\.status==='completed'/);
  assert.match(source,/legacyAccountingImportCloudAcknowledged=false/);
  assert.doesNotMatch(html,/MONEYTRACE_ACCOUNTING_LEDGER_(?:ENABLED|READ_MODEL_READY)/);

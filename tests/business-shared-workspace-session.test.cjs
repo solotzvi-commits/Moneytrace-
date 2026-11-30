@@ -14,7 +14,7 @@ function apiMock(){
  const api={
   calls,businesses,rows,
   listBusinesses:async()=>businesses.map(x=>({...x})),
-  getOrCreateLegacyBusiness:async()=>{calls.push(['legacy']);if(!businesses.length)businesses.push({businessId:A,name:'Legacy',currency:'ILS',role:'owner'});return A},
+  getOrCreateLegacyBusiness:async()=>{calls.push(['legacy']);if(!businesses.some(x=>x.businessId===A))businesses.push({businessId:A,name:'Legacy',currency:'ILS',role:'owner'});return A},
   initializeWorkspace:async id=>{calls.push(['initialize',id]);return{revision:0,migratedLegacy:false}},
   createBusiness:async name=>{calls.push(['create',name]);businesses.push({businessId:B,name,currency:'ILS',role:'owner'});return B},
   loadWorkspace:async id=>{calls.push(['load',id]);return rows.get(id)||{payload:null,revision:0}},
@@ -34,6 +34,7 @@ test('first run creates the legacy bridge and copies only the original local sna
  assert.deepEqual(session.state.payload,legacy);
  assert.deepEqual(api.calls.map(x=>x[0]),['legacy','initialize','load','save']);
  assert.notEqual(storage.getItem(session.cacheKey(A)),null);
+ assert.equal(storage.getItem('moneytrace_business_legacy_handoff_v1_user_user-a'),'1');
 });
 
 test('existing memberships select the remembered business without creating a legacy company',async()=>{
@@ -206,9 +207,71 @@ test('rapid saves serialize through successive revisions and never clear the lat
  assert.equal(typeof releaseFirst,'function');
  const second=session.save({profile:{name:'Second edit'},data:{entries:[]}});
  releaseFirst();
- await Promise.all([first,second]);
+ const [firstRevision,secondRevision]=await Promise.all([first,second]);
+ assert.equal(Number.isSafeInteger(firstRevision),true);
+ assert.equal(secondRevision,3);
  assert.equal(session.state.revision,3);
  assert.equal(session.state.payload.profile.name,'Second edit');
  assert.equal(api.rows.get(A).payload.profile.name,'Second edit');
  assert.equal(storage.getItem(session.pendingKey(A)),null);
+});
+
+test('legacy business data is retained as its own company when the user also has invited memberships',async()=>{
+ const api=apiMock(),storage=storageMock();
+ api.businesses.push(membership(B,'viewer','Invited company'));
+ storage.setItem('moneytrace_business_selected_v1_user_user-a',B);
+ const legacy={profile:{name:'My original business'},data:{entries:[{id:'legacy-entry'}]}};
+ const session=create({api,storage,userId:'user-a',blankSnapshot:blank});
+ await session.initialize({legacySnapshot:legacy,importLegacySnapshot:true});
+ assert.equal(session.state.activeBusinessId,B);
+ assert.equal(api.businesses.some(x=>x.businessId===A),true);
+ assert.equal(api.calls.some(x=>x[0]==='legacy'),true);
+ await session.selectBusiness(A);
+ assert.deepEqual(session.state.payload,legacy);
+ assert.equal(session.state.revision,1);
+});
+
+test('a legacy local snapshot that differs from the migrated cloud snapshot becomes an explicit conflict',async()=>{
+ const api=apiMock(),storage=storageMock();api.businesses.push(membership(A));
+ api.rows.set(A,{payload:{profile:{name:'Cloud copy'},data:{entries:[{id:'cloud'}]}},revision:5});
+ const local={profile:{name:'Local copy'},data:{entries:[{id:'local'}]}};
+ const session=create({api,storage,userId:'user-a',blankSnapshot:blank});
+ const result=await session.initialize({legacySnapshot:local,importLegacySnapshot:true});
+ assert.equal(result.status,'conflict');
+ assert.equal(session.state.conflict,true);
+ assert.equal(session.state.payload.profile.name,'Cloud copy');
+ assert.equal(session.state.pendingSnapshot.profile.name,'Local copy');
+ assert.equal(JSON.parse(storage.getItem(session.pendingKey(A))).baseRevision,null);
+ const resolved=await session.resolveConflict('local');
+ assert.equal(resolved.revision,6);
+ assert.equal(session.state.payload.profile.name,'Local copy');
+});
+
+test('a completed legacy handoff is not re-imported from stale user-keyed storage on later sessions',async()=>{
+ const api=apiMock(),storage=storageMock();
+ api.businesses.push(membership(A));
+ api.rows.set(A,{payload:{profile:{name:'Current shared company'},data:{entries:[{id:'new'}]}},revision:9});
+ storage.setItem('moneytrace_business_selected_v1_user_user-a',A);
+ storage.setItem('moneytrace_business_legacy_handoff_v1_user_user-a','1');
+ const staleLegacy={profile:{name:'Old device copy'},data:{entries:[{id:'old'}]}};
+ const session=create({api,storage,userId:'user-a',blankSnapshot:blank});
+ const result=await session.initialize({legacySnapshot:staleLegacy,importLegacySnapshot:true});
+ assert.equal(result.status,'loaded');
+ assert.equal(session.state.payload.profile.name,'Current shared company');
+ assert.equal(session.state.revision,9);
+ assert.equal(api.calls.some(call=>call[0]==='legacy'),false);
+});
+
+test('queued snapshots superseded before the first request starts resolve with numeric revisions',async()=>{
+ const api=apiMock(),storage=storageMock();api.businesses.push(membership(A));
+ api.rows.set(A,{payload:{profile:{name:'Start'},data:{entries:[]}},revision:1});
+ const session=create({api,storage,userId:'user-a',blankSnapshot:blank});
+ await session.initialize();
+ const first=session.save({profile:{name:'First edit'},data:{entries:[]}});
+ const second=session.save({profile:{name:'Second edit'},data:{entries:[]}});
+ const [firstRevision,secondRevision]=await Promise.all([first,second]);
+ assert.equal(firstRevision,1);
+ assert.equal(secondRevision,2);
+ assert.equal(api.rows.get(A).payload.profile.name,'Second edit');
+ assert.equal(session.state.revision,2);
 });

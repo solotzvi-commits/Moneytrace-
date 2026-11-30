@@ -23,6 +23,12 @@ let initialized=false,cloudReady=false,cloudLoading=null,cloudLoadingUser=null,c
 let relationalAccountingState={status:'idle',userId:null,businessId:null,accounts:[],activeAccounts:[],accountByCode:{},journal:[],error:null};
 let relationalLedgerLoadGeneration=0,manualLedgerPumpActive=false,reversalLedgerPumpActive=false;
 let legacyAccountingImportCloudAcknowledged=false;
+let sharedWorkspaceSession=null,sharedWorkspaceApi=null,sharedWorkspaceUserId=null,sharedWorkspaceLoad=null,sharedWorkspaceModeActive=false,sharedWorkspaceError=null,sharedWorkspaceLegacySnapshot=null;
+const sharedWorkspacesEnabled=()=>window.MONEYTRACE_SHARED_BUSINESS_WORKSPACES_ENABLED===true;
+const sharedBusinessRole=()=>sharedWorkspaceSession?.state?.activeBusiness?.role||null;
+const sharedViewer=()=>sharedWorkspaceModeActive&&sharedBusinessRole()==='viewer';
+function applySharedWorkspaceSnapshot(snapshot){profile=snapshot?.profile||null;data={...blank(),...(snapshot?.data||{})};legacyAccountingImportCloudAcknowledged=false;}
+function currentSharedWorkspaceSnapshot(){return JSON.parse(JSON.stringify({profile,data}));}
 function read(){try{profile=JSON.parse(localStorage.getItem(PROFILE())||'null')}catch{profile=null}try{data={...blank(),...JSON.parse(localStorage.getItem(STORE())||'{}')}}catch{data=blank()}if(profile){profile.modules=profile.modules||[];if(!profile.modules.includes('accounting'))profile.modules.push('accounting');}}
 function snapshotFor(userId=window.mtUser?.id){
  if(userId===window.mtUser?.id)return JSON.parse(JSON.stringify({profile,data}));
@@ -37,6 +43,28 @@ function persistPending(userId,snapshot,baseRevision=cloudRevision){
  try{localStorage.setItem(PENDING(userId),JSON.stringify(pending));return pending}catch(error){console.error('Could not preserve pending business snapshot',error);return null}
 }
 function save(){
+ if(sharedWorkspaceModeActive){
+  const session=sharedWorkspaceSession,id=session?.state?.activeBusinessId,userId=window.mtUser?.id;
+  if(!session||!id||!userId){toast('סביבת העסק המשותפת עדיין אינה זמינה. השינוי לא נשמר.');return}
+  if(sharedViewer()){applySharedWorkspaceSnapshot(session.state.payload);toast('לחשבון הזה יש הרשאת צפייה בלבד.');render();return}
+  const snapshot=currentSharedWorkspaceSnapshot();
+  cloudStatus='Syncing…';render();
+  try{
+   session.save(snapshot).then(revision=>{
+    if(window.mtUser?.id!==userId||sharedWorkspaceSession!==session)return;
+    if(session.state.activeBusinessId===id&&!session.state.conflict){
+     cloudRevision=revision;cloudReady=true;cloudConflict=false;cloudStatus='Synced to company';
+    }
+    render();
+   }).catch(error=>{
+    if(window.mtUser?.id!==userId||sharedWorkspaceSession!==session||session.state.activeBusinessId!==id)return;
+    cloudRevision=session.state.revision;cloudConflict=session.state.conflict||error?.code==='40001';
+    cloudReady=false;cloudStatus=cloudConflict?'Conflict — unsynced local copy preserved':'Sync paused — local changes preserved';
+    render();toast(error.message||'השמירה לענן נכשלה. העותק המקומי נשמר.');
+   });
+  }catch(error){cloudReady=false;cloudConflict=error?.code==='40001';cloudStatus=cloudConflict?'Conflict — unsynced local copy preserved':'Sync paused — local changes preserved';render();toast(error.message||'לא ניתן לשמור את סביבת העסק')}
+  return;
+ }
  localStorage.setItem(PROFILE(),JSON.stringify(profile));
  localStorage.setItem(STORE(),JSON.stringify(data));
  const userId=window.mtUser?.id;
@@ -47,13 +75,20 @@ function save(){
  else cloudStatus='Sync paused — local changes saved';
  render();
 }
-function writeLocalSnapshot(){localStorage.setItem(PROFILE(),JSON.stringify(profile));localStorage.setItem(STORE(),JSON.stringify(data))}
+function writeLocalSnapshot(){
+ if(sharedWorkspaceModeActive&&sharedWorkspaceSession?.state?.activeBusinessId){
+  localStorage.setItem(sharedWorkspaceSession.cacheKey(sharedWorkspaceSession.state.activeBusinessId),JSON.stringify(currentSharedWorkspaceSnapshot()));
+  return;
+ }
+ localStorage.setItem(PROFILE(),JSON.stringify(profile));localStorage.setItem(STORE(),JSON.stringify(data))
+}
 function accountingLedgerRuntimeReady(){
  // Global release flags only assert that the server schema and read client are deployed.
  return window.MONEYTRACE_ACCOUNTING_LEDGER_ENABLED===true
   &&window.MONEYTRACE_ACCOUNTING_LEDGER_READ_MODEL_READY===true;
 }
 function accountingLedgerPostingAllowed(){
+ if(sharedWorkspaceModeActive)return false;
  // Posting is permitted during an explicitly approved import, or after its
  // completed marker has been acknowledged by the workspace cloud snapshot.
  return accountingLedgerRuntimeReady()
@@ -62,6 +97,7 @@ function accountingLedgerPostingAllowed(){
     ||(data.accountingLegacyImport?.status==='completed'&&legacyAccountingImportCloudAcknowledged));
 }
 function stageAccountingSource(entry,sourceType){
+ if(sharedWorkspaceModeActive)return null;
  const adapter=window.MTBusinessAccountingCloud;
  if(!adapter)return;
  try{return adapter.stage(data,entry,sourceType)}
@@ -109,7 +145,7 @@ function createAccountingRequestId(){
  }
  throw new Error('Secure request IDs are unavailable in this browser. Use a supported secure browser.');
 }
-function accountingLedgerUiEnabled(){return accountingLedgerRuntimeReady()&&legacyAccountingImportCloudAcknowledged&&data.accountingLegacyImport?.version===1&&data.accountingLegacyImport?.status==='completed';}
+function accountingLedgerUiEnabled(){return !sharedWorkspaceModeActive&&accountingLedgerRuntimeReady()&&legacyAccountingImportCloudAcknowledged&&data.accountingLegacyImport?.version===1&&data.accountingLegacyImport?.status==='completed';}
 function currentRelationalLedger(){return relationalAccountingState.userId===window.mtUser?.id&&relationalAccountingState.status==='ready';}
 async function loadRelationalAccountingLedger(force=false){
  const userId=window.mtUser?.id,client=window.mtSupabase;
@@ -264,7 +300,22 @@ function scheduleRelationalAccountingWork(){
  }
  Promise.resolve().then(()=>pumpManualJournalOutbox()).then(()=>pumpReversalOutbox()).catch(error=>console.error('MONEYTRACE relational accounting queue failed',error));
 }
-window.addEventListener('mt:backup-restored',()=>{read();if(cloudReady&&!cloudConflict)save();else render()});
+window.addEventListener('mt:backup-restored',()=>{
+ if(sharedWorkspaceModeActive&&sharedWorkspaceSession){
+  if(sharedViewer()){
+   applySharedWorkspaceSnapshot(sharedWorkspaceSession.state.payload);
+   render();toast('הגיבוי נשמר במכשיר, אך הרשאת הצפייה אינה מאפשרת לשחזר אותו לעסק המשותף.');return;
+  }
+  if(cloudConflict||sharedWorkspaceSession.state.conflict){
+   const state=sharedWorkspaceSession.state;
+   applySharedWorkspaceSnapshot(state.pendingSnapshot||state.payload);
+   render();toast('יש לפתור תחילה את התנגשות הסנכרון. הגיבוי שיובא נשאר שמור במכשיר.');return;
+  }
+  read();
+  save();return;
+ }
+ read();if(cloudReady&&!cloudConflict)save();else render();
+});
 function queueCloudSave(snapshot=snapshotFor()){
  const userId=window.mtUser?.id;
  if(!userId||!snapshot)return Promise.resolve();
@@ -325,7 +376,54 @@ function queueCloudSave(snapshot=snapshotFor()){
  });
  return cloudQueue;
 }
+async function hydrateSharedWorkspace(){
+ const user=window.mtUser,client=window.mtSupabase;
+ if(!user?.id||!client)return;
+ if(sharedWorkspaceLoad&&sharedWorkspaceUserId===user.id)return sharedWorkspaceLoad;
+ const generation=++cloudGeneration,userId=user.id;
+ const legacyLocalSnapshot=sharedWorkspaceLegacySnapshot?.userId===userId?sharedWorkspaceLegacySnapshot.snapshot:snapshotFor(userId);
+ sharedWorkspaceLegacySnapshot={userId,snapshot:legacyLocalSnapshot};
+ sharedWorkspaceUserId=userId;sharedWorkspaceModeActive=true;sharedWorkspaceError=null;
+ profile=null;data=blank();cloudReady=false;cloudStatus='Connecting to shared business…';render();
+ sharedWorkspaceLoad=(async()=>{
+  try{
+   if(!window.MTBusinessSharedWorkspaces||!window.MTBusinessWorkspaceSession)throw new Error('רכיבי סביבת העסק המשותפת אינם זמינים בגרסה הזו.');
+   const legacyPendingRaw=localStorage.getItem(PENDING(userId));
+   const legacyPending=window.MTBusinessCloudSyncGuards?.parsePending(legacyPendingRaw);
+   if(legacyPendingRaw&&!legacyPending)throw new Error('נמצא עותק עסקי מקומי שלא ניתן לקרוא. הוא נשמר ללא שינוי ולא בוצעה העברה אוטומטית.');
+   const legacySnapshot=legacyPending?.snapshot||legacyLocalSnapshot;
+   const api=window.MTBusinessSharedWorkspaces.create(client);
+   const session=window.MTBusinessWorkspaceSession.create({api,storage:localStorage,userId,blankSnapshot:()=>({profile:null,data:blank()})});
+   sharedWorkspaceApi=api;sharedWorkspaceSession=session;
+   await session.initialize({
+    legacySnapshot,
+    legacyName:legacySnapshot?.profile?.name||'MONEYTRACE Business',
+    importLegacySnapshot:hasWorkspaceData(legacySnapshot)
+   });
+   if(generation!==cloudGeneration||window.mtUser?.id!==userId||sharedWorkspaceSession!==session)return;
+   const sessionState=session.state;
+   const activeSnapshot=sessionState.conflict?(sessionState.pendingSnapshot||sessionState.payload):sessionState.payload;
+   applySharedWorkspaceSnapshot(activeSnapshot);
+   cloudRevision=sessionState.revision;cloudConflict=sessionState.conflict;
+   cloudReady=!sessionState.conflict;cloudStatus=cloudConflict?'Conflict — unsynced local copy preserved':'Synced to company';
+   writeLocalSnapshot();
+   scheduleAccountingOutbox();
+  }catch(error){
+   if(generation===cloudGeneration&&window.mtUser?.id===userId){
+    sharedWorkspaceError=String(error?.message||'לא ניתן לטעון את סביבת העסק המשותפת.');
+    profile=null;data=blank();cloudReady=false;cloudConflict=false;cloudStatus='Shared workspace unavailable';
+    console.error('MONEYTRACE shared Business Mode could not initialize',error);
+   }
+  }finally{
+   if(generation===cloudGeneration){sharedWorkspaceLoad=null;cloudLoading=null;cloudLoadingUser=null;}
+   if(generation===cloudGeneration)render();
+  }
+ })();
+ cloudLoading=sharedWorkspaceLoad;cloudLoadingUser=userId;
+ return sharedWorkspaceLoad;
+}
 async function hydrateCloud(){
+ if(sharedWorkspacesEnabled())return hydrateSharedWorkspace();
  const user=window.mtUser,client=window.mtSupabase;
  if(!user?.id||!client)return;
  if(cloudLoading&&cloudLoadingUser===user.id)return cloudLoading;
@@ -399,14 +497,79 @@ function renderSyncStatus(){
  const labels={conflict:['נדרש טיפול בסנכרון','יש עותק מקומי שלא סונכרן. שמור גיבוי לפני בחירת גרסה.'],syncing:['הסנכרון מתבצע','השינויים נשמרים במכשיר בזמן שליחת העדכון.'],synced:['מסונכרן לענן','העדכון האחרון אושר על ידי הענן.'],ready:['הסנכרון זמין','נתונים חדשים יועלו לאחר שמירת שינוי.'],paused:['הסנכרון מושהה','השינויים נשמרים במכשיר. אפשר לנסות להתחבר שוב.'],local:['נשמר במכשיר זה','נתוני העסק המקומיים אינם מסונכרנים לחשבון.']};
  const [title,detail]=labels[state];
  let actions='';
- if(state==='conflict')actions='<button type="button" id="bizDownloadConflict">הורדת גיבוי מקומי</button><button type="button" id="bizKeepLocalVersion">השארת המכשיר והעלאה</button><button type="button" id="bizUseCloudVersion">טעינת גרסת הענן</button>';
+ if(state==='conflict')actions='<button type="button" id="bizDownloadConflict">הורדת גיבוי מקומי</button>'+(sharedViewer()?'':'<button type="button" id="bizKeepLocalVersion">השארת המכשיר והעלאה</button>')+'<button type="button" id="bizUseCloudVersion">טעינת גרסת הענן</button>';
  else if(state==='paused')actions='<button type="button" id="bizRetrySync">ניסיון סנכרון חוזר</button>';
  return '<section class="business-sync-card is-'+state+'" role="status" aria-live="polite"><span class="business-sync-indicator" aria-hidden="true"></span><div class="business-sync-copy"><b>'+title+'</b><small>'+detail+'</small></div>'+(actions?'<div class="business-sync-actions">'+actions+'</div>':'')+'</section>';
+}
+function renderSharedWorkspaceSwitcher(){
+ if(!sharedWorkspaceModeActive||!sharedWorkspaceSession)return '';
+ const businesses=sharedWorkspaceSession.state.businesses||[];
+ const activeId=sharedWorkspaceSession.state.activeBusinessId;
+ const roleLabels={owner:'בעלים',admin:'מנהל',accountant:'רואה חשבון',bookkeeper:'מנהל חשבונות',viewer:'צפייה בלבד'};
+ const options=businesses.map(item=>'<option value="'+esc(item.businessId)+'" '+(item.businessId===activeId?'selected':'')+'>'+esc(item.name||'עסק ללא שם')+'</option>').join('');
+ return '<div class="business-workspace-controls"><label><span>סביבת עסק</span><select id="bizWorkspaceSelect" aria-label="בחירת סביבת עסק">'+options+'</select></label><span class="business-workspace-role">'+esc(roleLabels[sharedBusinessRole()]||sharedBusinessRole()||'חבר צוות')+'</span><button type="button" class="secondary" id="bizCreateWorkspace">＋ עסק נוסף</button></div>';
+}
+async function switchSharedBusiness(id){
+ const session=sharedWorkspaceSession;
+ if(!session||!id||id===session.state.activeBusinessId)return;
+ cloudReady=false;cloudConflict=false;cloudStatus='Connecting to shared business…';sharedWorkspaceError=null;
+ profile=null;data=blank();render();
+ try{
+  const result=await session.selectBusiness(id);
+  if(sharedWorkspaceSession!==session||window.mtUser?.id!==sharedWorkspaceUserId||session.state.activeBusinessId!==id||result.status==='stale')return;
+  const state=session.state,selected=state.conflict?(state.pendingSnapshot||state.payload):state.payload;
+  applySharedWorkspaceSnapshot(selected);
+  cloudRevision=state.revision;cloudConflict=state.conflict;cloudReady=!state.conflict;
+  cloudStatus=cloudConflict?'Conflict — unsynced local copy preserved':'Synced to company';
+  relationalLedgerLoadGeneration++;relationalAccountingState={status:'idle',userId:window.mtUser?.id,businessId:null,accounts:[],activeAccounts:[],accountByCode:{},journal:[],error:null};
+  currentModule='dashboard';render();
+ }catch(error){
+  if(sharedWorkspaceSession===session&&session.state.activeBusinessId===id){
+   sharedWorkspaceError=String(error?.message||'לא ניתן לטעון את העסק שנבחר.');
+   cloudReady=false;cloudConflict=false;cloudStatus='Shared workspace unavailable';render();
+   toast(sharedWorkspaceError);
+  }
+ }
+}
+async function createSharedBusiness(){
+ const session=sharedWorkspaceSession;
+ if(!session)return;
+ const name=String(prompt('מה שם העסק החדש?')||'').trim();
+ if(!name)return;
+ if(name.length>160){toast('שם העסק ארוך מדי. אפשר להשתמש בעד 160 תווים.');return}
+ const type=profile&&TYPES[profile.type]?profile.type:'other';
+ const initialProfile=defaultProfile({name,type,vat:profile?.vat??18});
+ const snapshot={profile:initialProfile,data:blank()};
+ try{
+  cloudReady=false;cloudStatus='Creating business workspace…';render();
+  const result=await session.createBusiness(name,'ILS',snapshot);
+  if(sharedWorkspaceSession!==session||window.mtUser?.id!==sharedWorkspaceUserId)return;
+  applySharedWorkspaceSnapshot(session.state.payload);
+  cloudRevision=result.revision;cloudReady=true;cloudConflict=false;cloudStatus='Synced to company';
+  sharedWorkspaceError=null;currentModule='dashboard';render();toast('סביבת העסק החדשה נוצרה');
+ }catch(error){
+  if(sharedWorkspaceSession===session){
+   applySharedWorkspaceSnapshot(session.state.payload);
+   cloudReady=false;cloudConflict=session.state.conflict;cloudStatus=cloudConflict?'Conflict — unsynced local copy preserved':'Sync paused — local changes preserved';
+   render();toast(error.message||'לא ניתן ליצור סביבת עסק חדשה');
+  }
+ }
 }
 async function retryCloudSync(){cloudStatus='Connecting to cloud…';render();await hydrateCloud();render()}
 async function keepLocalVersion(){
  const userId=window.mtUser?.id,client=window.mtSupabase;if(!userId||!client)return;
  if(!confirm('הורד תחילה גיבוי מקומי. להעלות את העותק שבמכשיר ולדרוס את הגרסה הנוכחית בענן?'))return;
+ if(sharedWorkspaceModeActive&&sharedWorkspaceSession){
+  if(sharedViewer()){toast('לחשבון הזה יש הרשאת צפייה בלבד.');return}
+  const session=sharedWorkspaceSession;
+  try{
+   const result=await session.resolveConflict('local');
+   if(result.status==='stale'||sharedWorkspaceSession!==session||window.mtUser?.id!==userId)return;
+   applySharedWorkspaceSnapshot(session.state.payload);cloudRevision=session.state.revision;
+   cloudConflict=false;cloudReady=true;cloudStatus='Synced to company';render();toast('העותק המקומי נשמר בסביבת העסק.');
+  }catch(error){cloudRevision=session.state.revision;cloudConflict=session.state.conflict;cloudReady=false;cloudStatus='Conflict — unsynced local copy preserved';render();toast(error.message||'לא ניתן לשחזר את העותק המקומי.')}
+  return;
+ }
  const generation=++cloudGeneration;cloudReady=false;cloudStatus='Connecting to cloud…';render();
  try{
   await cloudQueue;
@@ -420,6 +583,16 @@ async function keepLocalVersion(){
 async function useCloudVersion(){
  const userId=window.mtUser?.id,client=window.mtSupabase;if(!userId||!client)return;
  if(!confirm('הורד תחילה גיבוי מקומי. להחליף את העותק המקומי בגרסה הנוכחית שבענן?'))return;
+ if(sharedWorkspaceModeActive&&sharedWorkspaceSession){
+  const session=sharedWorkspaceSession;
+  try{
+   const result=await session.resolveConflict('cloud');
+   if(result.status==='stale'||sharedWorkspaceSession!==session||window.mtUser?.id!==userId)return;
+   applySharedWorkspaceSnapshot(session.state.payload);cloudRevision=session.state.revision;
+   cloudConflict=false;cloudReady=true;cloudStatus='Synced to company';render();toast('גרסת העסק מהענן נטענה.');
+  }catch(error){cloudReady=false;cloudConflict=true;cloudStatus='Conflict — unsynced local copy preserved';render();toast(error.message||'לא ניתן לטעון את גרסת העסק מהענן.')}
+  return;
+ }
  const generation=++cloudGeneration;cloudReady=false;cloudStatus='Connecting to cloud…';render();
  try{
   await cloudQueue;
@@ -632,7 +805,27 @@ function renderAccounting(){
 }
 function moduleSection(key){return ({dashboard:renderDashboard,accounting:renderAccounting,customers:renderCustomers,suppliers:renderSuppliers,invoices:renderInvoices,inventory:renderInventory,staff:renderStaff,special:renderSpecial,cashflow:renderCashflow,profit:renderProfit,tax:renderTax,reports:renderReports,ai:renderAI})[key]?.()||''}
 function renderSettings(){return `<section class="business-section"><h3>התאמת סביבת העסק</h3><p>בחר אילו כלים להציג. אפשר להפעיל או לכבות מודולים בכל עת.</p><div class="business-settings">${MODULES.map(([k,n])=>`<label><input type="checkbox" data-biz-module="${k}" ${active(k)?'checked':''}>${n}</label>`).join('')}</div><div class="business-actions" style="margin-top:14px"><button id="bizEditProfile">שינוי סוג העסק / פרטים</button><button id="bizReset">איפוס סביבת העסק</button></div><small class="business-muted">הנתונים העסקיים נשמרים בנפרד מהתנועות האישיות. מצב הסנכרון מוצג בראש סביבת העסק; שינויים שלא אושרו על ידי הענן נשארים מסומנים במכשיר.</small></section>`}
-function render(){const root=$('#businessRoot');if(!root)return;if(!profile){root.innerHTML=renderSyncStatus()+onboarding();return}const t=TYPES[profile.type]||TYPES.other;const available=MODULES.filter(([k])=>active(k));if(!available.some(([k])=>k===currentModule))currentModule=available[0]?.[0]||'dashboard';const nav=available.map(([k,n])=>`<button type="button" class="business-tab ${currentModule===k?'active':''}" data-biz-view="${k}">${n}</button>`).join('');root.innerHTML=renderSyncStatus()+`<div class="business-hero"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap"><div><span class="business-chip">Business Mode</span><h2>${userContent(profile.name)} · ${t.name}</h2><p>${t.desc}. סביבת העסק שלך מופרדת מהמרחב האישי.</p></div><button class="secondary" id="bizEditProfile">⚙ פרטי העסק</button></div></div><nav class="business-tabs" aria-label="ניווט עסקי">${nav}<button type="button" class="business-tab ${currentModule==='settings'?'active':''}" data-biz-view="settings">⚙ הגדרות</button></nav><div class="business-page">${currentModule==='settings'?renderSettings():moduleSection(currentModule)}</div>`}
+function render(){
+ const root=$('#businessRoot');if(!root)return;
+ if(sharedWorkspaceModeActive&&sharedWorkspaceError){
+  root.innerHTML=renderSyncStatus()+renderSharedWorkspaceSwitcher()+'<section class="business-section"><h3>סביבת העסק המשותפת אינה זמינה</h3><p>'+esc(sharedWorkspaceError)+'</p><button type="button" class="secondary" id="bizRetrySync">ניסיון חיבור מחדש</button></section>';
+  return;
+ }
+ if(sharedWorkspaceModeActive&&(!sharedWorkspaceSession||!sharedWorkspaceSession.state.initialized)){
+  root.innerHTML=renderSyncStatus()+'<section class="business-section"><h3>מתחבר לסביבת העסק</h3><p>הנתונים העסקיים נטענים מהמרחב המשותף. אין לבצע שינויים עד לסיום הטעינה.</p></section>';
+  return;
+ }
+ if(!profile){
+  const emptyView=sharedViewer()?'<section class="business-section"><h3>סביבת העסק טרם הוגדרה</h3><p>לבעל העסק או למנהל יש הרשאה להגדיר את סביבת העבודה. לחשבון שלך יש הרשאת צפייה בלבד.</p></section>':onboarding();
+  root.innerHTML=renderSyncStatus()+(sharedWorkspaceModeActive?renderSharedWorkspaceSwitcher():'')+emptyView;return;
+ }
+ const t=TYPES[profile.type]||TYPES.other;
+ const available=MODULES.filter(([k])=>active(k));
+ if(!available.some(([k])=>k===currentModule))currentModule=available[0]?.[0]||'dashboard';
+ const nav=available.map(([k,n])=>'<button type="button" class="business-tab '+(currentModule===k?'active':'')+'" data-biz-view="'+k+'">'+n+'</button>').join('');
+ const editButton=sharedViewer()?'':'<button class="secondary" id="bizEditProfile">⚙ פרטי העסק</button>';
+ root.innerHTML=renderSyncStatus()+'<div class="business-hero"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap"><div><span class="business-chip">Business Mode</span><h2>'+userContent(profile.name)+' · '+t.name+'</h2><p>'+t.desc+'. סביבת העסק שלך מופרדת מהמרחב האישי.</p>'+renderSharedWorkspaceSwitcher()+'</div>'+editButton+'</div></div><nav class="business-tabs" aria-label="ניווט עסקי">'+nav+'<button type="button" class="business-tab '+(currentModule==='settings'?'active':'')+'" data-biz-view="settings">⚙ הגדרות</button></nav><div class="business-page">'+(currentModule==='settings'?renderSettings():moduleSection(currentModule))+'</div>';
+}
 async function initialize(){
  if(!initialized){initialized=true;read();}
  if(window.mtUser?.id&&window.mtSupabase&&!cloudReady){
@@ -645,6 +838,7 @@ window.addEventListener('mt:user-ready',()=>{
  // Invalidate all in-flight accounting reads and switch the relational view to the new user.
  relationalLedgerLoadGeneration++;relationalAccountingState={status:'idle',userId:null,businessId:null,accounts:[],activeAccounts:[],accountByCode:{},journal:[],error:null};
  manualLedgerPumpActive=false;reversalLedgerPumpActive=false;legacyAccountingImportCloudAcknowledged=false;
+ sharedWorkspaceSession=null;sharedWorkspaceApi=null;sharedWorkspaceUserId=null;sharedWorkspaceLoad=null;sharedWorkspaceModeActive=false;sharedWorkspaceError=null;sharedWorkspaceLegacySnapshot=null;
  // Invalidate any in-flight load from the previous account before switching namespaces.
  cloudGeneration++;cloudLoading=null;cloudLoadingUser=null;cloudReady=false;cloudRevision=0;cloudConflict=false;
  // Always switch to the current account's own local namespace before cloud hydration.
@@ -657,7 +851,7 @@ window.addEventListener('mt:user-ready',()=>{
   render();
  }
 });
-document.addEventListener('submit',async e=>{const f=e.target;if(f.id==='bizSetup'){e.preventDefault();const old=profile;profile=defaultProfile(Object.fromEntries(new FormData(f)));if(old&&old.type===profile.type)profile.modules=old.modules;save();render();toast('סביבת העסק נשמרה');return}if(!profile)return;
+document.addEventListener('submit',async e=>{const f=e.target;if(sharedViewer()&&f.id!=='bizAsk'){e.preventDefault();toast('לחשבון הזה יש הרשאת צפייה בלבד.');return}if(f.id==='bizSetup'){e.preventDefault();const old=profile;profile=defaultProfile(Object.fromEntries(new FormData(f)));if(old&&old.type===profile.type)profile.modules=old.modules;save();render();toast('סביבת העסק נשמרה');return}if(!profile)return;
 if(f.id==='bizJournal'){e.preventDefault();if(['importing','finalizing'].includes(data.accountingLegacyImport?.status)||data.accountingLegacyImport?.status==='completed'&&!legacyAccountingImportCloudAcknowledged){toast('יש להשלים את ייבוא היומן הקיים לפני רישום פקודה חדשה.');return}const submitButton=f.querySelector('button[type="submit"]');if(submitButton?.disabled)return;if(submitButton)submitButton.disabled=true;try{
  const v=Object.fromEntries(new FormData(f)),amount=Number(v.amount);
  const entry={date:v.date,memo:String(v.memo||'').trim(),createdAt:new Date().toISOString(),lines:[{account:v.debitAccount,debit:amount,credit:0},{account:v.creditAccount,debit:0,credit:amount}]};
@@ -693,6 +887,8 @@ if(f.id==='bizVat'){e.preventDefault();profile.vat=+new FormData(f).get('vat');s
 if(f.id==='bizAsk'){e.preventDefault();const q=new FormData(f).get('question'),t=monthTotals(),open=data.invoices.filter(x=>x.status!=='paid'),low=data.products.filter(x=>x.stock<=x.reorder);const ans=`${profile.name}: החודש תועדו הכנסות של ${money(t.inc)}, הוצאות של ${money(t.out)} ורווח תפעולי של ${money(t.net)}. יש ${open.length} דרישות תשלום פתוחות ו-${low.length} פריטים במלאי שדורשים בדיקה. השאלה שלך: "${q}". כדי לקבל המלצה מדויקת יותר, הוסף תנועות, לקוחות ומוצרים מלאים.`;f.querySelector('#bizAnswer').textContent=ans}
 });
 document.addEventListener('click',e=>{
+ if(e.target.closest('#bizCreateWorkspace')){createSharedBusiness();return}
+ if(sharedViewer()&&e.target.closest('#bizStartLegacyImport,#bizRetryLegacyImport,#bizFinalizeLegacyImport,#bizRetryLedger,#bizRefreshLedger,#bizRetryAccountingQueue,#bizKeepLocalVersion')){toast('לחשבון הזה יש הרשאת צפייה בלבד.');return}
  if(e.target.closest('#bizStartLegacyImport')){try{startLegacyAccountingImport()}catch(error){toast(error.message||'לא ניתן להתחיל ייבוא')}return}
  if(e.target.closest('#bizRetryLegacyImport')){retryLegacyAccountingImport();toast('נשלח ניסיון סנכרון מחדש לרשומות הממתינות.');return}
  if(e.target.closest('#bizFinalizeLegacyImport')){finalizeLegacyAccountingImport().catch(error=>toast(error.message||'לא ניתן להשלים את הייבוא'));return}
@@ -705,8 +901,8 @@ document.addEventListener('click',e=>{
  }
  if(e.target.closest('#bizRetrySync')){retryCloudSync();return}if(e.target.closest('#bizKeepLocalVersion')){keepLocalVersion();return}if(e.target.closest('#bizUseCloudVersion')){useCloudVersion();return}});
 document.addEventListener('input',e=>{if(e.target.id!=='bizCustomerSearch')return;const q=e.target.value.trim().toLocaleLowerCase('he');document.querySelectorAll('[data-customer-search]').forEach(row=>{row.style.display=row.dataset.customerSearch.includes(q)?'':'none'})});
-document.addEventListener('change',e=>{const cb=e.target.closest('[data-biz-module]');if(!cb||!profile)return;const k=cb.dataset.bizModule;profile.modules=profile.modules||[];profile.modules=cb.checked?[...new Set([...profile.modules,k])]:profile.modules.filter(x=>x!==k);save();render()});
-document.addEventListener('click',e=>{if(!profile)return;const historyBtn=e.target.closest('[data-biz-customer-history]');if(historyBtn){const panel=$('#bizCustomerHistory-'+historyBtn.dataset.bizCustomerHistory);if(panel){panel.classList.toggle('hidden');historyBtn.textContent=panel.classList.contains('hidden')?'היסטוריית תשלומים':'הסתרת היסטוריה'}return;}const tab=e.target.closest('[data-biz-view]');if(tab){if(tab.dataset.bizAction==='new-entry'){currentModule='dashboard';render();setTimeout(()=>$('#bizEntry')?.scrollIntoView({behavior:'smooth',block:'center'}),50);return;}currentModule=tab.dataset.bizView;render();return;}const reverse=e.target.closest('[data-biz-reverse]');if(reverse){
+document.addEventListener('change',e=>{const workspaceSelect=e.target.closest('#bizWorkspaceSelect');if(workspaceSelect){switchSharedBusiness(workspaceSelect.value);return}const cb=e.target.closest('[data-biz-module]');if(!cb||!profile)return;if(sharedViewer()){render();return}const k=cb.dataset.bizModule;profile.modules=profile.modules||[];profile.modules=cb.checked?[...new Set([...profile.modules,k])]:profile.modules.filter(x=>x!==k);save();render()});
+document.addEventListener('click',e=>{if(!profile)return;const historyBtn=e.target.closest('[data-biz-customer-history]');if(historyBtn){const panel=$('#bizCustomerHistory-'+historyBtn.dataset.bizCustomerHistory);if(panel){panel.classList.toggle('hidden');historyBtn.textContent=panel.classList.contains('hidden')?'היסטוריית תשלומים':'הסתרת היסטוריה'}return;}const tab=e.target.closest('[data-biz-view]');if(tab){if(tab.dataset.bizAction==='new-entry'){currentModule='dashboard';render();setTimeout(()=>$('#bizEntry')?.scrollIntoView({behavior:'smooth',block:'center'}),50);return;}currentModule=tab.dataset.bizView;render();return;}if(sharedViewer()&&!e.target.closest('#bizDownloadConflict,#bizAccountingExport,#bizExport')){toast('לחשבון הזה יש הרשאת צפייה בלבד.');return}const reverse=e.target.closest('[data-biz-reverse]');if(reverse){
  if(!accountingLedgerUiEnabled()&&(['importing','finalizing'].includes(data.accountingLegacyImport?.status)||data.accountingLegacyImport?.status==='completed'&&!legacyAccountingImportCloudAcknowledged)){toast('יש להשלים את ייבוא היומן הקיים לפני ביטול פקודה.');return}
  if(accountingLedgerUiEnabled()){
   const original=(relationalAccountingState.journal||[]).find(x=>String(x.id)===reverse.dataset.bizReverse);
