@@ -85,7 +85,7 @@ test('language changes reject unsupported values and preserve the existing choic
 test('passkey security UI translates and keeps the selected document direction',()=>{
  const h=createHarness();
  h.api.setLanguage('en');
- assert.equal(h.api.translate('דרישת מפתח גישה לפתיחת MONEYTRACE במכשיר הזה'),'Require a passkey to unlock MONEYTRACE on this device');
+ assert.equal(h.api.translate('דרישת אימות מחדש לפתיחת MONEYTRACE במכשיר הזה'),'Require sign-in again to open MONEYTRACE on this device');
  assert.equal(h.api.translate('התחברות עם מפתח גישה / ביומטריה'),'Sign in with passkey / biometrics');
  assert.equal(h.html.dir,'ltr');
  h.api.setLanguage('he');

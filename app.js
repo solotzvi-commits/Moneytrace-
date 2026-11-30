@@ -364,7 +364,22 @@ $('#backupInput').addEventListener('change',async e=>{
   }
   if(data.session?.user){
    if(window.MoneytracePasskeys?.isUnlockRequired(data.session.user.id)){
-    window.mtLockedUserId=data.session.user.id;setSignedIn(null);showGate('יש לאמת את זהותך כדי לפתוח את החשבון. אפשר להשתמש במפתח הגישה או להתחבר שוב באימייל ובסיסמה או ב-Google.');return;
+    const lockedUserId=data.session.user.id;
+    window.mtLockedUserId=lockedUserId;
+    try{
+     // A hidden sign-in screen is not a security boundary while a valid Supabase
+     // session remains in browser storage. Revoke this browser session so every
+     // protected request requires a fresh passkey or credential sign-in.
+     await window.MoneytracePasskeys.lockSession(client,lockedUserId);
+    }catch(lockError){
+     setSignedIn(null);
+     showGate('לא הצלחנו לנעול את ההפעלה המקומית בצורה בטוחה. בדוק את החיבור ונסה לרענן לפני פתיחת החשבון.');
+     gateStatus.textContent='נעילת החשבון נכשלה: '+String(lockError?.message||'שגיאת אימות');
+     return;
+    }
+    setSignedIn(null);
+    showGate('יש לאמת את זהותך כדי לפתוח את החשבון. אפשר להשתמש במפתח הגישה או להתחבר שוב באימייל ובסיסמה או ב-Google.');
+    return;
    }
    if(new URLSearchParams(location.search).has('reset-password')){
     await loadCloud(data.session.user);window.dispatchEvent(new Event('mt:password-recovery'));return;
