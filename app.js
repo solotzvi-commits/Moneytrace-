@@ -81,7 +81,7 @@ function showImportReview(rows,source,invalidDateCount){
    }else match.textContent=english?'Possible duplicate of another row in this file.':'חשד לכפילות מול שורה אחרת בקובץ.';
    label.append(match);
   }
-  checkbox.addEventListener('change',updateButton);label.prepend(checkbox);row.append(label);list.append(row);selected.push(checkbox);
+  checkbox.id='import-review-'+item.index+'-'+selected.length;label.htmlFor=checkbox.id;checkbox.addEventListener('change',updateButton);row.append(checkbox,label);list.append(row);selected.push(checkbox);
  });
  cancel.textContent=english?'Cancel':'ביטול';updateButton();
  if(dialog.open)dialog.close();dialog.showModal();
