@@ -5,9 +5,9 @@ const legacyProfileKey=(userId=window.mtUser?.id)=>`moneytrace_business_profile_
 const legacyStoreKey=(userId=window.mtUser?.id)=>`moneytrace_business_data_v1_user_${userId||'local'}`;
 const legacyPendingKey=(userId=window.mtUser?.id)=>window.MTBusinessCloudSyncGuards?.pendingKey(userId)||`moneytrace_business_pending_sync_v1_user_${userId||'local'}`;
 const sharedEnabled=()=>window.MONEYTRACE_SHARED_BUSINESS_WORKSPACES_ENABLED===true&&!!window.MTBusinessSharedWorkspace;
-const PROFILE=(userId=window.mtUser?.id)=>sharedEnabled()&&sharedBusinessId&&userId===window.mtUser?.id?`moneytrace_business_profile_v2_business_${sharedBusinessId}`:legacyProfileKey(userId);
-const STORE=(userId=window.mtUser?.id)=>sharedEnabled()&&sharedBusinessId&&userId===window.mtUser?.id?`moneytrace_business_data_v2_business_${sharedBusinessId}`:legacyStoreKey(userId);
-const PENDING=(userId=window.mtUser?.id)=>sharedEnabled()&&sharedBusinessId&&userId===window.mtUser?.id?`moneytrace_business_pending_sync_v2_business_${sharedBusinessId}`:legacyPendingKey(userId);
+const PROFILE=(userId=window.mtUser?.id)=>sharedEnabled()&&sharedBusinessId&&userId===window.mtUser?.id?`moneytrace_business_profile_v2_user_${userId||'local'}_business_${sharedBusinessId}`:legacyProfileKey(userId);
+const STORE=(userId=window.mtUser?.id)=>sharedEnabled()&&sharedBusinessId&&userId===window.mtUser?.id?`moneytrace_business_data_v2_user_${userId||'local'}_business_${sharedBusinessId}`:legacyStoreKey(userId);
+const PENDING=(userId=window.mtUser?.id)=>sharedEnabled()&&sharedBusinessId&&userId===window.mtUser?.id?`moneytrace_business_pending_sync_v2_user_${userId||'local'}_business_${sharedBusinessId}`:legacyPendingKey(userId);
 const activeSharedWorkspace=()=>sharedEnabled()&&!!sharedBusinessId;
 const sharedWriter=()=>!activeSharedWorkspace()||['owner','admin','accountant','bookkeeper'].includes(sharedBusinessRole);
 const $=s=>document.querySelector(s), money=n=>(window.moneyTraceFormatCurrency?window.moneyTraceFormatCurrency(n):'₪'+Number(n||0).toLocaleString('he-IL',{minimumFractionDigits:0,maximumFractionDigits:2}));
