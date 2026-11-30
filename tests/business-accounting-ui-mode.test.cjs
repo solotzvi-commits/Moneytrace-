@@ -49,6 +49,13 @@ test('manual journal form requires two distinct active accounts', () => {
   assert.match(source, /יש לבחור חשבון חובה וחשבון זכות שונים/);
 });
 
+test('manual queue retry clears backoff for pending journals and reversals', () => {
+  const clickHandler = source.slice(source.indexOf("if(e.target.closest('#bizRetryAccountingQueue'))"), source.indexOf("if(e.target.closest('#bizRetrySync'))"));
+  assert.match(clickHandler, /accountingManualOutbox\|\|\[\]\)\.filter\(item=>item\?\.status==='pending'\)\.forEach\(item=>\{item\.nextAttemptAt=null\}\)/);
+  assert.match(clickHandler, /accountingReversalOutbox\|\|\[\]\)\.filter\(item=>item\?\.status==='pending'\)\.forEach\(item=>\{item\.nextAttemptAt=null\}\)/);
+  assert.match(clickHandler, /save\(\);scheduleRelationalAccountingWork\(\)/);
+});
+
 test('account changes invalidate in-flight relational reads and posting queues', () => {
   const handler = source.slice(source.indexOf("window.addEventListener('mt:user-ready'"), source.indexOf("document.addEventListener('submit'"));
   assert.match(handler, /relationalLedgerLoadGeneration\+\+/);
