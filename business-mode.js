@@ -359,6 +359,50 @@ function queueCloudSave(snapshot=snapshotFor()){
  });
  return cloudQueue;
 }
+async function hydrateSharedWorkspace(){
+ const user=window.mtUser,client=window.mtSupabase;
+ if(!user?.id||!client)return;
+ if(sharedWorkspaceLoad&&sharedWorkspaceUserId===user.id)return sharedWorkspaceLoad;
+ const generation=++cloudGeneration,userId=user.id;
+ sharedWorkspaceUserId=userId;sharedWorkspaceModeActive=true;sharedWorkspaceError=null;
+ cloudReady=false;cloudStatus='Connecting to shared business…';render();
+ sharedWorkspaceLoad=(async()=>{
+  try{
+   if(!window.MTBusinessSharedWorkspaces||!window.MTBusinessWorkspaceSession)throw new Error('רכיבי סביבת העסק המשותפת אינם זמינים בגרסה הזו.');
+   const legacyPendingRaw=localStorage.getItem(PENDING(userId));
+   const legacyPending=window.MTBusinessCloudSyncGuards?.parsePending(legacyPendingRaw);
+   if(legacyPendingRaw&&!legacyPending)throw new Error('נמצא עותק עסקי מקומי שלא ניתן לקרוא. הוא נשמר ללא שינוי ולא בוצעה העברה אוטומטית.');
+   const legacySnapshot=legacyPending?.snapshot||snapshotFor(userId);
+   const api=window.MTBusinessSharedWorkspaces.create(client);
+   const session=window.MTBusinessWorkspaceSession.create({api,storage:localStorage,userId,blankSnapshot:()=>({profile:null,data:blank()})});
+   sharedWorkspaceApi=api;sharedWorkspaceSession=session;
+   await session.initialize({
+    legacySnapshot,
+    legacyName:legacySnapshot?.profile?.name||'MONEYTRACE Business',
+    importLegacySnapshot:hasWorkspaceData(legacySnapshot)
+   });
+   if(generation!==cloudGeneration||window.mtUser?.id!==userId||sharedWorkspaceSession!==session)return;
+   const sessionState=session.state;
+   const activeSnapshot=sessionState.conflict?(sessionState.pendingSnapshot||sessionState.payload):sessionState.payload;
+   applySharedWorkspaceSnapshot(activeSnapshot);
+   cloudRevision=sessionState.revision;cloudConflict=sessionState.conflict;
+   cloudReady=!sessionState.conflict;cloudStatus=cloudConflict?'Conflict — unsynced local copy preserved':'Synced to company';
+   writeLocalSnapshot();
+   scheduleAccountingOutbox();
+  }catch(error){
+   if(generation===cloudGeneration&&window.mtUser?.id===userId){
+    sharedWorkspaceError=String(error?.message||'לא ניתן לטעון את סביבת העסק המשותפת.');
+    profile=null;data=blank();cloudReady=false;cloudConflict=false;cloudStatus='Shared workspace unavailable';
+    console.error('MONEYTRACE shared Business Mode could not initialize',error);
+   }
+  }finally{
+   if(generation===cloudGeneration){sharedWorkspaceLoad=null;cloudLoading=null;cloudLoadingUser=null;}
+   if(generation===cloudGeneration)render();
+  }
+ })();
+ cloudLoading=sharedWorkspaceLoad;cloudLoadingUser=userId;
+ return sharedWorkspaceLoad;
+}
 async function hydrateCloud(){
  const user=window.mtUser,client=window.mtSupabase;
  if(!user?.id||!client)return;
