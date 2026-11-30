@@ -167,6 +167,13 @@ async function pumpManualJournalOutbox(){
     await loadRelationalAccountingLedger(true);
    }catch(error){
     if(!isCurrent())return {status:'stale',processed};
+    if(item.status==='posted'){
+     item.lastError='הפקודה התקבלה ביומן, אך אישור שמירת הסטטוס בענן ממתין: '+String(error?.message||error).slice(0,350);
+     writeLocalSnapshot();persistPending(userId,snapshotFor(userId),cloudRevision);
+     try{await queueCloudSave(snapshotFor(userId))}catch{}
+     toast('הפקודה התקבלה מהשרת. סטטוס האישור נשמר במכשיר וממתין לסנכרון.');
+     return {status:'posted_sync_pending',processed,error:item.lastError};
+    }
     item.attempts=Math.max(0,Number(item.attempts)||0)+1;
     item.lastAttemptAt=new Date().toISOString();
     item.lastError=String(error?.message||error).slice(0,500);
@@ -203,6 +210,13 @@ async function pumpReversalOutbox(){
     await loadRelationalAccountingLedger(true);
    }catch(error){
     if(!isCurrent())return {status:'stale',processed};
+    if(item.status==='posted'){
+     item.lastError='פקודת הביטול התקבלה ביומן, אך אישור שמירת הסטטוס בענן ממתין: '+String(error?.message||error).slice(0,350);
+     writeLocalSnapshot();persistPending(userId,snapshotFor(userId),cloudRevision);
+     try{await queueCloudSave(snapshotFor(userId))}catch{}
+     toast('פקודת הביטול התקבלה מהשרת. סטטוס האישור נשמר במכשיר וממתין לסנכרון.');
+     return {status:'posted_sync_pending',processed,error:item.lastError};
+    }
     item.attempts=Math.max(0,Number(item.attempts)||0)+1;
     item.lastAttemptAt=new Date().toISOString();
     item.lastError=String(error?.message||error).slice(0,500);
