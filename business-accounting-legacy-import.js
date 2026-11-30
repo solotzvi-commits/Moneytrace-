@@ -158,6 +158,14 @@
     issues.push({type:'manual_journal',sourceId:entry.id,message:'An existing import request conflicts with legacy journal '+entry.id+'.'});
     continue;
    }
+   if(existing?.status==='blocked'){
+    issues.push({type:'manual_journal',sourceId:entry.id,message:'Legacy journal '+entry.id+' has a blocked import request that must be reviewed.'});
+    continue;
+   }
+   if(existing?.status==='posted'&&!existing.journalEntryId){
+    issues.push({type:'manual_journal',sourceId:entry.id,message:'Legacy journal '+entry.id+' is marked posted but has no server journal ID.'});
+    continue;
+   }
    manual.push({...entry,alreadyStaged:!!existing,status:existing?.status||'not_staged'});
   }
   for(const entry of normalizedJournal.filter(item=>item.reversalOf)){
