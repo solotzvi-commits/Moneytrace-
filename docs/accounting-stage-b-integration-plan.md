@@ -159,3 +159,17 @@ The new `business-accounting-cloud.js` adapter is lazy-loaded with Business Mode
 **The posting path is deliberately locked off in the application.** It requires both `window.MONEYTRACE_ACCOUNTING_LEDGER_ENABLED === true` and `window.MONEYTRACE_ACCOUNTING_LEDGER_READ_MODEL_READY === true`. Neither flag is configured. The second gate exists because the UI still calculates accounting reports from the legacy JSON `data.accountingJournal` and does not yet display/query relational journal entries. Do not set either flag until the hosted migration rollout is separately authorized and the relational read model/manual journal/reversal cutover is implemented and tested.
 
 The outbox adapter is covered by `tests/business-accounting-cloud.test.cjs`; Business Mode staging and no-legacy-backfill behavior are covered by `tests/business-payments.test.cjs`. It is still preparation, not a live production ledger integration.
+
+
+## Stage B implementation slice 3: relational ledger client
+
+The lazy-loaded `business-accounting-ledger.js` module now provides the database-facing read/write boundary for the next UI cutover:
+
+- resolves the ledger business through the idempotent workspace RPC;
+- reads the chart of accounts, journal entries and journal lines through authenticated, RLS-scoped SELECT queries, paging rather than assuming the full ledger fits in one REST response;
+- maps relational account UUIDs back to the stable chart account codes used by the accounting calculation layer;
+- retains inactive accounts for historical journal display while exposing only active account IDs for new posts;
+- posts manual journal entries only through `mt_post_journal_entry`, requiring a caller-persisted idempotency UUID and mapping account codes to business-scoped account UUIDs;
+- creates reversals only through `mt_reverse_journal_entry`, with a required reason and caller-persisted idempotency UUID.
+
+The module is lazy-loaded with Business Mode and covered by `tests/business-accounting-ledger.test.cjs`. It is not yet called by the accounting screen; the current reports still use the existing JSON journal. The relational read-model UI, durable manual-entry request queue, historical-data preview/import, and cutover remain required before the read-model feature flag can be set.
