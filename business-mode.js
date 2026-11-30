@@ -48,9 +48,11 @@ function save(){
 }
 function writeLocalSnapshot(){localStorage.setItem(PROFILE(),JSON.stringify(profile));localStorage.setItem(STORE(),JSON.stringify(data))}
 function accountingLedgerRuntimeReady(){
- // Keep postings disabled until the hosted schema is deployed and the UI reads
- // relational journal rows as its source of truth. Both flags are absent by default.
- return window.MONEYTRACE_ACCOUNTING_LEDGER_ENABLED===true&&window.MONEYTRACE_ACCOUNTING_LEDGER_READ_MODEL_READY===true;
+ // Require the deployed schema, relational read model, and explicit legacy-import
+ // completion before hiding the JSON journal or posting any new accounting events.
+ return window.MONEYTRACE_ACCOUNTING_LEDGER_ENABLED===true
+  &&window.MONEYTRACE_ACCOUNTING_LEDGER_READ_MODEL_READY===true
+  &&window.MONEYTRACE_ACCOUNTING_LEGACY_IMPORT_COMPLETE===true;
 }
 function stageAccountingSource(entry,sourceType){
  const adapter=window.MTBusinessAccountingCloud;
