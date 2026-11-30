@@ -42,6 +42,15 @@
     &&String(line.description||'')===String(other.description||'');
   });
  }
+ function sameReversal(original,reversal){
+  if(!Array.isArray(original?.lines)||!Array.isArray(reversal?.lines)||original.lines.length!==reversal.lines.length)return false;
+  return original.lines.every((line,index)=>{
+   const reversed=reversal.lines[index];
+   return String(line.account)===String(reversed?.account)
+    &&cents(line.debit||0)===cents(reversed?.credit||0)
+    &&cents(line.credit||0)===cents(reversed?.debit||0);
+  });
+ }
  function normalizeManual(entry,accountCodes,validateJournal){
   if(!entry||typeof entry!=='object')throw new Error('Journal entry is not an object.');
   const id=String(entry.id||'').trim();
@@ -136,6 +145,14 @@
    const original=journalById.get(entry.reversalOf);
    if(!original||original.reversalOf){
     issues.push({type:'reversal',sourceId:entry.id,message:'Reversal '+entry.id+' has no valid original journal entry.'});
+    continue;
+   }
+   if(original.reversedBy!==entry.id){
+    issues.push({type:'reversal',sourceId:entry.id,message:'Reversal '+entry.id+' does not match the original journal reversal reference.'});
+    continue;
+   }
+   if(!sameReversal(original,entry)){
+    issues.push({type:'reversal',sourceId:entry.id,message:'Reversal '+entry.id+' does not exactly reverse the original journal lines.'});
     continue;
    }
    if(reversalByOriginal.has(entry.reversalOf)){
