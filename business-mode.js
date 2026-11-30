@@ -589,7 +589,11 @@ if(f.id==='bizAsk'){e.preventDefault();const q=new FormData(f).get('question'),t
 });
 document.addEventListener('click',e=>{
  if(e.target.closest('#bizRetryLedger')||e.target.closest('#bizRefreshLedger')){loadRelationalAccountingLedger(true);return}
- if(e.target.closest('#bizRetryAccountingQueue')){scheduleRelationalAccountingWork();return}
+ if(e.target.closest('#bizRetryAccountingQueue')){
+  (data.accountingManualOutbox||[]).filter(item=>item?.status==='pending').forEach(item=>{item.nextAttemptAt=null});
+  (data.accountingReversalOutbox||[]).filter(item=>item?.status==='pending').forEach(item=>{item.nextAttemptAt=null});
+  save();scheduleRelationalAccountingWork();return;
+ }
  if(e.target.closest('#bizRetrySync')){retryCloudSync();return}if(e.target.closest('#bizKeepLocalVersion')){keepLocalVersion();return}if(e.target.closest('#bizUseCloudVersion')){useCloudVersion();return}});
 document.addEventListener('input',e=>{if(e.target.id!=='bizCustomerSearch')return;const q=e.target.value.trim().toLocaleLowerCase('he');document.querySelectorAll('[data-customer-search]').forEach(row=>{row.style.display=row.dataset.customerSearch.includes(q)?'':'none'})});
 document.addEventListener('change',e=>{const cb=e.target.closest('[data-biz-module]');if(!cb||!profile)return;const k=cb.dataset.bizModule;profile.modules=profile.modules||[];profile.modules=cb.checked?[...new Set([...profile.modules,k])]:profile.modules.filter(x=>x!==k);save();render()});
