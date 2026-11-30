@@ -56,7 +56,7 @@ async function refreshPasskeys(){
   toggle.checked=enabledHere;
   const platformAvailable=await api.platformAuthenticatorAvailable();
   toggle.disabled=!platformAvailable&&!enabledHere;
-  status.textContent=keys.length?'קיים מפתח גישה בחשבון. ההגדרה הזו דורשת אימות במפתח גישה בפתיחת MONEYTRACE במכשיר הזה.':'לא הוגדר עדיין מפתח גישה.';
+  status.textContent=keys.length?'קיים מפתח גישה בחשבון. ההגדרה הזו מחייבת התחברות מחדש בפתיחת MONEYTRACE במכשיר הזה.':'לא הוגדר עדיין מפתח גישה.';
   if(!platformAvailable)status.textContent='הדפדפן או המכשיר אינם מציעים אימות ביומטרי או נעילת מסך למפתחות גישה.';
   for(const key of keys){
    const row=document.createElement('div');row.className='settings-actions';row.style.alignItems='center';
@@ -103,7 +103,7 @@ function add(){
  if(!section){
   section=document.createElement('section');section.id='mtSecurityPanel';
   section.style.cssText='border-top:1px solid var(--line,#334155);margin-top:18px;padding-top:16px';
-  section.innerHTML='<h3>מרכז אבטחה</h3><div id="mtSecurityResults" aria-live="polite"></div><p><small>הבדיקה מציגה מצב דפדפן בלבד. היא אינה סריקת חדירה ואינה מוכיחה שהמערכת חסינה מפריצות. יש לבצע בדיקות RLS ושרת לפני השקה.</small></p><p id="mtSecurityStatus" role="status" aria-live="polite"></p><button type="button" class="secondary" id="mtSecurityRefresh">בדיקה מחדש</button><div class="mt-passkey-panel" style="border-top:1px solid var(--line,#334155);margin-top:18px;padding-top:16px"><h3>התחברות ביומטרית ומפתחות גישה</h3><p><small>מפתח גישה מאומת על ידי Supabase Auth והדפדפן. המכשיר עשוי להשתמש ב-Face ID, בטביעת אצבע או בנעילת המסך. MONEYTRACE אינה מקבלת או שומרת נתוני פנים או טביעות אצבע.</small></p><label style="display:flex;align-items:center;gap:9px"><input id="mtPasskeyToggle" type="checkbox"><span>דרישת מפתח גישה לפתיחת MONEYTRACE במכשיר הזה</span></label><p id="mtPasskeyStatus" role="status" aria-live="polite"></p><div id="mtPasskeyList"></div></div>';
+  section.innerHTML='<h3>מרכז אבטחה</h3><div id="mtSecurityResults" aria-live="polite"></div><p><small>הבדיקה מציגה מצב דפדפן בלבד. היא אינה סריקת חדירה ואינה מוכיחה שהמערכת חסינה מפריצות. יש לבצע בדיקות RLS ושרת לפני השקה.</small></p><p id="mtSecurityStatus" role="status" aria-live="polite"></p><button type="button" class="secondary" id="mtSecurityRefresh">בדיקה מחדש</button><div class="mt-passkey-panel" style="border-top:1px solid var(--line,#334155);margin-top:18px;padding-top:16px"><h3>התחברות ביומטרית ומפתחות גישה</h3><p><small>מפתח גישה מאומת על ידי Supabase Auth והדפדפן. המכשיר עשוי להשתמש ב-Face ID, בטביעת אצבע או בנעילת המסך. MONEYTRACE אינה מקבלת או שומרת נתוני פנים או טביעות אצבע.</small></p><label style="display:flex;align-items:center;gap:9px"><input id="mtPasskeyToggle" type="checkbox"><span>דרישת אימות מחדש לפתיחת MONEYTRACE במכשיר הזה</span></label><p id="mtPasskeyStatus" role="status" aria-live="polite"></p><div id="mtPasskeyList"></div></div>';
   card.appendChild(section);window.MoneytraceLanguage?.apply();
  }
  bindButton();bindPasskeys();run();refreshPasskeys();
