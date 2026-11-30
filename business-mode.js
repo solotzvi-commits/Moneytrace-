@@ -1,7 +1,15 @@
 /* MONEYTRACE Business Mode v1.0 — separate local business workspace. */
 (()=>{
 'use strict';
-const PROFILE=(userId=window.mtUser?.id)=>`moneytrace_business_profile_v1_user_${userId||'local'}`, STORE=(userId=window.mtUser?.id)=>`moneytrace_business_data_v1_user_${userId||'local'}`, PENDING=(userId=window.mtUser?.id)=>window.MTBusinessCloudSyncGuards?.pendingKey(userId)||`moneytrace_business_pending_sync_v1_user_${userId||'local'}`;
+const legacyProfileKey=(userId=window.mtUser?.id)=>`moneytrace_business_profile_v1_user_${userId||'local'}`;
+const legacyStoreKey=(userId=window.mtUser?.id)=>`moneytrace_business_data_v1_user_${userId||'local'}`;
+const legacyPendingKey=(userId=window.mtUser?.id)=>window.MTBusinessCloudSyncGuards?.pendingKey(userId)||`moneytrace_business_pending_sync_v1_user_${userId||'local'}`;
+const sharedEnabled=()=>window.MONEYTRACE_SHARED_BUSINESS_WORKSPACES_ENABLED===true&&!!window.MTBusinessSharedWorkspace;
+const PROFILE=(userId=window.mtUser?.id)=>sharedEnabled()&&sharedBusinessId&&userId===window.mtUser?.id?`moneytrace_business_profile_v2_business_${sharedBusinessId}`:legacyProfileKey(userId);
+const STORE=(userId=window.mtUser?.id)=>sharedEnabled()&&sharedBusinessId&&userId===window.mtUser?.id?`moneytrace_business_data_v2_business_${sharedBusinessId}`:legacyStoreKey(userId);
+const PENDING=(userId=window.mtUser?.id)=>sharedEnabled()&&sharedBusinessId&&userId===window.mtUser?.id?`moneytrace_business_pending_sync_v2_business_${sharedBusinessId}`:legacyPendingKey(userId);
+const activeSharedWorkspace=()=>sharedEnabled()&&!!sharedBusinessId;
+const sharedWriter=()=>!activeSharedWorkspace()||['owner','admin','accountant','bookkeeper'].includes(sharedBusinessRole);
 const $=s=>document.querySelector(s), money=n=>(window.moneyTraceFormatCurrency?window.moneyTraceFormatCurrency(n):'₪'+Number(n||0).toLocaleString('he-IL',{minimumFractionDigits:0,maximumFractionDigits:2}));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const userContent=s=>'<span data-mt-user-content>'+esc(s)+'</span>';
@@ -20,6 +28,7 @@ const MODULES=[['dashboard','לוח בקרה'],['accounting','הנהלת חשב�
 const blank=()=>({customers:[],suppliers:[],supplierBills:[],products:[],invoices:[],entries:[],accountingOutbox:[],accountingManualOutbox:[],accountingReversalOutbox:[],staff:[],special:[]});
 let profile=null,data=blank(),currentModule='dashboard';
 let initialized=false,cloudReady=false,cloudLoading=null,cloudLoadingUser=null,cloudGeneration=0,cloudRevision=0,cloudQueue=Promise.resolve(),cloudStatus='Local device storage',cloudConflict=false,accountingOutboxPumpActive=false;
+let sharedBusinessId=null,sharedBusinessRole=null,sharedBusinesses=[],sharedMembers=[],sharedInvitations=[],sharedInviteUrl='',sharedTeamError='',sharedHydration=null,sharedHydrationUser=null;
 let relationalAccountingState={status:'idle',userId:null,businessId:null,accounts:[],activeAccounts:[],accountByCode:{},journal:[],error:null};
 let relationalLedgerLoadGeneration=0,manualLedgerPumpActive=false,reversalLedgerPumpActive=false;
 let legacyAccountingImportCloudAcknowledged=false;
@@ -37,12 +46,13 @@ function persistPending(userId,snapshot,baseRevision=cloudRevision){
  try{localStorage.setItem(PENDING(userId),JSON.stringify(pending));return pending}catch(error){console.error('Could not preserve pending business snapshot',error);return null}
 }
 function save(){
+ if(activeSharedWorkspace()&&!sharedWriter()){toast('סביבת העסק מוגדרת לקריאה בלבד עבור התפקיד שלך.');return}
  localStorage.setItem(PROFILE(),JSON.stringify(profile));
  localStorage.setItem(STORE(),JSON.stringify(data));
  const userId=window.mtUser?.id;
  if(!userId||!window.mtSupabase)return;
  const snapshot=snapshotFor(userId);persistPending(userId,snapshot,cloudRevision);
- if(cloudReady&&!cloudConflict)queueCloudSave(snapshot);
+ if(cloudReady&&!cloudConflict){if(activeSharedWorkspace())queueSharedCloudSave(snapshot);else queueCloudSave(snapshot);}
  else if(cloudConflict)cloudStatus='Conflict — local copy preserved';
  else cloudStatus='Sync paused — local changes saved';
  render();
