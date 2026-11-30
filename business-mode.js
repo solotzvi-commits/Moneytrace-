@@ -224,7 +224,7 @@ async function pumpReversalOutbox(){
     await persistAccountingWorkspaceAcknowledged(userId,generation);
     const reversalId=await window.MTBusinessAccountingLedger.reverseEntry({
      client:window.mtSupabase,businessId:relationalAccountingState.businessId,
-     originalEntryId:item.originalEntryId,reason:item.reason,idempotencyKey:item.idempotencyKey
+     originalEntryId:item.originalEntryId,reversalDate:item.reversalDate,reason:item.reason,idempotencyKey:item.idempotencyKey
     });
     if(!isCurrent())return {status:'stale',processed};
     item.status='posted';item.reversalEntryId=reversalId;item.postedAt=new Date().toISOString();item.lastError=null;item.nextAttemptAt=null;processed++;
@@ -719,7 +719,7 @@ document.addEventListener('click',e=>{if(!profile)return;const historyBtn=e.targ
   try{
    data.accountingReversalOutbox=data.accountingReversalOutbox||[];
    data.accountingReversalOutbox.push({
-    idempotencyKey:createAccountingRequestId(),originalEntryId:String(original.id),reason:reason.trim(),
+    idempotencyKey:createAccountingRequestId(),originalEntryId:String(original.id),reversalDate:today(),reason:reason.trim(),
     status:'pending',attempts:0,lastError:null,nextAttemptAt:null,createdAt:new Date().toISOString()
    });
    save();render();toast('בקשת הביטול נשמרה בתור ותישלח לאחר אישור סנכרון סביבת העסק.');
