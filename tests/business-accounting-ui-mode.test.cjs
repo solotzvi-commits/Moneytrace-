@@ -4,8 +4,9 @@ const fs = require('node:fs');
 
 const source = fs.readFileSync(require.resolve('../business-mode.js'), 'utf8');
 
-test('relational accounting remains disabled unless both rollout gates are explicitly true', () => {
-  assert.match(source, /window\.MONEYTRACE_ACCOUNTING_LEDGER_ENABLED===true\s*&&window\.MONEYTRACE_ACCOUNTING_LEDGER_READ_MODEL_READY===true\s*&&window\.MONEYTRACE_ACCOUNTING_LEGACY_IMPORT_COMPLETE===true/);
+test('relational accounting remains disabled unless runtime schema and per-workspace import gates are complete', () => {
+  assert.match(source, /window\.MONEYTRACE_ACCOUNTING_LEDGER_ENABLED===true\s*&&window\.MONEYTRACE_ACCOUNTING_LEDGER_READ_MODEL_READY===true/);
+  assert.match(source, /data\.accountingLegacyImport\?\.version===1&&data\.accountingLegacyImport\?\.status==='completed'/);
   assert.match(source, /if\(accountingLedgerUiEnabled\(\)\)return renderRelationalAccounting\(\)/);
   assert.ok(source.indexOf('if(accountingLedgerUiEnabled())return renderRelationalAccounting()') < source.indexOf('data.accountingJournal=data.accountingJournal||[]'));
   assert.doesNotMatch(fs.readFileSync(require.resolve('../index.html'), 'utf8'), /MONEYTRACE_ACCOUNTING_LEDGER_(?:ENABLED|READ_MODEL_READY)/);
