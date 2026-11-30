@@ -87,6 +87,83 @@ revoke all on private.mt_business_invitations from public, anon, authenticated;
 comment on table private.mt_business_invitations is
   'Private, expiring invitation tokens. Token values are returned only once to authorized business managers and never appear in list RPCs.';
 
+
+create or replace function public.mt_initialize_shared_business_workspace(p_business_id uuid)
+returns table (
+  revision integer,
+  migrated_legacy boolean
+)
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_actor uuid := auth.uid();
+  v_role text;
+  v_link_business uuid;
+  v_payload jsonb;
+  v_legacy_revision integer;
+  v_legacy_updated_at timestamptz;
+  v_revision integer;
+  v_migrated boolean := false;
+begin
+  if v_actor is null then
+    raise exception 'Authentication required' using errcode = '42501';
+  end if;
+
+  v_role := private.mt_business_role(p_business_id);
+  if v_role<>'owner' then
+    raise exception 'Only the original workspace owner can initialize legacy workspace data'
+      using errcode = '42501';
+  end if;
+
+  select l.business_id into v_link_business
+  from private.mt_workspace_business_links l
+  where l.user_id=v_actor and l.business_id=p_business_id;
+  if not found then
+    raise exception 'Business does not match the signed-in owner workspace'
+      using errcode = '42501';
+  end if;
+
+  select s.revision into v_revision
+  from private.mt_business_workspace_snapshots s
+  where s.business_id=p_business_id;
+  if found then
+    return query select v_revision,false;
+    return;
+  end if;
+
+  select w.payload,w.revision,w.updated_at
+    into v_payload,v_legacy_revision,v_legacy_updated_at
+  from public.mt_business_workspace_data w
+  where w.user_id=v_actor;
+
+  if not found then
+    return query select 0,false;
+    return;
+  end if;
+
+  insert into private.mt_business_workspace_snapshots as shared_snapshot(
+    business_id,payload,revision,created_at,updated_at
+  ) values (
+    p_business_id,v_payload,greatest(v_legacy_revision,1),
+    v_legacy_updated_at,v_legacy_updated_at
+  )
+  on conflict (business_id) do nothing
+  returning shared_snapshot.revision into v_revision;
+
+  if v_revision is null then
+    select s.revision into v_revision
+    from private.mt_business_workspace_snapshots s
+    where s.business_id=p_business_id;
+  else
+    v_migrated := true;
+  end if;
+
+  return query select v_revision,v_migrated;
+end
+$;
+
 create or replace function public.mt_list_my_businesses()
 returns table (
   business_id uuid,
@@ -483,6 +560,7 @@ begin
 end
 $$;
 
+revoke all on function public.mt_initialize_shared_business_workspace(uuid) from public,anon;
 revoke all on function public.mt_list_my_businesses() from public,anon;
 revoke all on function public.mt_list_business_members(uuid) from public,anon;
 revoke all on function public.mt_create_business_invitation(uuid,text,text) from public,anon;
@@ -492,6 +570,7 @@ revoke all on function public.mt_list_business_invitations(uuid) from public,ano
 revoke all on function public.mt_load_business_workspace(uuid) from public,anon;
 revoke all on function public.mt_save_business_workspace(uuid,jsonb,integer) from public,anon;
 
+grant execute on function public.mt_initialize_shared_business_workspace(uuid) to authenticated;
 grant execute on function public.mt_list_my_businesses() to authenticated;
 grant execute on function public.mt_list_business_members(uuid) to authenticated;
 grant execute on function public.mt_create_business_invitation(uuid,text,text) to authenticated;
