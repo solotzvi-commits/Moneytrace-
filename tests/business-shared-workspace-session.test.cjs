@@ -14,7 +14,7 @@ function apiMock(){
  const api={
   calls,businesses,rows,
   listBusinesses:async()=>businesses.map(x=>({...x})),
-  getOrCreateLegacyBusiness:async()=>{calls.push(['legacy']);if(!businesses.length)businesses.push({businessId:A,name:'Legacy',currency:'ILS',role:'owner'});return A},
+  getOrCreateLegacyBusiness:async()=>{calls.push(['legacy']);if(!businesses.some(x=>x.businessId===A))businesses.push({businessId:A,name:'Legacy',currency:'ILS',role:'owner'});return A},
   initializeWorkspace:async id=>{calls.push(['initialize',id]);return{revision:0,migratedLegacy:false}},
   createBusiness:async name=>{calls.push(['create',name]);businesses.push({businessId:B,name,currency:'ILS',role:'owner'});return B},
   loadWorkspace:async id=>{calls.push(['load',id]);return rows.get(id)||{payload:null,revision:0}},
@@ -211,4 +211,19 @@ test('rapid saves serialize through successive revisions and never clear the lat
  assert.equal(session.state.payload.profile.name,'Second edit');
  assert.equal(api.rows.get(A).payload.profile.name,'Second edit');
  assert.equal(storage.getItem(session.pendingKey(A)),null);
+});
+
+test('legacy business data is retained as its own company when the user also has invited memberships',async()=>{
+ const api=apiMock(),storage=storageMock();
+ api.businesses.push(membership(B,'viewer','Invited company'));
+ storage.setItem('moneytrace_business_selected_v1_user_user-a',B);
+ const legacy={profile:{name:'My original business'},data:{entries:[{id:'legacy-entry'}]}};
+ const session=create({api,storage,userId:'user-a',blankSnapshot:blank});
+ await session.initialize({legacySnapshot:legacy,importLegacySnapshot:true});
+ assert.equal(session.state.activeBusinessId,B);
+ assert.equal(api.businesses.some(x=>x.businessId===A),true);
+ assert.equal(api.calls.some(x=>x[0]==='legacy'),true);
+ await session.selectBusiness(A);
+ assert.deepEqual(session.state.payload,legacy);
+ assert.equal(session.state.revision,1);
 });
