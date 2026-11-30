@@ -627,15 +627,60 @@ function productForm(){return `<form class="business-form" id="bizProduct"><h4>�
 function invoiceForm(){return `<form class="business-form" id="bizInvoice"><h4>＋ דרישת תשלום / טיוטת חשבונית</h4><label>לקוח<input name="customer" required placeholder="שם הלקוח"></label><label>תיאור השירות / המוצר<input name="title" required></label><div class="form-row"><label>סכום (₪)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>תאריך לתשלום<input name="due" type="date" value="${today()}" required></label></div><button class="secondary">יצירת דרישת תשלום</button><small class="business-muted">מסמך מעקב פנימי בלבד — אינו חשבונית מס/קבלה רשמית.</small></form>`}
 function listRows(items,empty,renderer){return items.length?`<div class="business-list">${items.map(renderer).join('')}</div>`:`<div class="business-empty">${empty}</div>`}
 function renderSyncStatus(){
- const state=cloudConflict?'conflict':/Syncing|Connecting/.test(cloudStatus)?'syncing':cloudReady?(cloudStatus==='Ready to sync'?'ready':'synced'):window.mtUser?.id?'paused':'local';
- const labels={conflict:['נדרש טיפול בסנכרון','יש עותק מקומי שלא סונכרן. שמור גיבוי לפני בחירת גרסה.'],syncing:['הסנכרון מתבצע','השינויים נשמרים במכשיר בזמן שליחת העדכון.'],synced:['מסונכרן לענן','העדכון האחרון אושר על ידי הענן.'],ready:['הסנכרון זמין','נתונים חדשים יועלו לאחר שמירת שינוי.'],paused:['הסנכרון מושהה','השינויים נשמרים במכשיר. אפשר לנסות להתחבר שוב.'],local:['נשמר במכשיר זה','נתוני העסק המקומיים אינם מסונכרנים לחשבון.']};
+ const state=cloudConflict?'conflict':/Syncing|Connecting|טוען/.test(cloudStatus)?'syncing':cloudReady?(cloudStatus==='Ready to sync'||cloudStatus==='Ready to set up shared business'?'ready':'synced'):window.mtUser?.id?'paused':'local';
+ const labels={
+  conflict:['נדרש טיפול בסנכרון','יש עותק מקומי שלא אושר. הורד גיבוי לפני טעינת גרסת הענן.'],
+  syncing:['הסנכרון מתבצע','השינויים נשמרים במכשיר בזמן שליחתם לענן.'],
+  synced:['מסונכרן לענן','העדכון האחרון אושר על ידי הענן.'],
+  ready:['הסנכרון זמין','נתונים חדשים יועלו לאחר שמירת שינוי.'],
+  paused:['הסנכרון מושהה','השינויים נשמרים במכשיר. אפשר לנסות להתחבר שוב.'],
+  local:['נשמר במכשיר זה','נתוני העסק המקומיים אינם מסונכרנים לחשבון.']
+ };
  const [title,detail]=labels[state];
  let actions='';
- if(state==='conflict')actions='<button type="button" id="bizDownloadConflict">הורדת גיבוי מקומי</button><button type="button" id="bizKeepLocalVersion">השארת המכשיר והעלאה</button><button type="button" id="bizUseCloudVersion">טעינת גרסת הענן</button>';
- else if(state==='paused')actions='<button type="button" id="bizRetrySync">ניסיון סנכרון חוזר</button>';
- return '<section class="business-sync-card is-'+state+'" role="status" aria-live="polite"><span class="business-sync-indicator" aria-hidden="true"></span><div class="business-sync-copy"><b>'+title+'</b><small>'+detail+'</small></div>'+(actions?'<div class="business-sync-actions">'+actions+'</div>':'')+'</section>';
+ if(state==='conflict'){
+  actions='<button type="button" id="bizDownloadConflict">הורדת גיבוי מקומי</button>';
+  actions+=activeSharedWorkspace()?'<button type="button" id="bizUseCloudVersion">טעינת גרסת הענן</button>':'<button type="button" id="bizKeepLocalVersion">השארת המכשיר והעלאה</button><button type="button" id="bizUseCloudVersion">טעינת גרסת הענן</button>';
+ }else if(state==='paused')actions='<button type="button" id="bizRetrySync">ניסיון סנכרון חוזר</button>';
+ const role=activeSharedWorkspace()?'<small class="business-sync-role">סביבת עבודה משותפת · '+esc(sharedRoleName(sharedBusinessRole))+'</small>':'';
+ return '<section class="business-sync-card is-'+state+'" role="status" aria-live="polite"><span class="business-sync-indicator" aria-hidden="true"></span><div class="business-sync-copy"><b>'+title+'</b><small>'+detail+'</small>'+role+'</div>'+(actions?'<div class="business-sync-actions">'+actions+'</div>':'')+'</section>';
+}async function retryCloudSync(){
+ if(activeSharedWorkspace()){await retrySharedCloudSync();return}
+ cloudStatus='Connecting to cloud…';render();await hydrateCloud();render()
 }
-async function retryCloudSync(){cloudStatus='Connecting to cloud…';render();await hydrateCloud();render()}
+async function retrySharedCloudSync(){
+ const userId=window.mtUser?.id,businessId=sharedBusinessId,role=sharedBusinessRole,api=sharedApi();
+ if(!userId||!businessId)return;
+ const generation=++cloudGeneration;cloudReady=false;cloudStatus='מתחבר לסביבת העסק…';render();
+ try{
+  const pendingRaw=localStorage.getItem(PENDING(userId)),guards=window.MTBusinessCloudSyncGuards;
+  const pending=guards?.parsePending(pendingRaw);
+  if(pendingRaw&&!pending)throw new Error('עותק הסנכרון המקומי אינו קריא. הורד גיבוי לפני כל פעולה.');
+  const remote=await api.loadWorkspace(window.mtSupabase,businessId,role);
+  if(generation!==cloudGeneration||window.mtUser?.id!==userId||sharedBusinessId!==businessId)return;
+  const revision=Number(remote?.revision||0);
+  if(pending){
+   if(!guards?.canRetryPending(pending,revision)){
+    cloudRevision=revision;cloudConflict=true;cloudStatus='Conflict — shared workspace changed';render();return;
+   }
+   cloudRevision=revision;cloudConflict=false;cloudReady=true;cloudStatus='Syncing…';
+   await queueSharedCloudSave(pending.snapshot);return;
+  }
+  if(remote){
+   const local=snapshotFor(userId);
+   if(hasWorkspaceData(local)&&JSON.stringify(local)!==JSON.stringify(remote.payload)){
+    persistPending(userId,local,null);cloudRevision=revision;cloudConflict=true;cloudStatus='Conflict — local and shared cloud copies preserved';render();return;
+   }
+   profile=remote.payload.profile||null;data={...blank(),...(remote.payload.data||{})};
+   writeLocalSnapshot();cloudRevision=revision;cloudConflict=false;cloudReady=true;cloudStatus='Synced to shared business';
+  }else if(role==='owner'){
+   cloudRevision=0;cloudConflict=false;cloudReady=true;cloudStatus='Ready to set up shared business';
+  }else throw new Error('בעל העסק עדיין לא אתחל את סביבת העבודה.');
+  await loadSharedTeam();render();
+ }catch(error){
+  if(generation===cloudGeneration&&window.mtUser?.id===userId){cloudReady=false;cloudStatus='Shared workspace unavailable — local data preserved';render();toast(error.message||'הסנכרון העסקי עדיין אינו זמין. העותק המקומי נשמר.')}
+ }
+}
 async function keepLocalVersion(){
  const userId=window.mtUser?.id,client=window.mtSupabase;if(!userId||!client)return;
  if(!confirm('הורד תחילה גיבוי מקומי. להעלות את העותק שבמכשיר ולדרוס את הגרסה הנוכחית בענן?'))return;
@@ -650,6 +695,7 @@ async function keepLocalVersion(){
  }catch(error){if(generation===cloudGeneration&&window.mtUser?.id===userId){cloudReady=false;cloudConflict=true;cloudStatus='Conflict — unsynced local copy preserved';render();toast(error.message||'לא ניתן לטעון את הגרסה העדכנית. העותק המקומי נשמר.')}}
 }
 async function useCloudVersion(){
+ if(activeSharedWorkspace()){await reloadSharedWorkspace();return}
  const userId=window.mtUser?.id,client=window.mtSupabase;if(!userId||!client)return;
  if(!confirm('הורד תחילה גיבוי מקומי. להחליף את העותק המקומי בגרסה הנוכחית שבענן?'))return;
  const generation=++cloudGeneration;cloudReady=false;cloudStatus='Connecting to cloud…';render();
