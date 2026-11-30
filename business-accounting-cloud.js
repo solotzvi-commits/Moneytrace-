@@ -90,7 +90,7 @@
    const message=String(error?.message||error).slice(0,500);
    for(const event of pending){
     event.attempts=Math.max(0,Number(event.attempts)||0)+1;
-    event.lastAttemptAt=new Date(eventAttemptAt).toISOString();
+    event.lastAttemptAt=new Date(attemptAt).toISOString();
     event.lastError=message;
     event.nextAttemptAt=retryAt(event.attempts,attemptAt);
     if(isCurrent())await onUpdate(event);
@@ -104,7 +104,7 @@
    if(!isCurrent())return {status:'stale',processed};
    const eventAttemptAt=now();
    event.attempts=Math.max(0,Number(event.attempts)||0)+1;
-   event.lastAttemptAt=new Date(attemptAt).toISOString();
+   event.lastAttemptAt=new Date(eventAttemptAt).toISOString();
    event.lastError=null;
    let result;
    try{
