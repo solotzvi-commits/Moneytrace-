@@ -503,3 +503,81 @@ body.mt-light .install-app-status{color:#287554}
  #businessRoot .business-workspace-role{justify-self:start}
  #businessRoot #bizCreateWorkspace{justify-self:stretch}
 }
+
+/* Business Mode visual refresh v2 — calm, structured finance workspace */
+#view-business{--biz-accent:#8db5ff;--biz-accent-strong:#6d9ff0;--biz-surface:var(--panel);--biz-surface-raised:color-mix(in srgb,var(--panel) 88%,white 12%);--biz-border:color-mix(in srgb,var(--line) 82%,transparent);--biz-shadow:0 10px 30px rgba(0,0,0,.08)}
+#businessRoot{max-width:1480px;padding-bottom:28px}
+#businessRoot .business-hero{display:flex;align-items:center;min-height:132px;padding:22px 24px;margin:0 0 18px;border:1px solid var(--biz-border);border-radius:16px;background:linear-gradient(115deg,rgba(42,75,112,.25),rgba(20,31,48,.08) 62%,transparent);box-shadow:none}
+#businessRoot .business-hero>div{width:100%}
+#businessRoot .business-hero h2{font-size:clamp(22px,2.2vw,30px);line-height:1.25;letter-spacing:-.7px;margin:11px 0 6px;font-weight:800}
+#businessRoot .business-hero p{max-width:680px;font-size:12px;color:var(--muted)}
+#businessRoot .business-hero .business-chip{background:rgba(141,181,255,.1);border:1px solid rgba(141,181,255,.2);color:#a9caff;border-radius:6px;letter-spacing:.3px}
+#businessRoot .business-hero .secondary{border:1px solid var(--biz-border);background:var(--biz-surface);border-radius:9px;min-height:40px}
+#businessRoot .business-workspace-controls{margin-top:13px}
+#businessRoot .business-workspace-controls select{border-radius:9px;min-height:40px;background:var(--biz-surface);border-color:var(--biz-border)}
+#businessRoot .business-workspace-role{border-radius:8px;background:rgba(148,163,184,.06)}
+#businessRoot .business-tabs{position:relative;display:flex;gap:5px;align-items:center;padding:5px;margin:0 0 20px;border:1px solid var(--biz-border);border-radius:12px;background:rgba(148,163,184,.035);overflow-x:auto;scrollbar-width:thin}
+#businessRoot .business-tab{min-height:38px;padding:8px 13px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--muted);font-size:12px;font-weight:600;transition:background .16s ease,color .16s ease,border-color .16s ease}
+#businessRoot .business-tab:hover{background:rgba(148,163,184,.08);border-color:transparent;color:var(--text)}
+#businessRoot .business-tab.active{background:var(--biz-surface-raised);border-color:var(--biz-border);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.07)}
+#businessRoot .business-tab.active:after{display:none}
+#businessRoot .business-page{min-height:300px}
+#businessRoot .business-section,#businessRoot .business-dashboard-card,#businessRoot .business-quick-actions,#businessRoot .business-finance-strip{background:var(--biz-surface);border:1px solid var(--biz-border);border-radius:13px;box-shadow:var(--biz-shadow)}
+#businessRoot .business-section{padding:20px;margin:0 0 15px}
+#businessRoot .business-section h3,#businessRoot .business-card-title h3{font-size:15px;font-weight:750;letter-spacing:-.15px}
+#businessRoot .business-section>p,#businessRoot .business-card-title p{font-size:11px;line-height:1.65;color:var(--muted)}
+#businessRoot .business-kpi-grid{gap:11px;margin:0 0 15px}
+#businessRoot .business-kpi-grid .business-stat,#businessRoot .business-grid .business-stat{padding:16px 17px;border:1px solid var(--biz-border);border-radius:12px;background:var(--biz-surface);box-shadow:none}
+#businessRoot .business-stat small{font-size:10px;color:var(--muted);font-weight:600}
+#businessRoot .business-stat strong{font-size:clamp(19px,2vw,25px);letter-spacing:-.5px;font-weight:800;margin-top:9px}
+#businessRoot .business-quick-actions{padding:15px 17px}
+#businessRoot .business-quick-buttons button,#businessRoot .business-link{min-height:36px;padding:8px 11px;border-radius:8px;background:transparent;border:1px solid var(--biz-border);color:var(--text);font-size:11px;font-weight:600;transition:background .16s ease,border-color .16s ease}
+#businessRoot .business-quick-buttons button:hover,#businessRoot .business-link:hover{background:rgba(141,181,255,.09);border-color:rgba(141,181,255,.35)}
+#businessRoot .business-quick-buttons button:first-child{background:rgba(85,214,165,.1);border-color:rgba(85,214,165,.25);color:var(--green)}
+#businessRoot .business-dashboard-columns{gap:14px}
+#businessRoot .business-dashboard-card{padding:18px;margin:0 0 14px}
+#businessRoot .business-health{padding:9px 12px;border-radius:9px;background:rgba(85,214,165,.07);border-color:rgba(85,214,165,.2)}
+#businessRoot .business-health.warning{background:rgba(241,184,107,.08);border-color:rgba(241,184,107,.25)}
+#businessRoot .business-finance-strip{padding:17px;margin:0 0 15px}
+#businessRoot .business-finance-grid>div,#businessRoot .business-finance-grid>button{background:rgba(148,163,184,.045);border-color:var(--biz-border);border-radius:9px;padding:13px}
+#businessRoot .business-row{background:transparent;border:1px solid var(--biz-border);border-radius:9px;padding:12px 13px}
+#businessRoot .business-row+.business-row{margin-top:7px}
+#businessRoot .business-form{padding:17px;background:var(--biz-surface-raised);border:1px solid var(--biz-border);border-radius:11px;gap:11px}
+#businessRoot .business-form h4{font-size:13px;font-weight:750;margin-bottom:3px}
+#businessRoot .business-form label{font-size:11px;color:var(--muted);font-weight:600}
+#businessRoot .business-form input,#businessRoot .business-form select,#businessRoot .business-form textarea{min-height:39px;border-radius:8px;border:1px solid var(--biz-border);background:var(--bg);color:var(--text)}
+#businessRoot .business-form input:focus,#businessRoot .business-form select:focus,#businessRoot .business-form textarea:focus{outline:2px solid rgba(141,181,255,.18);border-color:var(--biz-accent)}
+#businessRoot .business-form button.primary,#businessRoot .business-form button:not(.secondary){min-height:39px;border-radius:8px}
+#businessRoot .business-actions button,#businessRoot .business-chip{border-radius:8px;border-color:var(--biz-border);background:rgba(148,163,184,.06);color:var(--text);padding:8px 10px}
+#businessRoot .business-empty{border-color:var(--biz-border);border-radius:10px;background:rgba(148,163,184,.025)}
+#businessRoot .business-settings label,#businessRoot .business-type{border:1px solid var(--biz-border);border-radius:10px;background:var(--biz-surface-raised);padding:12px}
+#businessRoot .business-type:has(input:checked){border-color:var(--biz-accent);background:rgba(141,181,255,.09)}
+#businessRoot .business-table-wrap{overflow-x:auto;border:1px solid var(--biz-border);border-radius:10px}
+#businessRoot table{min-width:560px}
+#businessRoot th{background:rgba(148,163,184,.045);padding:12px 10px}
+#businessRoot td{padding:12px 10px}
+#businessRoot .business-alert{border-radius:9px}
+#businessRoot button:focus-visible,#businessRoot a:focus-visible,#businessRoot select:focus-visible,#businessRoot input:focus-visible{outline:2px solid var(--biz-accent);outline-offset:2px}
+body.mt-light #view-business{--biz-accent:#326fbd;--biz-accent-strong:#245da8;--biz-surface:#fff;--biz-surface-raised:#f8fafc;--biz-border:#e1e7ef;--biz-shadow:0 5px 18px rgba(25,45,70,.045)}
+body.mt-light #businessRoot .business-hero{background:linear-gradient(110deg,#edf4fc,#f8fafc 70%);border-color:#dce5ef}
+body.mt-light #businessRoot .business-hero .business-chip{color:#245da8;background:#eaf2fc;border-color:#d2e2f5}
+body.mt-light #businessRoot .business-tabs{background:#f5f7fa;border-color:#e1e7ef}
+body.mt-light #businessRoot .business-tab.active{background:#fff;color:#1e3a5f;border-color:#dce5ef}
+body.mt-light #businessRoot .business-form{background:#fbfcfe;border-color:#e1e7ef}
+body.mt-light #businessRoot .business-row{background:#fff;border-color:#e8edf3}
+body.mt-light #businessRoot .business-finance-grid>div,body.mt-light #businessRoot .business-finance-grid>button{background:#f8fafc;border-color:#e5eaf0}
+body.mt-light #businessRoot .business-quick-buttons button:first-child{background:#eaf7f0;color:#176b4c;border-color:#b9dfca}
+@media(max-width:760px){
+ #businessRoot .business-hero{min-height:0;padding:17px 15px;border-radius:12px}
+ #businessRoot .business-hero h2{font-size:21px}
+ #businessRoot .business-tabs{gap:3px;padding:4px;margin-bottom:14px;border-radius:10px}
+ #businessRoot .business-tab{min-height:36px;padding:8px 10px;font-size:11px}
+ #businessRoot .business-section{padding:15px;border-radius:11px}
+ #businessRoot .business-dashboard-card{padding:14px;border-radius:11px}
+ #businessRoot .business-kpi-grid{gap:8px}
+ #businessRoot .business-kpi-grid .business-stat{padding:13px}
+ #businessRoot .business-stat strong{font-size:19px}
+ #businessRoot .business-form{padding:14px}
+ #businessRoot .business-quick-actions{padding:13px}
+}
+@media(prefers-reduced-motion:reduce){#businessRoot *{scroll-behavior:auto!important;transition:none!important}}
