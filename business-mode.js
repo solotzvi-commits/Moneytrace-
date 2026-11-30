@@ -84,6 +84,7 @@ async function pumpAccountingOutbox(){
 function scheduleAccountingOutbox(){
  if(!accountingLedgerRuntimeReady()||accountingOutboxPumpActive||!cloudReady||cloudConflict)return;
  Promise.resolve().then(()=>pumpAccountingOutbox()).catch(error=>console.error('MONEYTRACE accounting outbox retry failed',error));
+ scheduleRelationalAccountingWork();
 }
 
 function createAccountingRequestId(){
@@ -217,6 +218,10 @@ async function pumpReversalOutbox(){
 }
 function scheduleRelationalAccountingWork(){
  if(!accountingLedgerUiEnabled()||!cloudReady||cloudConflict)return;
+ if(!currentRelationalLedger()){
+  loadRelationalAccountingLedger().catch(error=>console.error('MONEYTRACE relational accounting ledger could not load',error));
+  return;
+ }
  Promise.resolve().then(()=>pumpManualJournalOutbox()).then(()=>pumpReversalOutbox()).catch(error=>console.error('MONEYTRACE relational accounting queue failed',error));
 }
 window.addEventListener('mt:backup-restored',()=>{read();if(cloudReady&&!cloudConflict)save();else render()});
@@ -515,6 +520,9 @@ async function initialize(){
 }
 window.renderBusinessMode=()=>{initialize().catch(error=>{console.error(error);render()})};
 window.addEventListener('mt:user-ready',()=>{
+ // Invalidate all in-flight accounting reads and switch the relational view to the new user.
+ relationalLedgerLoadGeneration++;relationalAccountingState={status:'idle',userId:null,businessId:null,accounts:[],activeAccounts:[],accountByCode:{},journal:[],error:null};
+ manualLedgerPumpActive=false;reversalLedgerPumpActive=false;
  // Invalidate any in-flight load from the previous account before switching namespaces.
  cloudGeneration++;cloudLoading=null;cloudLoadingUser=null;cloudReady=false;cloudRevision=0;cloudConflict=false;
  // Always switch to the current account's own local namespace before cloud hydration.
