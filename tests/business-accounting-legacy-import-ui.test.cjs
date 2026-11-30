@@ -52,6 +52,13 @@ test('permanent manual journal and reversal failures become visible blocked item
   assert.match(source, /item\.status=permanent\?'blocked':'pending'/);
 });
 
+test('legacy reversal import retains the original reversal date for the date-aware RPC',()=>{
+  assert.match(importer, /reversalDate:entry\.date/);
+  assert.match(importer, /reversalDate:String\(item\.reversalDate\)/);
+  assert.match(source, /originalEntryId:item\.originalEntryId,reversalDate:item\.reversalDate/);
+  assert.match(source, /reversalDate:today\(\),reason:reason\.trim\(\)/);
+});
+
 test('manual journals and reversals cannot change the legacy journal during import',()=>{
  assert.match(source,/\['importing','finalizing'\]\.includes\(data\.accountingLegacyImport\?\.status\)/);
  assert.match(source,/יש להשלים את ייבוא היומן הקיים לפני רישום פקודה חדשה/);
