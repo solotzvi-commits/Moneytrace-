@@ -59,8 +59,9 @@ test('shared Business Mode stays off unless explicitly enabled and retains legac
  assert.match(business,/window\.MONEYTRACE_SHARED_BUSINESS_WORKSPACES_ENABLED===true/);
  assert.match(business,/moneytrace_business_profile_v1_user_/);
  assert.match(business,/moneytrace_business_data_v1_user_/);
- assert.match(business,/moneytrace_business_profile_v2_business_/);
- assert.match(business,/moneytrace_business_data_v2_business_/);
+ assert.match(business,/moneytrace_business_profile_v2_user_\$\{userId\|\|'local'\}_business_/);
+ assert.match(business,/moneytrace_business_data_v2_user_\$\{userId\|\|'local'\}_business_/);
+ assert.match(business,/moneytrace_business_pending_sync_v2_user_/);
  assert.match(business,/legacyPendingKey\(userId\)/);
 });
 test('shared workspace sync is business-scoped and uses compare-and-swap RPC writes',()=>{
