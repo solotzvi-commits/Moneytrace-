@@ -176,6 +176,34 @@ test('transient errors back off and only due events are retried', async () => {
   assert.equal(staged.attempts, 2);
 });
 
+test('workspace provisioning failures back off before another database call', async () => {
+  const client = deferredClient({
+    mt_get_or_create_workspace_business: async () => ({
+      data: null,
+      error: { message: 'temporary provisioning failure' }
+    })
+  });
+  const data = {};
+  const staged = Cloud.stage(data, event(), 'customer_receipt').event;
+  const now = Date.parse('2026-11-30T12:00:00.000Z');
+  const options = {
+    enabled: true,
+    client,
+    userId: 'user-1',
+    businessName: 'Acme',
+    events: data.accountingOutbox,
+    now: () => now
+  };
+  const first = await Cloud.drain(options);
+  assert.equal(first.status, 'retry_scheduled');
+  assert.equal(staged.status, 'pending');
+  assert.equal(staged.attempts, 1);
+  const callCount = client.calls.length;
+  const second = await Cloud.drain(options);
+  assert.equal(second.status, 'empty');
+  assert.equal(client.calls.length, callCount);
+});
+
 test('account changes stop an in-flight drain before a stale result mutates the next workspace', async () => {
   let current = true;
   let resolvePost;
