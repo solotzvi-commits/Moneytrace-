@@ -8,17 +8,22 @@ The SQL migration is not recorded in the production migration history previously
 
 ## Migration provenance
 
-The available production migration metadata has these gaps:
+A read-only production catalog snapshot and migration-ledger review were completed on 2026-11-30. The recovery sources and their provenance are documented in `docs/supabase-migration-recovery.md`.
 
-| Production version | Production name | Checked-in source |
+| Production version | Production name | Checked-in source in this branch |
 | --- | --- | --- |
-| `20261108230538` | `revoke_public_execution_rls_auto_enable` | Missing; original SQL is not recoverable from version/name metadata alone. |
-| `20261109002219` | `add_user_financial_settings_sync` | Missing; original SQL is not recoverable from version/name metadata alone. |
-| `20261109175925` | `business_workspace_cloud_sync` | Similar checked-in SQL exists as `202611090001_business_workspace_cloud_sync.sql`, but the version differs and exact historical equivalence is unverified. |
-| `20261109180011` | `business_workspace_rls_writes` | Similar checked-in SQL exists as `202611090002_business_workspace_rls_writes.sql`, but the version differs and exact historical equivalence is unverified. |
-| `20261109202702` | `optimize_rls_auth_policy_initplans` | Checked-in filename version and name match. |
+| `20261108000000` | Local personal data baseline | New reconstructed-equivalent baseline for deployed `transactions` and `app_usage_events`; this version is not in the production ledger. |
+| `20261108230538` | `revoke_public_execution_rls_auto_enable` | Reconstructed-equivalent from the deployed function definition, event-trigger metadata and function ACL; not the original file. |
+| `20261109002219` | `add_user_financial_settings_sync` | Reconstructed-equivalent from the deployed table, policies and grants; not the original file. |
+| `20261109175925` | `business_workspace_cloud_sync` | Original source body recovered from Git commit `00f63925`, stored under the production version. |
+| `20261109180011` | `business_workspace_rls_writes` | Original source body recovered from Git commit `70cf0b0b`, stored under the production version. |
+| `20261109202702` | `optimize_rls_auth_policy_initplans` | Existing source version and name match the production ledger. |
 
-The checked-in optimizer migration expects `public.app_usage_events` and `public.transactions`, which are created by missing source migrations. Consequently, a clean local run of every checked-in migration fails at the optimizer migration unless those historical prerequisites are reconstructed. This work intentionally does not fabricate those migrations or alter their versions. The local test configuration disables automatic migrations and applies only the new accounting SQL to a disposable database.
+The first two historical SQL files were not present in Git history. Their current deployed behavior could be reconstructed from PostgreSQL catalogs, but their original text and exact historical sequence remain unavailable. The workspace source bodies were found under alternate local timestamps; the production schema and final RLS state were checked against the source behavior before aligning their filenames. The new personal-data baseline is a separate local bootstrap version because the deployed transactions and analytics tables exist in production but were absent from the checked-in migration history.
+
+Local migrations are now enabled for the isolated project ID `moneytrace-local`. A fresh local reset replays the ledger foundation, personal-data baseline, reconstructed sources, workspace migrations and optimizer in version order. A dedicated pgTAP suite checks the resulting RLS, policy, function, index and grant state. GitHub Actions runs a clean local reset and the database tests. No hosted project reference or production credentials are used by that workflow.
+
+**Production is unchanged. Do not run `supabase db push --remote` from this branch.** In addition to the new local baseline, it contains the unreleased accounting migration; any production rollout requires a separate migration-history reconciliation and approval.
 
 ## Accounting migration changes
 
@@ -38,9 +43,9 @@ The checked-in optimizer migration expects `public.app_usage_events` and `public
 
 ## Local validation method
 
-The local Supabase configuration uses project ID `moneytrace-local` and disables automatic application migrations because the complete historical migration chain has missing sources. A clean local Supabase database was started, the accounting migration was applied from the checked-in file with local `psql`, and pgTAP integrity tests were run against that database. No remote target was selected.
+The local Supabase configuration uses project ID `moneytrace-local` and now enables the full checked-in migration chain. The GitHub Actions workflow `.github/workflows/database-migrations.yml` starts an isolated local stack, runs `supabase db reset --local --no-seed`, and then runs `supabase test db --local`. It does not link to or authenticate against the hosted Moneytrace project.
 
-The pgTAP suite is `supabase/tests/business_accounting_integrity.test.sql`. The concurrent posting/reversal retry regression is `tests/business-accounting-concurrency.test.cjs`; it runs only when the named local Supabase database container is available and removes its own unique test fixtures.
+The accounting pgTAP suite is `supabase/tests/business_accounting_integrity.test.sql`. The migration/RLS pgTAP suite is `supabase/tests/migration_recovery.test.sql`. The concurrent posting/reversal retry regression is `tests/business-accounting-concurrency.test.cjs`; it runs only when the named local Supabase database container is available and removes its own unique test fixtures.
 
 ## Remaining scope and risks
 
@@ -48,5 +53,5 @@ The pgTAP suite is `supabase/tests/business_accounting_integrity.test.sql`. The 
 - The schema currently scopes one ledger to a business with one currency field. Organization/legal-entity hierarchy, functional/transaction/reporting currency, FX revaluation, consolidation, and country localization remain for a later approved stage.
 - Israeli tax/document behavior is not implemented or certified. VAT configuration, effective dates, invoice requirements, and statutory exports require professional review.
 - Application roles still need a reviewed permission matrix before multi-user production use; tests cover owner posting, bookkeeper posting without reversal rights, viewer read-only behavior, restricted membership/audit reads, and cross-business isolation for this foundation.
-- The checked-in migration history cannot yet reproduce the complete verified production schema from a clean database. Reconstructing missing sources requires explicit provenance documentation and separate review; deployed history must remain untouched.
+- This branch can rebuild the observed application schema locally, but the reconstructed-equivalent migrations are not proof of the exact original historical SQL. The new baseline and accounting migration are not in production history. Do not deploy this migration set to the hosted project; preserve the production ledger until a separately reviewed rollout plan is approved.
 - Database owners and `service_role` are privileged. Never expose service-role credentials to the client; database constraints and RPC checks are not a substitute for controlling privileged credentials.
