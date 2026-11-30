@@ -23,6 +23,12 @@ let initialized=false,cloudReady=false,cloudLoading=null,cloudLoadingUser=null,c
 let relationalAccountingState={status:'idle',userId:null,businessId:null,accounts:[],activeAccounts:[],accountByCode:{},journal:[],error:null};
 let relationalLedgerLoadGeneration=0,manualLedgerPumpActive=false,reversalLedgerPumpActive=false;
 let legacyAccountingImportCloudAcknowledged=false;
+let sharedWorkspaceSession=null,sharedWorkspaceApi=null,sharedWorkspaceUserId=null,sharedWorkspaceLoad=null,sharedWorkspaceModeActive=false,sharedWorkspaceError=null;
+const sharedWorkspacesEnabled=()=>window.MONEYTRACE_SHARED_BUSINESS_WORKSPACES_ENABLED===true;
+const sharedBusinessRole=()=>sharedWorkspaceSession?.state?.activeBusiness?.role||null;
+const sharedViewer=()=>sharedWorkspaceModeActive&&sharedBusinessRole()==='viewer';
+function applySharedWorkspaceSnapshot(snapshot){profile=snapshot?.profile||null;data={...blank(),...(snapshot?.data||{})};legacyAccountingImportCloudAcknowledged=false;}
+function currentSharedWorkspaceSnapshot(){return JSON.parse(JSON.stringify({profile,data}));}
 function read(){try{profile=JSON.parse(localStorage.getItem(PROFILE())||'null')}catch{profile=null}try{data={...blank(),...JSON.parse(localStorage.getItem(STORE())||'{}')}}catch{data=blank()}if(profile){profile.modules=profile.modules||[];if(!profile.modules.includes('accounting'))profile.modules.push('accounting');}}
 function snapshotFor(userId=window.mtUser?.id){
  if(userId===window.mtUser?.id)return JSON.parse(JSON.stringify({profile,data}));
@@ -37,6 +43,28 @@ function persistPending(userId,snapshot,baseRevision=cloudRevision){
  try{localStorage.setItem(PENDING(userId),JSON.stringify(pending));return pending}catch(error){console.error('Could not preserve pending business snapshot',error);return null}
 }
 function save(){
+ if(sharedWorkspaceModeActive){
+  const session=sharedWorkspaceSession,id=session?.state?.activeBusinessId,userId=window.mtUser?.id;
+  if(!session||!id||!userId){toast('סביבת העסק המשותפת עדיין אינה זמינה. השינוי לא נשמר.');return}
+  if(sharedViewer()){applySharedWorkspaceSnapshot(session.state.payload);toast('לחשבון הזה יש הרשאת צפייה בלבד.');render();return}
+  const snapshot=currentSharedWorkspaceSnapshot();
+  cloudStatus='Syncing…';render();
+  try{
+   session.save(snapshot).then(revision=>{
+    if(window.mtUser?.id!==userId||sharedWorkspaceSession!==session)return;
+    if(session.state.activeBusinessId===id&&!session.state.conflict){
+     cloudRevision=revision;cloudReady=true;cloudConflict=false;cloudStatus='Synced to company';
+    }
+    render();
+   }).catch(error=>{
+    if(window.mtUser?.id!==userId||sharedWorkspaceSession!==session||session.state.activeBusinessId!==id)return;
+    cloudRevision=session.state.revision;cloudConflict=session.state.conflict||error?.code==='40001';
+    cloudReady=false;cloudStatus=cloudConflict?'Conflict — unsynced local copy preserved':'Sync paused — local changes preserved';
+    render();toast(error.message||'השמירה לענן נכשלה. העותק המקומי נשמר.');
+   });
+  }catch(error){cloudReady=false;cloudConflict=error?.code==='40001';cloudStatus=cloudConflict?'Conflict — unsynced local copy preserved':'Sync paused — local changes preserved';render();toast(error.message||'לא ניתן לשמור את סביבת העסק')}
+  return;
+ }
  localStorage.setItem(PROFILE(),JSON.stringify(profile));
  localStorage.setItem(STORE(),JSON.stringify(data));
  const userId=window.mtUser?.id;
@@ -47,7 +75,13 @@ function save(){
  else cloudStatus='Sync paused — local changes saved';
  render();
 }
-function writeLocalSnapshot(){localStorage.setItem(PROFILE(),JSON.stringify(profile));localStorage.setItem(STORE(),JSON.stringify(data))}
+function writeLocalSnapshot(){
+ if(sharedWorkspaceModeActive&&sharedWorkspaceSession?.state?.activeBusinessId){
+  localStorage.setItem(sharedWorkspaceSession.cacheKey(sharedWorkspaceSession.state.activeBusinessId),JSON.stringify(currentSharedWorkspaceSnapshot()));
+  return;
+ }
+ localStorage.setItem(PROFILE(),JSON.stringify(profile));localStorage.setItem(STORE(),JSON.stringify(data))
+}
 function accountingLedgerRuntimeReady(){
  // Global release flags only assert that the server schema and read client are deployed.
  return window.MONEYTRACE_ACCOUNTING_LEDGER_ENABLED===true
