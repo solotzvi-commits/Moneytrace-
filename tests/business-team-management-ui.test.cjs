@@ -18,6 +18,8 @@ test('team invitation UI exposes role-limited creation, one-time link and token 
   assert.match(businessMode, /createInvitationUrl\(window\.location\.origin\+window\.location\.pathname,invitation\.token\)/);
   assert.match(businessMode, /MONEYTRACE עדיין לא שולח הזמנות בדוא״ל/);
   assert.match(businessMode, /acceptInvitation\(token\)/);
+  assert.match(businessMode, /get\("mt_invite"\)/);
+  assert.match(businessMode, /f.id!=='bizTeamAcceptForm'/);
 });
 
 test('team UI delegates permission enforcement and invitation operations to the shared workspace API', () => {
