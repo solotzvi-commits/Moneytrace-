@@ -41,7 +41,7 @@ The server foundation does not implement member removal, role changes, ownership
 The browser client is RPC-only: it does not read or write the private snapshot or invitation tables directly. It adds:
 
 1. A business selector for memberships returned by `mt_list_my_businesses`. The selected business ID is remembered per signed-in user.
-2. Local profile/data/pending-sync namespaces keyed by business ID. Existing user-keyed caches remain intact as the compatibility source.
+2. Local profile/data/pending-sync namespaces keyed by both the signed-in user and selected business ID, preventing local browser cache reuse across accounts. Existing user-keyed caches remain intact as the compatibility source.
 3. Owner handoff that first finishes the legacy user-keyed cloud sync, refuses to proceed if a legacy pending/conflicted copy exists, calls the owner-only initializer, then loads the canonical shared snapshot. If the server snapshot is absent, only an owner may seed it from the already-acknowledged local/legacy snapshot using expected revision zero.
 4. Shared saves through `mt_save_business_workspace` with the last acknowledged revision. A stale revision keeps the local pending copy and requires a backup/reload rather than forcing an overwrite.
 5. A team panel with member directory, pending invitations, revoke, and creation of a one-time invitation link. The link is manually copied/shared; the browser does not send email or use a service-role secret. Acceptance is processed after sign-in and the server checks the verified account email.
