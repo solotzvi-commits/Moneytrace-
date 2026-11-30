@@ -51,6 +51,7 @@ test('concurrent posting and reversal retries create one entry each', {
 
   const cleanup = () => psql(`
     begin;
+    delete from private.mt_business_source_events where business_id='${businessId}';
     delete from public.mt_journal_lines where business_id='${businessId}';
     delete from public.mt_journal_entries where business_id='${businessId}';
     delete from public.mt_audit_events where business_id='${businessId}';
@@ -112,6 +113,27 @@ test('concurrent posting and reversal retries create one entry each', {
     assert.equal(reversalIds.size, 1, 'every concurrent reversal retry should receive the same reversal id');
     const reversalCount = psql(`select count(*) from public.mt_journal_entries where business_id='${businessId}' and reversal_of='${entryId}'`);
     assert.equal(reversalCount, '1', 'the original entry should have exactly one reversal');
+
+    const sourceId = `receipt-${suffix}`;
+    const sourceRequest = `
+      set request.jwt.claim.sub = '${userId}';
+      set role authenticated;
+      select public.mt_post_business_source_event(
+        '${businessId}'::uuid,'customer_receipt','${sourceId}',
+        date '2026-11-30','Concurrent customer receipt',25
+      );
+      reset role;
+    `;
+    const sourceResults = await Promise.all(Array.from({ length: 8 }, () => psqlAsync(sourceRequest)));
+    const sourceEntryIds = new Set(sourceResults.map(id => id.trim()));
+    assert.equal(sourceEntryIds.size, 1, 'every concurrent source retry should receive the same journal id');
+    const sourceEventCount = psql(`select count(*) from private.mt_business_source_events where business_id='${businessId}' and source_type='customer_receipt' and source_id='${sourceId}'`);
+    assert.equal(sourceEventCount, '1', 'the source identity should be persisted exactly once');
+    const sourceEntryId = [...sourceEntryIds][0];
+    const sourceJournalCount = psql(`select count(*) from public.mt_journal_entries where business_id='${businessId}' and id='${sourceEntryId}'`);
+    assert.equal(sourceJournalCount, '1', 'the source event should link to one journal entry');
+    const sourceLineCount = psql(`select count(*) from public.mt_journal_lines where business_id='${businessId}' and journal_entry_id='${sourceEntryId}'`);
+    assert.equal(sourceLineCount, '2', 'the source event should create one complete balanced line pair');
   } finally {
     cleanup();
   }
