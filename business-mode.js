@@ -916,7 +916,7 @@ function renderSettings(){
  return `<section class="business-section"><h3>התאמת סביבת העסק</h3><p>בחר אילו כלים להציג. אפשר להפעיל או לכבות מודולים בכל עת.</p><div class="business-settings">${MODULES.map(([k,n])=>`<label><input type="checkbox" data-biz-module="${k}" ${active(k)?'checked':''}>${n}</label>`).join('')}</div><div class="business-actions" style="margin-top:14px">${manageProfile?'<button id="bizEditProfile">שינוי סוג העסק / פרטים</button>':''}${resetBusiness?'<button id="bizReset">איפוס סביבת העסק</button>':''}</div><small class="business-muted">הנתונים העסקיים נשמרים בנפרד מהתנועות האישיות. מצב הסנכרון מוצג בראש סביבת העסק; שינויים שלא אושרו על ידי הענן נשארים מסומנים במכשיר.</small></section>${team}`;
 }function render(){
  const root=$('#businessRoot');if(!root)return;
- if(!profile){root.innerHTML=renderSyncStatus()+renderSharedBusinessSwitcher()+onboarding();applySharedRoleRestrictions(root);return}
+ if(!profile){if(activeSharedWorkspace()&&!cloudReady){root.innerHTML=renderSyncStatus()+renderSharedBusinessSwitcher()+'<section class="business-section"><div class="business-alert">לא ניתן לטעון את סביבת העסק המשותפת כרגע. אין לבצע הגדרה מחדש או יצירת נתונים עד לחידוש החיבור.</div></section>';return}root.innerHTML=renderSyncStatus()+renderSharedBusinessSwitcher()+onboarding();applySharedRoleRestrictions(root);return}
  const t=TYPES[profile.type]||TYPES.other;
  const available=MODULES.filter(([k])=>active(k));
  if(!available.some(([k])=>k===currentModule))currentModule=available[0]?.[0]||'dashboard';
