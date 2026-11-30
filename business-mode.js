@@ -926,7 +926,7 @@ document.addEventListener('submit',async e=>{const f=e.target;
   finally{if(submit)submit.disabled=false}
   return;
  }
-if(sharedViewer()&&f.id!=='bizAsk'){e.preventDefault();toast('לחשבון הזה יש הרשאת צפייה בלבד.');return}if(f.id==='bizSetup'){e.preventDefault();const old=profile;profile=defaultProfile(Object.fromEntries(new FormData(f)));if(old&&old.type===profile.type)profile.modules=old.modules;save();render();toast('סביבת העסק נשמרה');return}if(!profile)return;
+if(sharedViewer()&&f.id!=='bizAsk'&&f.id!=='bizTeamAcceptForm'){e.preventDefault();toast('לחשבון הזה יש הרשאת צפייה בלבד.');return}if(f.id==='bizSetup'){e.preventDefault();const old=profile;profile=defaultProfile(Object.fromEntries(new FormData(f)));if(old&&old.type===profile.type)profile.modules=old.modules;save();render();toast('סביבת העסק נשמרה');return}if(!profile)return;
 if(f.id==='bizJournal'){e.preventDefault();if(['importing','finalizing'].includes(data.accountingLegacyImport?.status)||data.accountingLegacyImport?.status==='completed'&&!legacyAccountingImportCloudAcknowledged){toast('יש להשלים את ייבוא היומן הקיים לפני רישום פקודה חדשה.');return}const submitButton=f.querySelector('button[type="submit"]');if(submitButton?.disabled)return;if(submitButton)submitButton.disabled=true;try{
  const v=Object.fromEntries(new FormData(f)),amount=Number(v.amount);
  const entry={date:v.date,memo:String(v.memo||'').trim(),createdAt:new Date().toISOString(),lines:[{account:v.debitAccount,debit:amount,credit:0},{account:v.creditAccount,debit:0,credit:amount}]};
