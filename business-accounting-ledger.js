@@ -137,15 +137,17 @@
  }
 
  async function reverseEntry(options={}){
-  const {client,businessId,originalEntryId,reason,idempotencyKey}=options;
+  const {client,businessId,originalEntryId,reversalDate,reason,idempotencyKey}=options;
   const business=asUuid(businessId,'The ledger business ID');
   const original=asUuid(originalEntryId,'The original journal entry ID');
   const key=asUuid(idempotencyKey,'The reversal idempotency key');
   const memo=String(reason||'').trim();
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(reversalDate||''))||!Number.isFinite(Date.parse(String(reversalDate)+'T00:00:00Z')))throw new Error('A valid reversal date is required.');
   if(!memo||memo.length>500)throw new Error('A reversal reason between 1 and 500 characters is required.');
-  return rpc(client,'mt_reverse_journal_entry',{
+  return rpc(client,'mt_reverse_journal_entry_on_date',{
    p_business_id:business,
    p_original_entry_id:original,
+   p_reversal_date:reversalDate,
    p_reason:memo,
    p_idempotency_key:key
   });
