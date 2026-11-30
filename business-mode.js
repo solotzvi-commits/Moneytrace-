@@ -813,6 +813,7 @@ window.addEventListener('mt:user-ready',()=>{
  // Invalidate all in-flight accounting reads and switch the relational view to the new user.
  relationalLedgerLoadGeneration++;relationalAccountingState={status:'idle',userId:null,businessId:null,accounts:[],activeAccounts:[],accountByCode:{},journal:[],error:null};
  manualLedgerPumpActive=false;reversalLedgerPumpActive=false;legacyAccountingImportCloudAcknowledged=false;
+ sharedWorkspaceSession=null;sharedWorkspaceApi=null;sharedWorkspaceUserId=null;sharedWorkspaceLoad=null;sharedWorkspaceModeActive=false;sharedWorkspaceError=null;
  // Invalidate any in-flight load from the previous account before switching namespaces.
  cloudGeneration++;cloudLoading=null;cloudLoadingUser=null;cloudReady=false;cloudRevision=0;cloudConflict=false;
  // Always switch to the current account's own local namespace before cloud hydration.
@@ -825,7 +826,7 @@ window.addEventListener('mt:user-ready',()=>{
   render();
  }
 });
-document.addEventListener('submit',async e=>{const f=e.target;if(f.id==='bizSetup'){e.preventDefault();const old=profile;profile=defaultProfile(Object.fromEntries(new FormData(f)));if(old&&old.type===profile.type)profile.modules=old.modules;save();render();toast('סביבת העסק נשמרה');return}if(!profile)return;
+document.addEventListener('submit',async e=>{const f=e.target;if(sharedViewer()&&f.id!=='bizAsk'){e.preventDefault();toast('לחשבון הזה יש הרשאת צפייה בלבד.');return}if(f.id==='bizSetup'){e.preventDefault();const old=profile;profile=defaultProfile(Object.fromEntries(new FormData(f)));if(old&&old.type===profile.type)profile.modules=old.modules;save();render();toast('סביבת העסק נשמרה');return}if(!profile)return;
 if(f.id==='bizJournal'){e.preventDefault();if(['importing','finalizing'].includes(data.accountingLegacyImport?.status)||data.accountingLegacyImport?.status==='completed'&&!legacyAccountingImportCloudAcknowledged){toast('יש להשלים את ייבוא היומן הקיים לפני רישום פקודה חדשה.');return}const submitButton=f.querySelector('button[type="submit"]');if(submitButton?.disabled)return;if(submitButton)submitButton.disabled=true;try{
  const v=Object.fromEntries(new FormData(f)),amount=Number(v.amount);
  const entry={date:v.date,memo:String(v.memo||'').trim(),createdAt:new Date().toISOString(),lines:[{account:v.debitAccount,debit:amount,credit:0},{account:v.creditAccount,debit:0,credit:amount}]};
@@ -861,6 +862,8 @@ if(f.id==='bizVat'){e.preventDefault();profile.vat=+new FormData(f).get('vat');s
 if(f.id==='bizAsk'){e.preventDefault();const q=new FormData(f).get('question'),t=monthTotals(),open=data.invoices.filter(x=>x.status!=='paid'),low=data.products.filter(x=>x.stock<=x.reorder);const ans=`${profile.name}: החודש תועדו הכנסות של ${money(t.inc)}, הוצאות של ${money(t.out)} ורווח תפעולי של ${money(t.net)}. יש ${open.length} דרישות תשלום פתוחות ו-${low.length} פריטים במלאי שדורשים בדיקה. השאלה שלך: "${q}". כדי לקבל המלצה מדויקת יותר, הוסף תנועות, לקוחות ומוצרים מלאים.`;f.querySelector('#bizAnswer').textContent=ans}
 });
 document.addEventListener('click',e=>{
+ if(e.target.closest('#bizCreateWorkspace')){createSharedBusiness();return}
+ if(sharedViewer()&&e.target.closest('#bizStartLegacyImport,#bizRetryLegacyImport,#bizFinalizeLegacyImport,#bizRetryLedger,#bizRefreshLedger,#bizRetryAccountingQueue,#bizKeepLocalVersion')){toast('לחשבון הזה יש הרשאת צפייה בלבד.');return}
  if(e.target.closest('#bizStartLegacyImport')){try{startLegacyAccountingImport()}catch(error){toast(error.message||'לא ניתן להתחיל ייבוא')}return}
  if(e.target.closest('#bizRetryLegacyImport')){retryLegacyAccountingImport();toast('נשלח ניסיון סנכרון מחדש לרשומות הממתינות.');return}
  if(e.target.closest('#bizFinalizeLegacyImport')){finalizeLegacyAccountingImport().catch(error=>toast(error.message||'לא ניתן להשלים את הייבוא'));return}
@@ -873,8 +876,8 @@ document.addEventListener('click',e=>{
  }
  if(e.target.closest('#bizRetrySync')){retryCloudSync();return}if(e.target.closest('#bizKeepLocalVersion')){keepLocalVersion();return}if(e.target.closest('#bizUseCloudVersion')){useCloudVersion();return}});
 document.addEventListener('input',e=>{if(e.target.id!=='bizCustomerSearch')return;const q=e.target.value.trim().toLocaleLowerCase('he');document.querySelectorAll('[data-customer-search]').forEach(row=>{row.style.display=row.dataset.customerSearch.includes(q)?'':'none'})});
-document.addEventListener('change',e=>{const cb=e.target.closest('[data-biz-module]');if(!cb||!profile)return;const k=cb.dataset.bizModule;profile.modules=profile.modules||[];profile.modules=cb.checked?[...new Set([...profile.modules,k])]:profile.modules.filter(x=>x!==k);save();render()});
-document.addEventListener('click',e=>{if(!profile)return;const historyBtn=e.target.closest('[data-biz-customer-history]');if(historyBtn){const panel=$('#bizCustomerHistory-'+historyBtn.dataset.bizCustomerHistory);if(panel){panel.classList.toggle('hidden');historyBtn.textContent=panel.classList.contains('hidden')?'היסטוריית תשלומים':'הסתרת היסטוריה'}return;}const tab=e.target.closest('[data-biz-view]');if(tab){if(tab.dataset.bizAction==='new-entry'){currentModule='dashboard';render();setTimeout(()=>$('#bizEntry')?.scrollIntoView({behavior:'smooth',block:'center'}),50);return;}currentModule=tab.dataset.bizView;render();return;}const reverse=e.target.closest('[data-biz-reverse]');if(reverse){
+document.addEventListener('change',e=>{const workspaceSelect=e.target.closest('#bizWorkspaceSelect');if(workspaceSelect){switchSharedBusiness(workspaceSelect.value);return}const cb=e.target.closest('[data-biz-module]');if(!cb||!profile)return;if(sharedViewer()){render();return}const k=cb.dataset.bizModule;profile.modules=profile.modules||[];profile.modules=cb.checked?[...new Set([...profile.modules,k])]:profile.modules.filter(x=>x!==k);save();render()});
+document.addEventListener('click',e=>{if(!profile)return;const historyBtn=e.target.closest('[data-biz-customer-history]');if(historyBtn){const panel=$('#bizCustomerHistory-'+historyBtn.dataset.bizCustomerHistory);if(panel){panel.classList.toggle('hidden');historyBtn.textContent=panel.classList.contains('hidden')?'היסטוריית תשלומים':'הסתרת היסטוריה'}return;}const tab=e.target.closest('[data-biz-view]');if(tab){if(tab.dataset.bizAction==='new-entry'){currentModule='dashboard';render();setTimeout(()=>$('#bizEntry')?.scrollIntoView({behavior:'smooth',block:'center'}),50);return;}currentModule=tab.dataset.bizView;render();return;}if(sharedViewer()&&!e.target.closest('#bizDownloadConflict,#bizAccountingExport,#bizExport')){toast('לחשבון הזה יש הרשאת צפייה בלבד.');return}const reverse=e.target.closest('[data-biz-reverse]');if(reverse){
  if(!accountingLedgerUiEnabled()&&(['importing','finalizing'].includes(data.accountingLegacyImport?.status)||data.accountingLegacyImport?.status==='completed'&&!legacyAccountingImportCloudAcknowledged)){toast('יש להשלים את ייבוא היומן הקיים לפני ביטול פקודה.');return}
  if(accountingLedgerUiEnabled()){
   const original=(relationalAccountingState.journal||[]).find(x=>String(x.id)===reverse.dataset.bizReverse);
