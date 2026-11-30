@@ -1,5 +1,8 @@
--- Use explicit owner-scoped RLS policies for workspace writes.
--- No SECURITY DEFINER write RPC is needed for this account-private data row.
+-- Production migration version: 20261109180011.
+-- Source recovery note: this SQL body was found in Git under the alternate local
+-- filename 202611090002_business_workspace_rls_writes.sql. The resulting live
+-- policies, table grants and removal of the earlier write RPC were verified
+-- read-only on 2026-11-30. The originally-applied file name was not available.
 drop function if exists public.mt_save_business_workspace(jsonb, integer);
 
 drop policy if exists mt_business_workspace_insert_own on public.mt_business_workspace_data;

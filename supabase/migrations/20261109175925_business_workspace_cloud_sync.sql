@@ -1,5 +1,9 @@
--- Private, account-scoped cloud backup for the Business Mode workspace.
--- Clients can read only their own row. Writes go through a revision-checked RPC.
+-- Production migration version: 20261109175925.
+-- Source recovery note: this SQL body was found in Git under the alternate local
+-- filename 202611090001_business_workspace_cloud_sync.sql. The live production
+-- table, constraint, select policy, SECURITY DEFINER function behavior and grants
+-- were inspected read-only on 2026-11-30. The exact originally-applied file name
+-- was not available; this file aligns the source version to the production ledger.
 create table if not exists public.mt_business_workspace_data (
   user_id uuid primary key references auth.users(id) on delete cascade,
   payload jsonb not null check (jsonb_typeof(payload) = 'object'),
