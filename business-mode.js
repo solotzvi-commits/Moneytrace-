@@ -143,7 +143,7 @@ function createAccountingRequestId(){
  }
  throw new Error('Secure request IDs are unavailable in this browser. Use a supported secure browser.');
 }
-function accountingLedgerUiEnabled(){return accountingLedgerRuntimeReady()&&legacyAccountingImportCloudAcknowledged&&data.accountingLegacyImport?.version===1&&data.accountingLegacyImport?.status==='completed';}
+function accountingLedgerUiEnabled(){return !sharedWorkspaceModeActive&&accountingLedgerRuntimeReady()&&legacyAccountingImportCloudAcknowledged&&data.accountingLegacyImport?.version===1&&data.accountingLegacyImport?.status==='completed';}
 function currentRelationalLedger(){return relationalAccountingState.userId===window.mtUser?.id&&relationalAccountingState.status==='ready';}
 async function loadRelationalAccountingLedger(force=false){
  const userId=window.mtUser?.id,client=window.mtSupabase;
