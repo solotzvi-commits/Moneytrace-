@@ -162,6 +162,10 @@
   }
   for(const entry of normalizedJournal.filter(item=>item.reversalOf)){
    const existing=reversalOutbox.find(item=>String(item?.legacyReversalId||'')===entry.id);
+   if(existing?.status==='blocked'){
+    issues.push({type:'reversal',sourceId:entry.id,message:'Legacy reversal '+entry.id+' has a blocked import request that must be reviewed.'});
+    continue;
+   }
    if(existing&&String(existing.legacyOriginalId||'')!==entry.reversalOf){
     issues.push({type:'reversal',sourceId:entry.id,message:'An existing reversal request conflicts with legacy journal '+entry.id+'.'});
     continue;
