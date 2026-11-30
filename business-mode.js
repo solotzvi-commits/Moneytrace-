@@ -906,10 +906,13 @@ function render(){
  }
  const t=TYPES[profile.type]||TYPES.other;
  const available=MODULES.filter(([k])=>active(k));
- if(!available.some(([k])=>k===currentModule))currentModule=available[0]?.[0]||'dashboard';
+ const hasTeamTab=sharedWorkspaceModeActive&&sharedTeamPermission();
+ if(!available.some(([k])=>k===currentModule)&&currentModule!=='settings'&&!(currentModule==='team'&&hasTeamTab))currentModule=available[0]?.[0]||'dashboard';
  const nav=available.map(([k,n])=>'<button type="button" class="business-tab '+(currentModule===k?'active':'')+'" data-biz-view="'+k+'">'+n+'</button>').join('');
+ const teamTab=hasTeamTab?'<button type="button" class="business-tab '+(currentModule==='team'?'active':'')+'" data-biz-view="team">צוות</button>':'';
  const editButton=sharedViewer()?'':'<button class="secondary" id="bizEditProfile">⚙ פרטי העסק</button>';
- root.innerHTML=renderSyncStatus()+'<div class="business-hero"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap"><div><span class="business-chip">Business Mode</span><h2>'+userContent(profile.name)+' · '+t.name+'</h2><p>'+t.desc+'. סביבת העסק שלך מופרדת מהמרחב האישי.</p>'+renderSharedWorkspaceSwitcher()+'</div>'+editButton+'</div></div><nav class="business-tabs" aria-label="ניווט עסקי">'+nav+'<button type="button" class="business-tab '+(currentModule==='settings'?'active':'')+'" data-biz-view="settings">⚙ הגדרות</button></nav><div class="business-page">'+(currentModule==='settings'?renderSettings():moduleSection(currentModule))+'</div>';
+ const page=currentModule==='settings'?renderSettings():currentModule==='team'?renderSharedTeam():moduleSection(currentModule);
+ root.innerHTML=renderSyncStatus()+(sharedWorkspaceNotice?'<div class="business-team-notice" role="status">'+esc(sharedWorkspaceNotice)+'</div>':'')+'<div class="business-hero"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap"><div><span class="business-chip">Business Mode</span><h2>'+userContent(profile.name)+' · '+t.name+'</h2><p>'+t.desc+'. סביבת העסק שלך מופרדת מהמרחב האישי.</p>'+renderSharedWorkspaceSwitcher()+'</div>'+editButton+'</div></div><nav class="business-tabs" aria-label="ניווט עסקי">'+nav+teamTab+'<button type="button" class="business-tab '+(currentModule==='settings'?'active':'')+'" data-biz-view="settings">⚙ הגדרות</button></nav><div class="business-page">'+page+'</div>';
 }
 async function initialize(){
  if(!initialized){initialized=true;read();}
