@@ -52,13 +52,13 @@ test('registration requires a normally authenticated account and platform verifi
 test('device unlock revokes only the current browser session and checks account ownership',async()=>{
  const api=createApi(),authenticated=clientFor({id:'user-1'});
  assert.equal(await api.lockSession(authenticated.client,'user-1'),true);
- assert.deepEqual(authenticated.calls,[['signOut',{scope:'local'}]]);
+ assert.equal(JSON.stringify(authenticated.calls),JSON.stringify([['signOut',{scope:'local'}]]));
  const another=clientFor({id:'different-user'});
  await assert.rejects(api.lockSession(another.client,'user-1'),/signed-in account/);
  assert.deepEqual(another.calls,[]);
  const failed=clientFor({id:'user-1'},{signOut:async options=>{failed.calls.push(['signOut',options]);return{error:new Error('network unavailable')}}});
  await assert.rejects(api.lockSession(failed.client,'user-1'),/network unavailable/);
- assert.deepEqual(failed.calls,[['signOut',{scope:'local'}]]);
+ assert.equal(JSON.stringify(failed.calls),JSON.stringify([['signOut',{scope:'local'}]]));
 });
 
 test('passkey sign-in invokes the authenticator flow and returns the verified session response',async()=>{
