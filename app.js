@@ -44,9 +44,56 @@ $('#quickAdd').onclick=openModal;$('#addTransaction').onclick=openModal;$('#clos
 document.addEventListener('click',e=>{const b=e.target.closest('.delete-row');if(b){const id=b.dataset.id;transactions=transactions.filter(x=>String(x.id)!==id);save();render();showToast('התנועה נמחקה')}});
 ['searchTransactions','typeFilter','categoryFilter'].forEach(id=>$('#'+id).addEventListener('input',()=>{$('#transactionRows').innerHTML=filtered().map(x=>rowHtml(x,true)).join('');$('#emptyTransactions').classList.toggle('hidden',filtered().length>0)}));
 $('#savingAmount').addEventListener('input',calcSaving);$('#savingPercent').addEventListener('input',calcSaving);function calcSaving(){const a=Number($('#savingAmount').value)||0,p=Number($('#savingPercent').value)||0;$('#savingPercentLabel').textContent=p+'%';$('#savingResult').textContent=money(a*p/100*12)}
-$('#csvInput').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const text=await file.text();const rows=parseCSV(text);if(!rows.length)throw Error(rows.invalidDateCount?`לא יובאו תנועות: נמצאו ${rows.invalidDateCount} תאריכים לא תקינים.`:'לא נמצאו שורות תקינות');transactions.push(...rows);save();render();showToast(`יובאו ${rows.length} תנועות${rows.invalidDateCount?`; דולגו ${rows.invalidDateCount} שורות עם תאריך לא תקין`:''}`)}catch(err){showToast(err.message||'שגיאה בקריאת הקובץ')}e.target.value=''});$('#connectCsv').onclick=()=>$('#csvInput').click();
+$('#csvInput').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const text=await file.text();const rows=parseCSV(text);if(!rows.length)throw Error(rows.invalidDateCount?`לא יובאו תנועות: נמצאו ${rows.invalidDateCount} תאריכים לא תקינים.`:'לא נמצאו שורות תקינות');showImportReview(rows,'CSV',rows.invalidDateCount||0)}catch(err){showToast(err.message||'שגיאה בקריאת הקובץ')}e.target.value=''});$('#connectCsv').onclick=()=>$('#csvInput').click();
 
 function parseCSV(text){const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(x=>x.trim());if(lines.length<2)throw Error('הקובץ ריק או חסרות בו שורות');const delim=(lines[0].match(/;/g)||[]).length>(lines[0].match(/,/g)||[]).length?';':',';const parseLine=line=>{const out=[];let cur='',quoted=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'&&line[i+1]==='"'&&quoted){cur+='"';i++}else if(c==='"')quoted=!quoted;else if(c===delim&&!quoted){out.push(cur.trim());cur=''}else cur+=c}out.push(cur.trim());return out};const heads=parseLine(lines[0]).map(x=>x.toLowerCase());const find=names=>heads.findIndex(h=>names.some(n=>h.includes(n)));const iDesc=find(['תיאור','שם בית עסק','בית עסק','description','merchant','details','name']);const iDate=find(['תאריך','date','תאריך עסקה']);const iAmount=find(['סכום','amount','חיוב','זכות']);const iType=find(['סוג','type','debit/credit']);const iCat=find(['קטגוריה','category']);if(iDesc<0||iDate<0||iAmount<0)throw Error('נדרשות עמודות תיאור, תאריך וסכום (אפשר גם באנגלית)');let invalidDateCount=0;const rows=lines.slice(1).map(line=>{const c=parseLine(line),raw=(c[iAmount]||'').replace(/[₪,\s]/g,''),amount=Number(raw);if(!Number.isFinite(amount)||!c[iDesc]||!c[iDate])return null;const date=parseDate(c[iDate]);if(!date){invalidDateCount++;return null}const type=(c[iType]||'').toLowerCase(),isIncome=/הכנסה|זכות|credit|income/.test(type)||amount<0,desc=c[iDesc];return{id:newTransactionId(),description:desc,category:iCat>=0&&c[iCat]?c[iCat]:guessCategory(desc),date,type:isIncome?'income':'expense',amount:Math.abs(amount)}}).filter(Boolean);rows.invalidDateCount=invalidDateCount;return rows}
+
+function showImportReview(rows,source,invalidDateCount){
+ const english=window.MoneytraceLanguage?.getLanguage()==='en';
+ const api=window.MoneytraceImportReview;
+ if(!api||!Array.isArray(rows)||!rows.length)throw new Error(english?'No valid transactions were found.':'לא נמצאו תנועות תקינות.');
+ const review=api.createReview(rows,transactions);
+ const dialog=$('#importReviewDialog'),list=$('#importReviewItems'),summary=$('#importReviewSummary');
+ const apply=$('#importReviewApply'),cancel=$('#importReviewCancel');
+ if(!dialog||!list||!summary||!apply||!cancel)throw new Error('Import review interface is unavailable.');
+ list.replaceChildren();
+ const selected=[];
+ const selectedCountText=count=>english?('Import selected ('+count+')'):('ייבוא תנועות מסומנות ('+count+')');
+ const updateButton=()=>{const count=selected.filter(item=>item.checked).length;apply.textContent=selectedCountText(count);apply.disabled=count===0;};
+ const duplicateText=review.duplicateCount===1?(english?'1 possible duplicate':'חשד אחד לכפילות'):(english?(review.duplicateCount+' possible duplicates'):(review.duplicateCount+' חשדות לכפילות'));
+ const newText=english?(review.newCount+' new'):(review.newCount+' חדשות');
+ summary.textContent=(english?'Found ':'נמצאו ')+review.totalCount+(english?' transactions: ':' תנועות: ')+newText+', '+duplicateText+'. '+(english?'Possible duplicates are unchecked by default.':'תנועות החשודות ככפולות אינן מסומנות כברירת מחדל.')+(invalidDateCount?(english?' Skipped invalid dates: '+invalidDateCount+'.':' דולגו '+invalidDateCount+' שורות עם תאריך לא תקין.'):'');
+ $('#importReviewTitle').textContent=english?('Review '+source+' import'):'בדיקת ייבוא '+source;
+ review.items.forEach(item=>{
+  const row=document.createElement('div');row.className='import-review-row'+(item.isDuplicate?' is-duplicate':'');
+  const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=item.selected;
+  checkbox.setAttribute('aria-label',english?'Import this transaction':'ייבוא תנועה זו');
+  const label=document.createElement('label'),description=document.createElement('span'),meta=document.createElement('span');
+  description.className='import-review-description';description.textContent=String(item.transaction.description||'');
+  meta.className='import-review-meta';
+  meta.textContent=[item.transaction.date,money(item.transaction.amount),item.transaction.type==='income'?(english?'Income':'הכנסה'):(english?'Expense':'הוצאה')].join(' · ');
+  label.append(description,meta);
+  if(item.isDuplicate){
+   const match=document.createElement('span');match.className='import-review-match';
+   if(item.matchType==='existing'){
+    const matched=item.matchedTransaction||{};
+    match.textContent=english?('Possible match in your transactions: '+String(matched.description||'')+' · '+String(matched.date||'')):('חשד לכפילות מול תנועה קיימת: '+String(matched.description||'')+' · '+String(matched.date||''));
+   }else match.textContent=english?'Possible duplicate of another row in this file.':'חשד לכפילות מול שורה אחרת בקובץ.';
+   label.append(match);
+  }
+  checkbox.addEventListener('change',updateButton);label.prepend(checkbox);row.append(label);list.append(row);selected.push(checkbox);
+ });
+ cancel.textContent=english?'Cancel':'ביטול';updateButton();
+ if(dialog.open)dialog.close();dialog.showModal();
+ cancel.onclick=()=>dialog.close();
+ apply.onclick=()=>{
+  const chosen=review.items.filter((item,index)=>selected[index].checked).map(item=>item.transaction);
+  if(!chosen.length)return;
+  transactions.push(...chosen);save();render();dialog.close();
+  showToast(english?('Imported '+chosen.length+' transactions from '+source+'.'):('יובאו '+chosen.length+' תנועות מקובץ '+source));
+ };
+}
+
 function parseDate(s){return window.MoneytraceDates.parseImportedDate(s)}
 function guessCategory(s){const x=s.toLowerCase();if(/netflix|spotify|disney|apple|youtube|מנוי/.test(x))return'מנויים';if(/דלק|פז|סונול|yellow|רב קו/.test(x))return'תחבורה';if(/שופרסל|רמי לוי|ויקטורי|סופר|מכולת/.test(x))return'אוכל';if(/מסעד|קפה|wolt|תן ביס/.test(x))return'בילויים';return'אחר'}
 
@@ -64,20 +111,18 @@ $('#pdfInput')?.addEventListener('change',async e=>{
   }
   const parsed=parseBankPdfLines(lines);
   if(!parsed.length)throw new Error('לא זוהו תנועות בקובץ. ייתכן שזה PDF סרוק או פורמט שונה. אפשר לנסות CSV.');
-  const preview=parsed.slice(0,5).map(t=>t.date+' · '+t.description+' · '+money(t.amount)).join('\n');
-  if(!confirm('זוהו '+parsed.length+' תנועות. דוגמאות:\n'+preview+'\n\nלייבא את התנועות?'))return;
-  transactions.push(...parsed);save();render();showToast('יובאו '+parsed.length+' תנועות מה-PDF');
+  showImportReview(parsed,'PDF',0);
  }catch(err){showToast(err.message||'לא ניתן לקרוא את קובץ ה-PDF')}finally{e.target.value=''}
 });
 function parseBankPdfLines(lines){
- const out=[],seen=new Set();
+ const out=[];
  for(const line of lines){
   const dm=line.match(/(?:^|\s)(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})(?:\s|$)/);if(!dm)continue;
   let [,d,m,y]=dm;if(y.length===2)y='20'+y;const date=parseDate(d+'/'+m+'/'+y);if(!date)continue;
   const tail=line.replace(dm[0],' ').trim(),amounts=[...tail.matchAll(/-?\d{1,3}(?:,\d{3})*(?:\.\d{2})/g)];if(!amounts.length)continue;
   const last=amounts[amounts.length-1],amount=Math.abs(Number(last[0].replace(/,/g,'')));if(!Number.isFinite(amount)||amount<=0)continue;
   const description=tail.replace(last[0],' ').replace(/\s+/g,' ').trim();if(description.length<2)continue;
-  const key=date+'|'+description+'|'+amount;if(seen.has(key))continue;seen.add(key);
+ 
   const isIncome=/זיכוי|הפקדה|משכורת|העברה נכנסת/i.test(description);
   out.push({id:newTransactionId(),description:description.slice(0,100),category:guessCategory(description),date,type:isIncome?'income':'expense',amount});
  }
