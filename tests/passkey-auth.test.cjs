@@ -17,6 +17,7 @@ function clientFor(user,overrides={}){
  const calls=[];
  const client={auth:{
   getUser:async()=>({data:{user},error:null}),
+  signOut:async options=>{calls.push(['signOut',options]);return{error:null}},
   signInWithPasskey:async()=>{calls.push(['signInWithPasskey']);return{data:{user},error:null}},
   registerPasskey:async()=>{calls.push(['registerPasskey']);return{data:{id:'credential-1'},error:null}},
   passkey:{
@@ -46,6 +47,18 @@ test('registration requires a normally authenticated account and platform verifi
  const unavailable=createApi({platform:false}),device=clientFor({id:'user-1'});
  await assert.rejects(unavailable.register(device.client,'user-1'),/no available biometric/);
  assert.deepEqual(device.calls,[]);
+});
+
+test('device unlock revokes only the current browser session and checks account ownership',async()=>{
+ const api=createApi(),authenticated=clientFor({id:'user-1'});
+ assert.equal(await api.lockSession(authenticated.client,'user-1'),true);
+ assert.deepEqual(authenticated.calls,[['signOut',{scope:'local'}]]);
+ const another=clientFor({id:'different-user'});
+ await assert.rejects(api.lockSession(another.client,'user-1'),/signed-in account/);
+ assert.deepEqual(another.calls,[]);
+ const failed=clientFor({id:'user-1'},{signOut:async options=>{failed.calls.push(['signOut',options]);return{error:new Error('network unavailable')}}});
+ await assert.rejects(api.lockSession(failed.client,'user-1'),/network unavailable/);
+ assert.deepEqual(failed.calls,[['signOut',{scope:'local'}]]);
 });
 
 test('passkey sign-in invokes the authenticator flow and returns the verified session response',async()=>{
@@ -86,7 +99,8 @@ test('login fallback and bilingual security controls are present',()=>{
  assert.match(app,/isUnlockRequired\(data\.session\.user\.id\)/);
  assert.match(security,/register\(client,user\.id\)/);
  assert.match(security,/api\.remove\(client,user\?\.id/);
- for(const phrase of ['התחברות עם מפתח גישה / ביומטריה','דרישת מפתח גישה לפתיחת MONEYTRACE במכשיר הזה','כיבוי מפתח הגישה'])assert.ok(language.includes(phrase)||security.includes(phrase),`Missing Hebrew UI phrase ${phrase}`);
+ assert.match(app,/MoneytracePasskeys\.lockSession\(client,lockedUserId\)/);
+ for(const phrase of ['התחברות עם מפתח גישה / ביומטריה','דרישת אימות מחדש לפתיחת MONEYTRACE במכשיר הזה','כיבוי מפתח הגישה'])assert.ok(language.includes(phrase)||security.includes(phrase),`Missing Hebrew UI phrase ${phrase}`);
  assert.match(language,/Sign in with passkey \/ biometrics/);
  assert.match(language,/Face ID, a fingerprint/);
 });
