@@ -42,15 +42,17 @@
    if(!same)throw new Error('Accounting source ID already exists with different source data.');
    return {event:existing,created:false};
   }
+  const createdAt=new Date().toISOString();
+  const isFuture=normalized.date>createdAt.slice(0,10);
   const event={
    ...normalized,
-   status:'pending',
+   status:isFuture?'deferred':'pending',
    attempts:0,
    nextAttemptAt:null,
    lastAttemptAt:null,
-   lastError:null,
+   lastError:isFuture?'Future-dated entry is planned, not a cash event yet.':null,
    journalEntryId:null,
-   createdAt:new Date().toISOString()
+   createdAt
   };
   data.accountingOutbox.push(event);
   return {event,created:true};
@@ -80,9 +82,30 @@
   if(!isCurrent())return {status:'stale',processed:0};
 
   const attemptAt=now();
-  const pending=events.filter(event=>event&&event.status==='pending'
+  const today=new Date(attemptAt).toISOString().slice(0,10);
+  let changed=0;
+  for(const event of events){
+   if(!event||!['pending','deferred'].includes(event.status)||!validDate(event.date))continue;
+   if(event.date>today&&event.status==='pending'){
+    event.status='deferred';
+    event.nextAttemptAt=null;
+    event.lastError='Future-dated entry is planned, not a cash event yet.';
+    changed++;
+   }else if(event.date<=today&&event.status==='deferred'){
+    event.status='pending';
+    event.nextAttemptAt=null;
+    event.lastError=null;
+    changed++;
+   }
+  }
+  if(changed&&isCurrent()){
+   for(const event of events.filter(item=>item&&(['pending','deferred'].includes(item.status)))){
+    if(event.date>today||event.date<=today)await onUpdate(event);
+   }
+  }
+  const pending=events.filter(event=>event&&event.status==='pending'&&event.date<=today
    &&(!event.nextAttemptAt||!Number.isFinite(Date.parse(event.nextAttemptAt))||Date.parse(event.nextAttemptAt)<=attemptAt));
-  if(!pending.length)return {status:'empty',processed:0};
+  if(!pending.length)return {status:changed?'deferred_updated':'empty',processed:0};
   let businessId;
   try{
    const result=await client.rpc('mt_get_or_create_workspace_business',{
