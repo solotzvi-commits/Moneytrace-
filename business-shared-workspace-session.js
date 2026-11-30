@@ -21,7 +21,7 @@
   const cacheKey=id=>'moneytrace_business_snapshot_v2_business_'+id;
   const pendingKey=id=>'moneytrace_business_pending_v2_business_'+id;
   const state={businesses:[],activeBusinessId:null,activeBusiness:null,payload:null,revision:0,conflict:false,pendingSnapshot:null,initialized:false,legacyBusinessId:null};
-  let queue=Promise.resolve(),selectionGeneration=0;
+  let queue=Promise.resolve(),selectionGeneration=0,legacySnapshotForBridge=null;
 
   function persistSnapshot(id,snapshot){storage.setItem(cacheKey(id),JSON.stringify(snapshot))}
   function readSnapshot(id){return safeParse(storage.getItem(cacheKey(id)))}
@@ -104,24 +104,25 @@
   }
   async function selectBusiness(id,options={}){
    useBusiness(id);
-   return loadSelected(options);
+   const initialSnapshot=options.initialSnapshot||(id===state.legacyBusinessId?legacySnapshotForBridge:null);
+   return loadSelected({initialSnapshot});
   }
   async function initialize(options={}){
    await refreshBusinesses();
-   let createdLegacy=false;
-   if(!state.businesses.length){
-    const legacy=options.legacySnapshot||null;
+   const legacy=options.legacySnapshot||null;
+   const hasLegacyData=!!legacy?.profile||Object.values(legacy?.data||{}).some(value=>Array.isArray(value)&&value.length>0);
+   const needsLegacyBridge=!state.businesses.length||(options.importLegacySnapshot===true&&hasLegacyData);
+   if(needsLegacyBridge){
     const name=legacy?.profile?.name||options.legacyName||'MONEYTRACE Business';
     const id=await api.getOrCreateLegacyBusiness(name,options.currency||'ILS');
-    state.legacyBusinessId=id;createdLegacy=true;
+    state.legacyBusinessId=id;legacySnapshotForBridge=legacy;
     await api.initializeWorkspace(id);
     await refreshBusinesses();
     if(!state.businesses.some(item=>item.businessId===id))throw new Error('The legacy business bridge did not create an active membership.');
    }
    const remembered=storage.getItem(selectedKey);
    const chosen=state.businesses.find(item=>item.businessId===remembered)||state.businesses[0];
-   const initialSnapshot=createdLegacy&&options.legacySnapshot?options.legacySnapshot:null;
-   const result=await selectBusiness(chosen.businessId,{initialSnapshot});
+   const result=await selectBusiness(chosen.businessId);
    state.initialized=true;
    return result;
   }
