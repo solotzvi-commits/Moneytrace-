@@ -5,6 +5,12 @@
 -- SECURITY DEFINER flag, search_path, ACL, and the ensure_rls event-trigger
 -- definition were read from PostgreSQL catalogs on 2026-11-30.
 -- This source recreates that observed behavior for a clean local database.
+-- Important limitation: the production ledger name describes revoking client
+-- execution, while live catalogs show both the function and its event trigger.
+-- The original function/trigger may have been provisioned separately (for example
+-- by project setup or manual SQL) before/alongside the recorded migration. This
+-- reconstructed source ensures the observed guard exists in a fresh local stack;
+-- it does not prove that the historical migration created those objects.
 
 create or replace function public.rls_auto_enable()
 returns event_trigger
