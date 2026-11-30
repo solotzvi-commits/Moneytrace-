@@ -489,3 +489,22 @@ body.mt-light .install-help-dialog p{color:#475569}
 .install-app-status{text-align:center}
 body.mt-light .install-app-button{background:#ecfdf5!important;border-color:#a7dfc8!important;color:#16634a!important}
 body.mt-light .install-app-status{color:#287554}
+
+
+/* Shared Business Mode switcher and team access */
+#businessRoot .business-shared-switcher,
+#businessRoot .business-shared-context{
+ display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+ margin:0 0 12px;padding:11px 13px;
+ background:var(--panel);border:1px solid var(--biz-border);border-radius:10px;
+}
+#businessRoot .business-shared-switcher label,
+#businessRoot .business-shared-context>span{font-size:11px;color:var(--muted)}
+#businessRoot .business-shared-switcher select{min-width:min(100%,240px);max-width:100%;font:inherit}
+#businessRoot .business-shared-context b{font-size:13px}
+#businessRoot .business-shared-context small{font-size:11px;color:var(--muted)}
+#businessRoot .business-sync-role{display:block;margin-top:4px;color:var(--muted);font-size:10px}
+#businessRoot .business-alert code{display:block;margin:8px 0;overflow-wrap:anywhere;white-space:normal}
+#businessRoot .business-alert button{margin-top:7px}
+body.mt-light #businessRoot .business-shared-switcher,
+body.mt-light #businessRoot .business-shared-context{background:#fff;border-color:#dce3ec}
