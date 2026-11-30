@@ -31,6 +31,12 @@
    storage.setItem(pendingKey(id),JSON.stringify(pending));
    return pending;
   }
+  function sameSnapshot(left,right){return JSON.stringify(left)===JSON.stringify(right)}
+  function updatePendingBase(id,pending,baseRevision){
+   const updated={...pending,baseRevision,snapshot:clone(pending.snapshot)};
+   storage.setItem(pendingKey(id),JSON.stringify(updated));
+   return updated;
+  }
   function useBusiness(id){
    const found=state.businesses.find(item=>item.businessId===id);
    if(!found)throw new Error('The selected business is not in the signed-in user’s membership list.');
@@ -135,23 +141,37 @@
    if(!state.activeBusiness||!state.activeBusinessId)throw new Error('No business is selected.');
    if(!writerRoles.has(state.activeBusiness.role))throw Object.assign(new Error('This role has read-only access to the business workspace.'),{code:'42501'});
    if(state.conflict)throw Object.assign(new Error('Resolve the business workspace conflict before saving.'),{code:'40001'});
-   const id=state.activeBusinessId,next=clone(snapshot),baseRevision=state.revision;
+   const id=state.activeBusinessId,next=clone(snapshot),existing=readPending(id);
    persistSnapshot(id,next);
-   persistPending(id,next,baseRevision);
+   persistPending(id,next,existing?.baseRevision??state.revision);
    queue=queue.catch(()=>{}).then(async()=>{
-    if(state.activeBusinessId!==id)throw Object.assign(new Error('Business selection changed before the save was sent.'),{code:'STALE'});
+    const latest=readPending(id);
+    // A newer edit superseded this queued snapshot before its request began.
+    if(!latest||!sameSnapshot(latest.snapshot,next))return {status:'superseded'};
+    if(state.activeBusinessId!==id)return {status:'deferred'};
+    const baseRevision=state.revision;
     const savedRevision=await api.saveWorkspace(id,next,baseRevision);
-    // The server accepted this business snapshot even if the user switched workspaces
-    // while the request was in flight. Clear only that business's pending marker.
-    storage.removeItem(pendingKey(id));persistSnapshot(id,next);
+    const pendingAfter=readPending(id);
+    if(pendingAfter&&sameSnapshot(pendingAfter.snapshot,next)){
+     storage.removeItem(pendingKey(id));persistSnapshot(id,next);
+    }else if(pendingAfter){
+     // A newer edit was queued while this request was in flight. It now builds
+     // on the acknowledged revision rather than racing the older revision.
+     updatePendingBase(id,pendingAfter,savedRevision);
+    }
     if(state.activeBusinessId===id){
-     state.revision=savedRevision;state.payload=clone(next);state.pendingSnapshot=null;
+     state.revision=savedRevision;
+     if(pendingAfter&&!sameSnapshot(pendingAfter.snapshot,next)){
+      state.pendingSnapshot=clone(pendingAfter.snapshot);state.payload=clone(pendingAfter.snapshot);
+     }else{
+      state.payload=clone(next);state.pendingSnapshot=null;
+     }
     }
     return savedRevision;
    });
    return queue.catch(error=>{
     if(state.activeBusinessId===id){
-     state.pendingSnapshot=next;
+     state.pendingSnapshot=readPending(id)?.snapshot||next;
      if(error?.code==='40001')state.conflict=true;
     }
     throw error;
