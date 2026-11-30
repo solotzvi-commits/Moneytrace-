@@ -31,7 +31,11 @@
    storage.setItem(pendingKey(id),JSON.stringify(pending));
    return pending;
   }
-  function sameSnapshot(left,right){return JSON.stringify(left)===JSON.stringify(right)}
+  function normalizedSnapshot(snapshot){
+   const base=blank()||{};
+   return {profile:snapshot?.profile||null,data:{...(base.data||{}),...(snapshot?.data||{})}};
+  }
+  function sameSnapshot(left,right){return JSON.stringify(normalizedSnapshot(left))===JSON.stringify(normalizedSnapshot(right))}
   function updatePendingBase(id,pending,baseRevision){
    const updated={...pending,baseRevision,snapshot:clone(pending.snapshot)};
    storage.setItem(pendingKey(id),JSON.stringify(updated));
@@ -86,6 +90,12 @@
     }
    }
    if(remotePayload){
+    if(options.initialSnapshot&&writerRoles.has(business.role)&&!sameSnapshot(remotePayload,options.initialSnapshot)){
+     state.pendingSnapshot=clone(options.initialSnapshot);
+     persistPending(id,state.pendingSnapshot,null);
+     state.payload=remotePayload;state.conflict=true;
+     return {status:'conflict',business,revision:remote.revision};
+    }
     state.payload=remotePayload;persistSnapshot(id,remotePayload);
    }else{
     const initial=options.initialSnapshot&&writerRoles.has(business.role)?options.initialSnapshot:blank();
