@@ -2,7 +2,7 @@
 
 ## Status
 
-Design only. This document does not change the database schema, call a database RPC, import workspace records, or deploy anything. Stage A's relational accounting migration remains unreleased and must not be pushed to the hosted project as-is.
+The initial design and storage-copy correction were merged in PR #53. The first implementation slice is now being developed on `feat/accounting-stage-b-source-event-rpc`: a local-only SQL migration adds the private workspace-to-business link and transactional, idempotent cash-basis source-event RPCs, with pgTAP coverage. This branch does not call the new RPC from the client, import existing workspace records, or change any hosted database. Stage A and Stage B accounting migrations remain unreleased and must not be pushed to the hosted project as-is.
 
 ## What exists today
 
@@ -127,3 +127,17 @@ The cutover should be versioned and reversible at the application layer: until t
 ## Deployment gate
 
 This integration depends on the unreleased accounting migration and new link/source-event schema. It must be implemented and tested locally first. Production rollout requires a separate, explicitly reviewed migration-history reconciliation because the repository's local bootstrap and accounting migration are not in the verified production migration ledger. No `supabase db push --remote`, hosted SQL migration, or production data backfill is part of Stage B development.
+
+
+## Stage B implementation slice 1
+
+Migration source: `supabase/migrations/20261130163000_business_accounting_workspace_bridge.sql`.
+
+- `private.mt_workspace_business_links` maps one authenticated user to one ledger business, with a unique business link, a composite foreign key that requires the linked user to remain a business member, and no client table grants.
+- `public.mt_get_or_create_workspace_business(text,char)` takes a transaction-scoped per-user advisory lock, returns the existing mapping on retry, or creates the business, owner membership, and seeded chart of accounts in one transaction.
+- `private.mt_business_source_events` stores a business-scoped source identity, canonical request payload, idempotency key, and journal entry reference. It is RLS-enabled and inaccessible to browser table operations.
+- `public.mt_post_business_source_event(uuid,text,text,date,text,numeric)` accepts a source identity and cash amount, not arbitrary journal lines. It serializes requests for the same source, returns the original journal entry for an identical normalized payload, rejects a changed payload, and creates the source record and journal entry in the same database transaction.
+- The server owns the initial account map: customer receipt (1000/4000), supplier payment (5500/1000), other income (1000/4100), and other expense (5500/1000), where the first account is debited and the second credited. Supplier and general expense use the conservative 5500 fallback until category mapping is explicitly configured.
+- Source event journal posting delegates to `public.mt_post_journal_entry`, retaining its balanced-entry checks, cent normalization, membership rules and audit event.
+
+Tests are in `supabase/tests/business_accounting_workspace_bridge.test.sql`. The client is intentionally not switched over by this slice: no UI path reports a relational posting, and no existing JSON workspace entries are backfilled. Client outbox integration and the reviewed cutover remain separate work.

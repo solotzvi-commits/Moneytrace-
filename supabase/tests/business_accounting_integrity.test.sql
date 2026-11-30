@@ -185,11 +185,11 @@ select extensions.ok(not pg_catalog.has_table_privilege('authenticated','public.
   'authenticated clients cannot directly insert posted journal entries');
 select extensions.ok(not pg_catalog.has_function_privilege('anon','public.mt_post_journal_entry(uuid,date,text,jsonb,uuid,text)','EXECUTE'),
   'anonymous clients cannot execute the posting RPC');
-select extensions.ok((
-  select count(*)=5 from pg_catalog.pg_proc p
+select extensions.ok(not exists(
+  select 1 from pg_catalog.pg_proc p
   join pg_catalog.pg_namespace n on n.oid=p.pronamespace
   where n.nspname in ('public','private') and p.proname like 'mt_%'
-    and p.prosecdef and p.proconfig @> array['search_path=""']::text[]
+    and p.prosecdef and not (p.proconfig @> array['search_path=""']::text[])
 ), 'every accounting SECURITY DEFINER function uses an empty search path');
 select extensions.ok(
   not pg_catalog.has_function_privilege('anon','public.mt_create_business(text,character)','EXECUTE')
