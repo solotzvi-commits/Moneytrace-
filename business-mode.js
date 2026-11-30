@@ -54,10 +54,12 @@ function accountingLedgerRuntimeReady(){
   &&window.MONEYTRACE_ACCOUNTING_LEDGER_READ_MODEL_READY===true;
 }
 function accountingLedgerPostingAllowed(){
- // The workspace must explicitly begin its own reviewed import before any outbox is posted.
+ // Posting is permitted during an explicitly approved import, or after its
+ // completed marker has been acknowledged by the workspace cloud snapshot.
  return accountingLedgerRuntimeReady()
   &&data.accountingLegacyImport?.version===1
-  &&['importing','completed'].includes(data.accountingLegacyImport?.status);
+  &&(data.accountingLegacyImport?.status==='importing'
+    ||(data.accountingLegacyImport?.status==='completed'&&legacyAccountingImportCloudAcknowledged));
 }
 function stageAccountingSource(entry,sourceType){
  const adapter=window.MTBusinessAccountingCloud;
@@ -539,13 +541,15 @@ function renderLegacyAccountingImportPanel(){
  const Import=window.MTBusinessAccountingLegacyImport;
  if(!Import)return '<section class="business-section"><div class="business-alert business-alert-danger">רכיב בדיקת הנתונים ההיסטוריים לא נטען.</div></section>';
  const state=data.accountingLegacyImport;
- if(state?.status==='completed')return '';
- if(state?.status==='importing'||state?.status==='finalizing'){
-  const p=Import.progress(data);
+ const waitingForCompletionAck=state?.status==='completed'&&!legacyAccountingImportCloudAcknowledged;
+ if(state?.status==='completed'&&legacyAccountingImportCloudAcknowledged)return '';
+ if(state?.status==='importing'||state?.status==='finalizing'||waitingForCompletionAck){
+  const progressData=state.status==='importing'?data:{...data,accountingLegacyImport:{...state,status:'importing'}};
+  const p=Import.progress(progressData);
   const retry=(p.pending||p.blocked)?'<button type="button" class="secondary" id="bizRetryLegacyImport">ניסיון סנכרון מחדש</button>':'';
   const finalize=state.status==='importing'&&p.canFinalize?'<button type="button" class="primary" id="bizFinalizeLegacyImport">אישור סופי והצגת היומן החדש</button>':'';
-  const retryFinal=state.status==='finalizing'?'<button type="button" class="primary" id="bizFinalizeLegacyImport">ניסיון השלמת המעבר</button>':'';
-  return '<section class="business-section"><h3>ייבוא הנהלת החשבונות הקיימת</h3><div class="business-alert">'+(state.status==='finalizing'?'כל הרשומות נקלטו. ממתין לאישור שמירת מצב המעבר בענן.':'הייבוא אושר ונמצא בתהליך. היומן הישן נשאר מוצג עד שכל הרשומות ייקלטו.')+'</div><div class="business-grid">'+stat('נקלטו',p.posted+' / '+p.total)+stat('ממתינות',p.pending)+stat('חסומות לבדיקה',p.blocked)+stat('ממתינות לפקודת מקור',p.waiting)+'</div>'+(p.issues?'<div class="business-alert business-alert-danger">'+p.issues+' בעיות דורשות פתרון לפני השלמת הייבוא.</div>':'')+retry+finalize+retryFinal+'<small class="business-muted">אין למחוק או לערוך את היומן הישן בזמן הייבוא. דרישות תשלום ישנות שסומנו כשולמו ללא תנועת תקבול מתוארכת אינן נרשמות אוטומטית כהכנסה.</small></section>';
+  const retryFinal=(state.status==='finalizing'||waitingForCompletionAck)?'<button type="button" class="primary" id="bizFinalizeLegacyImport">ניסיון השלמת המעבר</button>':'';
+  return '<section class="business-section"><h3>ייבוא הנהלת החשבונות הקיימת</h3><div class="business-alert">'+((state.status==='finalizing'||waitingForCompletionAck)?'כל הרשומות נקלטו. ממתין לאישור שמירת מצב המעבר בענן.':'הייבוא אושר ונמצא בתהליך. היומן הישן נשאר מוצג עד שכל הרשומות ייקלטו.')+'</div><div class="business-grid">'+stat('נקלטו',p.posted+' / '+p.total)+stat('ממתינות',p.pending)+stat('חסומות לבדיקה',p.blocked)+stat('ממתינות לפקודת מקור',p.waiting)+'</div>'+(p.issues?'<div class="business-alert business-alert-danger">'+p.issues+' בעיות דורשות פתרון לפני השלמת הייבוא.</div>':'')+retry+finalize+retryFinal+'<small class="business-muted">אין למחוק או לערוך את היומן הישן בזמן הייבוא. דרישות תשלום ישנות שסומנו כשולמו ללא תנועת תקבול מתוארכת אינן נרשמות אוטומטית כהכנסה.</small></section>';
  }
  let p;
  try{p=Import.preview(data,{today:today(),accountCodes:window.MTBusinessAccounting?.ACCOUNTS?.map(x=>x.code),validateJournal:window.MTBusinessAccounting?.validateJournal});}
@@ -561,23 +565,26 @@ async function finalizeLegacyAccountingImport(){
  const userId=window.mtUser?.id,generation=cloudGeneration;
  if(!userId||!cloudReady||cloudConflict)throw new Error('נדרש חיבור ענן פעיל לפני השלמת מעבר היומן.');
  const state=data.accountingLegacyImport;
- if(!state||!['importing','finalizing'].includes(state.status))throw new Error('לא נמצא ייבוא פעיל להשלמה.');
- const checkData=state.status==='finalizing'?{...data,accountingLegacyImport:{...state,status:'importing'}}:data;
+ if(!state||!['importing','finalizing','completed'].includes(state.status))throw new Error('לא נמצא ייבוא פעיל להשלמה.');
+ const checkData=state.status==='importing'?data:{...data,accountingLegacyImport:{...state,status:'importing'}};
  if(!Import.progress(checkData).canFinalize)throw new Error('עדיין יש רשומות שלא נקלטו ביומן.');
  if(state.status==='importing'){Import.setFinalizing(data);save();}
- await persistAccountingWorkspaceAcknowledged(userId,generation);
- if(window.mtUser?.id!==userId||generation!==cloudGeneration)throw new Error('החשבון השתנה בזמן השלמת הייבוא.');
- const completedSnapshot=snapshotFor(userId);
- Import.setCompleted(completedSnapshot.data);
- data.accountingLegacyImport=completedSnapshot.data.accountingLegacyImport;
- legacyAccountingImportCloudAcknowledged=false;
- save();
+ if(state.status!=='completed'){
+  await persistAccountingWorkspaceAcknowledged(userId,generation);
+  if(window.mtUser?.id!==userId||generation!==cloudGeneration)throw new Error('החשבון השתנה בזמן השלמת הייבוא.');
+  const completedSnapshot=snapshotFor(userId);
+  Import.setCompleted(completedSnapshot.data);
+  data.accountingLegacyImport=completedSnapshot.data.accountingLegacyImport;
+  legacyAccountingImportCloudAcknowledged=false;
+  save();
+ }
  await persistAccountingWorkspaceAcknowledged(userId,generation);
  if(window.mtUser?.id!==userId||generation!==cloudGeneration)throw new Error('החשבון השתנה בזמן שמירת האישור בענן.');
  const pending=window.MTBusinessCloudSyncGuards?.parsePending(localStorage.getItem(PENDING(userId)));
  if(pending)throw new Error('אישור המעבר עדיין לא נשמר בענן. היומן הישן נשאר מוצג; אפשר לנסות שוב.');
  legacyAccountingImportCloudAcknowledged=true;
  render();
+ scheduleAccountingOutbox();
  await loadRelationalAccountingLedger(true);
  toast('הייבוא הושלם. היומן החשבונאי החדש נטען מהענן.');
 }
