@@ -54,7 +54,7 @@ test('database CI resets and tests only the isolated local project', () => {
   const workflow = fs.readFileSync(workflowPath, 'utf8');
   assert.match(workflow, /supabase\/setup-cli@v3/);
   assert.match(workflow, /version: 3\.4\.0/);
-  assert.match(workflow, /supabase start/);
+  assert.match(workflow, /supabase db start/);
   assert.match(workflow, /supabase db reset --local --no-seed/);
   assert.match(workflow, /supabase test db --local/);
   assert.doesNotMatch(workflow, /--remote|SUPABASE_ACCESS_TOKEN|SUPABASE_DB_PASSWORD/);
