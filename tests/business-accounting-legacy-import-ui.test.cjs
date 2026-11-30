@@ -41,6 +41,15 @@ test('completion is acknowledged by workspace cloud sync before the relational v
  assert.ok(finish.indexOf('legacyAccountingImportCloudAcknowledged=true')<finish.indexOf('await loadRelationalAccountingLedger(true)'));
 });
 
+test('permanent manual journal and reversal failures become visible blocked items',()=>{
+  const manual = source.slice(source.indexOf('async function pumpManualJournalOutbox'), source.indexOf('async function pumpReversalOutbox'));
+  const reversal = source.slice(source.indexOf('async function pumpReversalOutbox'), source.indexOf('function scheduleRelationalAccountingWork'));
+  assert.match(manual, /const permanent=\['23505','42501','22023','55000','P0002'\]\.includes\(errorCode\)/);
+  assert.match(reversal, /const permanent=\['23505','42501','22023','55000','P0002'\]\.includes\(errorCode\)/);
+  assert.match(source, /blockedDetails=/);
+  assert.match(source, /item\.status=permanent\?'blocked':'pending'/);
+});
+
 test('manual journals and reversals cannot change the legacy journal during import',()=>{
  assert.match(source,/\['importing','finalizing'\]\.includes\(data\.accountingLegacyImport\?\.status\)/);
  assert.match(source,/יש להשלים את ייבוא היומן הקיים לפני רישום פקודה חדשה/);
