@@ -536,7 +536,7 @@ window.addEventListener('mt:user-ready',()=>{
  }
 });
 document.addEventListener('submit',async e=>{const f=e.target;if(f.id==='bizSetup'){e.preventDefault();const old=profile;profile=defaultProfile(Object.fromEntries(new FormData(f)));if(old&&old.type===profile.type)profile.modules=old.modules;save();render();toast('סביבת העסק נשמרה');return}if(!profile)return;
-if(f.id==='bizJournal'){e.preventDefault();try{
+if(f.id==='bizJournal'){e.preventDefault();const submitButton=f.querySelector('button[type="submit"]');if(submitButton?.disabled)return;if(submitButton)submitButton.disabled=true;try{
  const v=Object.fromEntries(new FormData(f)),amount=Number(v.amount);
  const entry={date:v.date,memo:String(v.memo||'').trim(),createdAt:new Date().toISOString(),lines:[{account:v.debitAccount,debit:amount,credit:0},{account:v.creditAccount,debit:0,credit:amount}]};
  window.MTBusinessAccounting.validateJournal(entry);
@@ -557,7 +557,7 @@ if(f.id==='bizJournal'){e.preventDefault();try{
  data.accountingJournal.push(legacyEntry);
  window.MTBusinessAccounting.validateJournalSet(data.accountingJournal);
  save();render();toast('פקודת היומן נשמרה ומאוזנת');
- }catch(err){toast(err.message||'לא ניתן לשמור את הפקודה')}return}
+ }catch(err){toast(err.message||'לא ניתן לשמור את הפקודה')}finally{if(submitButton)submitButton.disabled=false}return}
  if(f.id==='bizEntry'){e.preventDefault();const v=Object.fromEntries(new FormData(f)),entry={id:crypto.randomUUID?.()||'biz-entry-'+Date.now()+'-'+Math.random().toString(36).slice(2),...v,amount:+v.amount};data.entries.push(entry);stageAccountingSource(entry,entry.kind==='income'?'other_income':'other_expense');save();render();toast('התנועה העסקית נשמרה')}
 if(f.id==='bizCustomer'){e.preventDefault();const v=Object.fromEntries(new FormData(f));const norm=s=>String(s||'').trim().toLocaleLowerCase('he');if(data.customers.some(x=>norm(x.name)===norm(v.name))){toast('כבר קיים לקוח בשם הזה. אפשר לחפש אותו ברשימה.');return}const customer={id:crypto.randomUUID?.()||String(Date.now()),...v,createdAt:new Date().toISOString()};data.customers.push(customer);save();render();toast('כרטיס הלקוח נשמר')}
 if(f.id==='bizSupplier'){e.preventDefault();const v=Object.fromEntries(new FormData(f)),norm=s=>String(s||'').trim().toLocaleLowerCase('he');if(data.suppliers.some(x=>norm(x.name)===norm(v.name))){toast('כבר קיים ספק בשם הזה.');return}data.suppliers.push({id:crypto.randomUUID?.()||String(Date.now()),...v,createdAt:new Date().toISOString()});save();render();toast('כרטיס הספק נשמר')}
