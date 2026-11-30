@@ -39,7 +39,7 @@ function psqlAsync(sql) {
   });
 }
 
-test('concurrent posting and reversal retries create one entry each', {
+test('concurrent journal and source-event retries create one entry each', {
   skip: hasLocalDatabase() ? false : 'disposable local Supabase database is not running',
 }, async () => {
   const userId = randomUUID();
