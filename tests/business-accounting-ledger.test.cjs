@@ -184,14 +184,15 @@ test('rejects manual postings with an account code from another chart before mak
 test('reverses a remote journal entry through the immutable reversal RPC', async () => {
   const client = mockClient({ rpcHandlers: { mt_reverse_journal_entry: async args => ({ data: LINE1, error: null }) } });
   const result = await Ledger.reverseEntry({
-    client, businessId: BUSINESS, originalEntryId: JOURNAL,
+    client, businessId: BUSINESS, originalEntryId: JOURNAL, reversalDate: '2026-11-29',
     reason: 'Duplicate posting correction', idempotencyKey: IDEMPOTENCY
   });
   assert.equal(result, LINE1);
-  const call = client.calls.find(item => item.name === 'mt_reverse_journal_entry');
+  const call = client.calls.find(item => item.name === 'mt_reverse_journal_entry_on_date');
   assert.deepEqual(call.args, {
     p_business_id: BUSINESS,
     p_original_entry_id: JOURNAL,
+    p_reversal_date: '2026-11-29',
     p_reason: 'Duplicate posting correction',
     p_idempotency_key: IDEMPOTENCY
   });
@@ -208,7 +209,10 @@ test('does not call the database with malformed IDs or an empty reversal reason'
     ]}
   }), /valid UUID/);
   await assert.rejects(Ledger.reverseEntry({
-    client, businessId: BUSINESS, originalEntryId: JOURNAL, reason: '  ', idempotencyKey: IDEMPOTENCY
+    client, businessId: BUSINESS, originalEntryId: JOURNAL, reversalDate: '2026-02-30', reason: 'Correction', idempotencyKey: IDEMPOTENCY
+  }), /valid reversal date/);
+  await assert.rejects(Ledger.reverseEntry({
+    client, businessId: BUSINESS, originalEntryId: JOURNAL, reversalDate: '2026-11-30', reason: '  ', idempotencyKey: IDEMPOTENCY
   }), /reversal reason/);
   assert.equal(client.calls.filter(call => call.kind === 'rpc' && call.name !== 'mt_get_or_create_workspace_business').length, 0);
 });
