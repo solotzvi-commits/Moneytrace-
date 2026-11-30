@@ -77,8 +77,9 @@ test('shared workspace bootstrap waits for old owner sync and refuses unresolved
  assert.match(hydrate,/mt_get_or_create_workspace_business/);
 });
 test('shared Business Mode does not expose invitations to non-manager roles and restricts viewer controls',()=>{
+ const sharedClient=fs.readFileSync(require.resolve('../business-shared-workspace-client.js'),'utf8');
  assert.match(business,/\['owner','admin'\]\.includes\(sharedBusinessRole\)/);
- assert.match(business,/Only a business owner or administrator can invite members/);
+ assert.match(sharedClient,/Only a business owner or administrator can invite members/);
  assert.match(business,/applySharedRoleRestrictions\(root\)/);
  assert.match(business,/לתפקיד/);
 });
