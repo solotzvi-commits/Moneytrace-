@@ -73,7 +73,9 @@
   if(!client||typeof client.rpc!=='function'||!userId||!Array.isArray(events))return {status:'unavailable',processed:0};
   if(!isCurrent())return {status:'stale',processed:0};
 
-  const pending=events.filter(event=>event&&event.status==='pending');
+  const attemptAt=now();
+  const pending=events.filter(event=>event&&event.status==='pending'
+   &&(!event.nextAttemptAt||Date.parse(event.nextAttemptAt)<=attemptAt));
   if(!pending.length)return {status:'empty',processed:0};
   let businessId;
   try{
@@ -85,16 +87,22 @@
    businessId=result?.data;
    if(typeof businessId!=='string'||!businessId)throw new Error('The ledger business could not be resolved.');
   }catch(error){
-   return {status:'unavailable',processed:0,error:String(error?.message||error)};
+   const message=String(error?.message||error).slice(0,500);
+   for(const event of pending){
+    event.attempts=Math.max(0,Number(event.attempts)||0)+1;
+    event.lastAttemptAt=new Date(eventAttemptAt).toISOString();
+    event.lastError=message;
+    event.nextAttemptAt=retryAt(event.attempts,attemptAt);
+    if(isCurrent())await onUpdate(event);
+   }
+   return {status:'retry_scheduled',processed:0,error:message};
   }
   if(!isCurrent())return {status:'stale',processed:0};
 
   let processed=0;
   for(const event of pending){
    if(!isCurrent())return {status:'stale',processed};
-   const attemptAt=now();
-   if(event.nextAttemptAt&&Date.parse(event.nextAttemptAt)>attemptAt)continue;
-
+   const eventAttemptAt=now();
    event.attempts=Math.max(0,Number(event.attempts)||0)+1;
    event.lastAttemptAt=new Date(attemptAt).toISOString();
    event.lastError=null;
@@ -114,7 +122,7 @@
     const conflict=isConflict(error);
     event.status=conflict?'blocked':'pending';
     event.lastError=String(error?.message||error).slice(0,500);
-    event.nextAttemptAt=conflict?null:retryAt(event.attempts,attemptAt);
+    event.nextAttemptAt=conflict?null:retryAt(event.attempts,eventAttemptAt);
     if(isCurrent())await onUpdate(event);
     return {status:conflict?'blocked':'retry_scheduled',processed,error:event.lastError};
    }
