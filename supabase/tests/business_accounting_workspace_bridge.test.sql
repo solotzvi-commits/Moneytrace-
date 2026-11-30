@@ -1,7 +1,7 @@
 -- Stage B workspace-link and source-event integrity tests.
 -- Runs only against the disposable local database via `supabase test db`.
 begin;
-select extensions.plan(23);
+select extensions.plan(20);
 
 create temporary table mt_workspace_bridge_context (
   user_a uuid not null,
