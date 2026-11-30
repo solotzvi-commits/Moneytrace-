@@ -127,6 +127,8 @@ select extensions.is(
   'bookkeeper',
   'the invitation assigns only the approved role'
 );
+select set_config('request.jwt.claim.sub',user_owner::text,true)
+from mt_shared_workspace_context;
 select extensions.ok(
   exists(
     select 1 from public.mt_list_business_members(
@@ -136,6 +138,8 @@ select extensions.ok(
   ),
   'authorized owners can view the member directory'
 );
+select set_config('request.jwt.claim.sub',user_bookkeeper::text,true)
+from mt_shared_workspace_context;
 select extensions.is(
   (select count(*)::integer from public.mt_list_my_businesses()),
   1,
@@ -283,7 +287,8 @@ select set_config(
   true
 );
 update private.mt_business_invitations
-set expires_at=now()-interval '1 minute'
+set created_at=now()-interval '8 days',
+    expires_at=now()-interval '1 minute'
 where invitation_id=split_part(current_setting('test.expired_invite'),'|',1)::uuid;
 select set_config('request.jwt.claim.sub',user_expired::text,true)
 from mt_shared_workspace_context;
