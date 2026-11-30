@@ -9,6 +9,12 @@
  'use strict';
  const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
  const PAGE_SIZE=500;
+ function isCalendarDate(value){
+  const date=String(value||'');
+  if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(date))return false;
+  const parsed=new Date(date+'T00:00:00.000Z');
+  return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===date;
+ }
 
  function assertCurrent(isCurrent){
   if(!isCurrent())throw new Error('The signed-in account changed while the accounting ledger was loading.');
@@ -142,7 +148,7 @@
   const original=asUuid(originalEntryId,'The original journal entry ID');
   const key=asUuid(idempotencyKey,'The reversal idempotency key');
   const memo=String(reason||'').trim();
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(reversalDate||''))||!Number.isFinite(Date.parse(String(reversalDate)+'T00:00:00Z')))throw new Error('A valid reversal date is required.');
+  if(!isCalendarDate(reversalDate))throw new Error('A valid reversal date is required.');
   if(!memo||memo.length>500)throw new Error('A reversal reason between 1 and 500 characters is required.');
   return rpc(client,'mt_reverse_journal_entry_on_date',{
    p_business_id:business,
