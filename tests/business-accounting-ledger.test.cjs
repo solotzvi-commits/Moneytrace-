@@ -182,7 +182,7 @@ test('rejects manual postings with an account code from another chart before mak
 });
 
 test('reverses a remote journal entry through the immutable reversal RPC', async () => {
-  const client = mockClient({ rpcHandlers: { mt_reverse_journal_entry: async args => ({ data: LINE1, error: null }) } });
+  const client = mockClient({ rpcHandlers: { mt_reverse_journal_entry_on_date: async args => ({ data: LINE1, error: null }) } });
   const result = await Ledger.reverseEntry({
     client, businessId: BUSINESS, originalEntryId: JOURNAL, reversalDate: '2026-11-29',
     reason: 'Duplicate posting correction', idempotencyKey: IDEMPOTENCY
