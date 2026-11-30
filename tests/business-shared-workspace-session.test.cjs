@@ -154,3 +154,16 @@ test('a save acknowledged after switching workspaces clears only its original pe
  assert.equal(storage.getItem(session.pendingKey(A)),null);
  assert.equal(JSON.parse(storage.getItem(session.cacheKey(A))).profile.name,'A updated');
 });
+
+test('unreadable pending snapshots are preserved and block silent cloud replacement',async()=>{
+ const api=apiMock(),storage=storageMock();api.businesses.push(membership(A));
+ api.rows.set(A,{payload:{profile:{name:'Cloud'},data:{entries:[]}},revision:3});
+ const key='moneytrace_business_pending_v2_business_'+A;
+ storage.setItem(key,'{not valid json');
+ const session=create({api,storage,userId:'user-a',blankSnapshot:blank});
+ const result=await session.initialize();
+ assert.equal(result.status,'conflict');
+ assert.equal(session.state.payload.profile.name,'Cloud');
+ assert.equal(storage.getItem(key),'{not valid json');
+ await assert.rejects(session.resolveConflict('local'),/cannot be restored/);
+});
