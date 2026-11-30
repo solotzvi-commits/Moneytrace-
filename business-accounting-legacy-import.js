@@ -236,9 +236,12 @@
   if(typeof idFactory!=='function')throw new TypeError('A secure id factory is required.');
   const cloud=options.cloud||root?.MTBusinessAccountingCloud;
   if(!cloud||typeof cloud.stage!=='function')throw new Error('The accounting cash-event adapter is unavailable.');
-  data.accountingOutbox=Array.isArray(data.accountingOutbox)?data.accountingOutbox:[];
-  data.accountingManualOutbox=Array.isArray(data.accountingManualOutbox)?data.accountingManualOutbox:[];
-  data.accountingReversalOutbox=Array.isArray(data.accountingReversalOutbox)?data.accountingReversalOutbox:[];
+  let working;
+  try{working=JSON.parse(JSON.stringify(data));}
+  catch{throw new Error('Business workspace data cannot be safely staged for import.');}
+  working.accountingOutbox=Array.isArray(working.accountingOutbox)?working.accountingOutbox:[];
+  working.accountingManualOutbox=Array.isArray(working.accountingManualOutbox)?working.accountingManualOutbox:[];
+  working.accountingReversalOutbox=Array.isArray(working.accountingReversalOutbox)?working.accountingReversalOutbox:[];
   const manifest={
    version:1,
    startedAt:new Date().toISOString(),
@@ -249,7 +252,7 @@
    reversals:previewResult.reversals.map(x=>({legacyReversalId:x.legacyReversalId,legacyOriginalId:x.legacyOriginalId,reversalDate:x.reversalDate,reason:x.reason}))
   };
   for(const item of previewResult.cash){
-   const staged=cloud.stage(data,{id:item.sourceId,date:item.date,title:item.memo,amount:item.amount},item.sourceType);
+   const staged=cloud.stage(working,{id:item.sourceId,date:item.date,title:item.memo,amount:item.amount},item.sourceType);
    if(!staged?.event)throw new Error('Could not stage cash source '+item.sourceId+'.');
    if(staged.event.status!=='posted'){
     staged.event.status='pending';
@@ -257,7 +260,7 @@
    }
   }
   for(const item of previewResult.futureCash){
-   const existing=data.accountingOutbox.find(event=>event?.sourceType===item.sourceType&&String(event.sourceId)===item.sourceId);
+   const existing=working.accountingOutbox.find(event=>event?.sourceType===item.sourceType&&String(event.sourceId)===item.sourceId);
    if(existing&&existing.status!=='posted'){
     existing.status='deferred';
     existing.nextAttemptAt=null;
@@ -265,7 +268,7 @@
    }
   }
   for(const item of previewResult.manual){
-   let existing=data.accountingManualOutbox.find(outbox=>String(outbox?.legacyEntryId||'')===item.id);
+   let existing=working.accountingManualOutbox.find(outbox=>String(outbox?.legacyEntryId||'')===item.id);
    if(!existing){
     existing={
      idempotencyKey:idFactory(),
@@ -275,10 +278,12 @@
      lines:item.lines.map(line=>({...line})),
      status:'pending',attempts:0,lastError:null,nextAttemptAt:null,createdAt:new Date().toISOString()
     };
-    data.accountingManualOutbox.push(existing);
+    working.accountingManualOutbox.push(existing);
    }
   }
-  data.accountingLegacyImport={version:1,status:'importing',manifest,issues:[],startedAt:manifest.startedAt,completedAt:null};
+  working.accountingLegacyImport={version:1,status:'importing',manifest,issues:[],startedAt:manifest.startedAt,completedAt:null};
+  for(const key of Object.keys(data))delete data[key];
+  Object.assign(data,working);
   return {manifest,progress:progress(data)};
  }
 
