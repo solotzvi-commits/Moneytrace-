@@ -45,6 +45,7 @@ function save(){
  render();
 }
 function writeLocalSnapshot(){localStorage.setItem(PROFILE(),JSON.stringify(profile));localStorage.setItem(STORE(),JSON.stringify(data))}
+window.addEventListener('mt:backup-restored',()=>{read();if(cloudReady&&!cloudConflict)save();else render()});
 function queueCloudSave(snapshot=snapshotFor()){
  const userId=window.mtUser?.id;
  if(!userId||!snapshot)return Promise.resolve();

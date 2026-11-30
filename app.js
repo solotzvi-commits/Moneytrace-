@@ -91,41 +91,33 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.s
 render();calcSaving();
 
 
-// Full local backup and restore. No data is uploaded to a server.
+// Versioned local backup/restore. Validation and preview finish before any write.
 $('#backupJson').addEventListener('click',()=>{
- const preferenceKeys=['moneytrace_budgets_v1','moneytrace_goals_v1','moneytrace_savings_pool_v1','moneytrace_savings_ledger_v1','moneytrace_savings_destination_v1','moneytrace_last_processed_week_v1','mt_month_limit','mt_bank_balance','mt_challenge_goal'];
- const payload={app:'MONEYTRACE',version:3,createdAt:new Date().toISOString(),transactions,preferences:Object.fromEntries(preferenceKeys.map(key=>[key,localStorage.getItem(key)]))};
- const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
- const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='moneytrace-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();
- setTimeout(()=>URL.revokeObjectURL(url),1000);showToast('קובץ הגיבוי הורד למכשיר');
+ const payload=window.MoneytraceBackup.create(localStorage,window.mtUser?.id||'local');
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='moneytrace-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);showToast('קובץ הגיבוי הורד למכשיר');
 });
 $('#backupInput').addEventListener('change',async e=>{
  const file=e.target.files[0];if(!file)return;
  try{
-  if(file.size>5*1024*1024)throw new Error('קובץ הגיבוי גדול מדי (מקסימום 5MB)');
-  const data=JSON.parse(await file.text());
-  if(data.app!=='MONEYTRACE'||!Array.isArray(data.transactions)||data.transactions.length>20000)throw new Error('זה אינו קובץ גיבוי תקין או שהוא מכיל יותר מדי תנועות');
-  const restored=data.transactions.map((t,i)=>{
-   const amount=Number(t.amount);const date=String(t.date||'');
-   const description=String(t.description??'').trim(),category=String(t.category||'אחר');
-   if(!description||description.length>120||!Number.isFinite(amount)||amount<=0||amount>100000000||!window.MoneytraceDates.isValidIsoDate(date)||!['income','expense'].includes(t.type)||!cats.includes(category))throw new Error('קובץ הגיבוי מכיל תנועה לא תקינה');
-   return{id:newTransactionId(),description,category,date,type:t.type,amount};
-  });
-  const preferences=data.preferences||{},safePrefs={};
-  if(preferences.budgets){const budgets=JSON.parse(preferences.budgets);if(!budgets||typeof budgets!=='object'||Array.isArray(budgets))throw new Error('מבנה התקציבים בגיבוי אינו תקין');for(const [m,catsMap] of Object.entries(budgets)){if(!/^\d{4}-\d{2}$/.test(m)||!catsMap||typeof catsMap!=='object'||Array.isArray(catsMap))throw new Error('מבנה התקציב בגיבוי אינו תקין');for(const [cat,value] of Object.entries(catsMap)){if(!cats.includes(cat)||!Number.isFinite(Number(value))||Number(value)<=0||Number(value)>100000000)throw new Error('נמצא תקציב לא תקין בגיבוי')}}safePrefs.budgets=JSON.stringify(budgets)}
-  if(preferences.goals){const goals=JSON.parse(preferences.goals);if(!Array.isArray(goals)||goals.length>100)throw new Error('מבנה יעדי החיסכון בגיבוי אינו תקין');const clean=goals.map(g=>{const name=String(g?.name??'').trim(),target=Number(g?.target),saved=Number(g?.saved||0);if(!name||name.length>50||!Number.isFinite(target)||target<=0||target>100000000||!Number.isFinite(saved)||saved<0||saved>100000000)throw new Error('נמצא יעד חיסכון לא תקין בגיבוי');return{id:Date.now().toString(36)+'_'+Math.random().toString(36).slice(2),name,target,saved}});safePrefs.goals=JSON.stringify(clean)}
-  for(const [field,key] of [['monthlyLimit','mt_month_limit'],['bankBalance','mt_bank_balance'],['challengeGoal','mt_challenge_goal']]){const value=preferences[field]??preferences[key];if(value!==undefined&&value!==null&&value!==''){const n=Number(value);if(!Number.isFinite(n)||n<0||n>1000000000)throw new Error('נמצאה הגדרה מספרית לא תקינה בגיבוי');safePrefs[key]=String(n)}}
-  for(const key of ['moneytrace_savings_pool_v1','moneytrace_savings_ledger_v1','moneytrace_savings_destination_v1','moneytrace_last_processed_week_v1']){
-   const value=preferences[key];
-   if(value!==undefined&&value!==null){
-    if(key==='moneytrace_savings_pool_v1'){const n=Number(value);if(!Number.isFinite(n)||n<0||n>1000000000)throw new Error('קופת החיסכון בגיבוי אינה תקינה');safePrefs[key]=String(n)}
-    else if(key==='moneytrace_savings_ledger_v1'){const ledger=typeof value==='string'?JSON.parse(value):value;if(!Array.isArray(ledger)||ledger.length>500)throw new Error('יומן החיסכון בגיבוי אינו תקין');safePrefs[key]=JSON.stringify(ledger)}
-    else if(key==='moneytrace_savings_destination_v1'){if(typeof value!=='string'||value.length>100)throw new Error('יעד החיסכון בגיבוי אינו תקין');safePrefs[key]=value}
-    else if(key==='moneytrace_last_processed_week_v1'){if(typeof value!=='string'||(value!==''&&!/^\d{4}-\d{2}-\d{2}$/.test(value)))throw new Error('תאריך עיבוד החיסכון בגיבוי אינו תקין');safePrefs[key]=value}
-   }
-  }
-  if(!confirm('השחזור יחליף את התנועות, התקציבים ויעדי החיסכון הקיימים במכשיר. להמשיך?'))return;
-  transactions=restored;for(const [key,value] of Object.entries(safePrefs))localStorage.setItem(key,value);if(window.mtUser)localStorage.setItem('moneytrace_financial_settings_owner_v1',window.mtUser.id);window.dispatchEvent(new CustomEvent('mt:financial-settings-loaded',{detail:{userId:window.mtUser?.id||null}}));save();render();showToast('הגיבוי המלא שוחזר בהצלחה');
+  const english=window.MoneytraceLanguage?.getLanguage()==='en';
+  if(file.size>10*1024*1024)throw new Error(english?'Backup file is too large (10 MB maximum).':'קובץ הגיבוי גדול מדי (מקסימום 10MB).');
+  const parsed=window.MoneytraceBackup.parse(await file.text(),window.mtUser?.id||'local');
+  const preview=window.MoneytraceBackup.preview(parsed,localStorage),counts=preview.counts;
+  const sections=[];
+  if(counts.personalTransactions)sections.push(english?`${counts.personalTransactions} personal transactions`:`${counts.personalTransactions} תנועות אישיות`);
+  if(counts.settings)sections.push(english?`${counts.settings} financial and app settings`:`${counts.settings} הגדרות פיננסיות ואפליקציה`);
+  if(counts.businessRecords)sections.push(english?`${counts.businessRecords} Business Mode sections`:`${counts.businessRecords} חלקי סביבת עסק`);
+  if(counts.other)sections.push(english?`${counts.other} other items`:`${counts.other} פריטים נוספים`);
+  const overwrite=preview.overwrites.length?(english?`\n\nExisting on-device values in these sections will be replaced only if you confirm (${preview.overwrites.length} items).`:`\n\nהנתונים הקיימים במכשיר במקטעים אלה יוחלפו רק לאחר אישורך (${preview.overwrites.length} פריטים).`):(english?'\n\nNo existing on-device values were found in the included sections.':'\n\nלא נמצאו פריטים קיימים במכשיר במקטעים שבקובץ.');
+  const previewText=english?`Backup preview (${parsed.sourceFormat}, version ${parsed.sourceVersion??'unspecified'}):\n${sections.join('\n')||'No data sections found.'}${overwrite}\n\nContinue with restore?`:`תצוגה מקדימה של הגיבוי (${parsed.sourceFormat}, גרסה ${parsed.sourceVersion??'לא צוינה'}):\n${sections.join('\n')||'לא נמצאו נתונים לשחזור.'}${overwrite}\n\nלהמשיך בשחזור?`;
+  if(!confirm(previewText))return;
+  const restoredTransactions=parsed.storage[`moneytrace_transactions_v1_user_${window.mtUser?.id||'local'}`]??parsed.storage.moneytrace_transactions_v1;
+  window.MoneytraceBackup.apply(parsed,localStorage);
+  if(restoredTransactions!==undefined){transactions=window.MoneytraceBackup.validateTransactions(restoredTransactions);save();render()}
+  window.dispatchEvent(new CustomEvent('mt:financial-settings-loaded',{detail:{userId:window.mtUser?.id||null}}));
+  window.dispatchEvent(new CustomEvent('mt:backup-restored'));
+  showToast(english?'Backup restored. Business data was restored locally and will use the existing cloud conflict checks.':'הגיבוי שוחזר. נתוני העסק שוחזרו מקומית וייבדקו מול מנגנון מניעת ההתנגשויות הקיים בענן.');
  }catch(err){showToast(err.message||'לא ניתן לשחזר את קובץ הגיבוי')}
  finally{e.target.value=''}
 });
