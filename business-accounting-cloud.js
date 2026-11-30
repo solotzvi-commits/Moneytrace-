@@ -61,6 +61,12 @@
   const message=String(error?.message||error||'');
   return code==='23505'&&/different payload|already posted|already used/i.test(message);
  }
+ function isPermanent(error){
+  const code=String(error?.code||'');
+  const message=String(error?.message||error||'');
+  return isConflict(error)||['42501','22023','55000','P0002'].includes(code)
+   ||/not available in this business chart|does not belong to this business|is inactive/i.test(message);
+ }
 
  function retryAt(attempts,now){
   const delay=Math.min(60*60*1000,60*1000*(2**Math.min(Math.max(attempts-1,0),6)));
@@ -119,12 +125,12 @@
     if(result?.error)throw result.error;
     if(typeof result?.data!=='string'||!result.data)throw new Error('The ledger did not acknowledge the journal entry.');
    }catch(error){
-    const conflict=isConflict(error);
-    event.status=conflict?'blocked':'pending';
+    const permanent=isPermanent(error);
+    event.status=permanent?'blocked':'pending';
     event.lastError=String(error?.message||error).slice(0,500);
-    event.nextAttemptAt=conflict?null:retryAt(event.attempts,eventAttemptAt);
+    event.nextAttemptAt=permanent?null:retryAt(event.attempts,eventAttemptAt);
     if(isCurrent())await onUpdate(event);
-    return {status:conflict?'blocked':'retry_scheduled',processed,error:event.lastError};
+    return {status:permanent?'blocked':'retry_scheduled',processed,error:event.lastError};
    }
 
    if(!isCurrent())return {status:'stale',processed};
