@@ -300,7 +300,22 @@ function scheduleRelationalAccountingWork(){
  }
  Promise.resolve().then(()=>pumpManualJournalOutbox()).then(()=>pumpReversalOutbox()).catch(error=>console.error('MONEYTRACE relational accounting queue failed',error));
 }
-window.addEventListener('mt:backup-restored',()=>{read();if(cloudReady&&!cloudConflict)save();else render()});
+window.addEventListener('mt:backup-restored',()=>{
+ if(sharedWorkspaceModeActive&&sharedWorkspaceSession){
+  if(sharedViewer()){
+   applySharedWorkspaceSnapshot(sharedWorkspaceSession.state.payload);
+   render();toast('הגיבוי נשמר במכשיר, אך הרשאת הצפייה אינה מאפשרת לשחזר אותו לעסק המשותף.');return;
+  }
+  if(cloudConflict||sharedWorkspaceSession.state.conflict){
+   const state=sharedWorkspaceSession.state;
+   applySharedWorkspaceSnapshot(state.pendingSnapshot||state.payload);
+   render();toast('יש לפתור תחילה את התנגשות הסנכרון. הגיבוי שיובא נשאר שמור במכשיר.');return;
+  }
+  read();
+  save();return;
+ }
+ read();if(cloudReady&&!cloudConflict)save();else render();
+});
 function queueCloudSave(snapshot=snapshotFor()){
  const userId=window.mtUser?.id;
  if(!userId||!snapshot)return Promise.resolve();
