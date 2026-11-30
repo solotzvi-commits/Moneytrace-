@@ -48,8 +48,13 @@
    const id=business.businessId;
    const remote=await api.loadWorkspace(id);
    const remotePayload=remote.payload?clone(remote.payload):null;
+   const pendingRaw=storage.getItem(pendingKey(id));
    const pending=readPending(id);
    state.revision=remote.revision;
+   if(pendingRaw&&!pending){
+    state.payload=remotePayload||clone(blank());state.conflict=true;state.pendingSnapshot=null;
+    return {status:'conflict',business,revision:remote.revision,error:new Error('A local pending workspace snapshot is unreadable and was preserved.')};
+   }
    if(pending){
     state.pendingSnapshot=pending.snapshot;
     if(pending.version!==1||!Number.isInteger(pending.baseRevision)||pending.baseRevision!==remote.revision){
