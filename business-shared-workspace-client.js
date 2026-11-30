@@ -1,5 +1,5 @@
 /* MONEYTRACE shared Business Mode RPC client.
-   This adapter contains no direct table access and is only loaded behind the shared-workspace release flag. */
+   This adapter contains no direct table access; callers must gate it behind the shared-workspace release flag. */
 (function(root,factory){
  'use strict';
  const api=factory();
