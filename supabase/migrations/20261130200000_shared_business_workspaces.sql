@@ -240,12 +240,12 @@ begin
       using errcode = '23505';
   end if;
 
-  insert into private.mt_business_invitations(
+  insert into private.mt_business_invitations as new_invite(
     business_id,email,role,created_by
   ) values (
     p_business_id,v_email,p_role,v_actor
   )
-  returning invitation_id,invite_token,expires_at
+  returning new_invite.invitation_id,new_invite.invite_token,new_invite.expires_at
   into v_invitation_id,v_token,v_expires_at;
 
   insert into public.mt_audit_events(
