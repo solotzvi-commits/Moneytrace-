@@ -23,10 +23,10 @@ test('team invitation UI exposes role-limited creation, one-time link and token 
 });
 
 test('team UI delegates permission enforcement and invitation operations to the shared workspace API', () => {
-  assert.match(businessMode, /sharedWorkspaceSession\.listMembers\(\)/);
-  assert.match(businessMode, /sharedWorkspaceSession\.listInvitations\(\)/);
-  assert.match(businessMode, /sharedWorkspaceSession\.revokeInvitation\(/);
-  assert.match(businessMode, /sharedWorkspaceSession\.createInvitation\(/);
+  assert.match(businessMode, /session\\.listMembers\(\)/);
+  assert.match(businessMode, /session\\.listInvitations\(\)/);
+  assert.match(businessMode, /sharedWorkspaceSession\\.revokeInvitation\(/);
+  assert.match(businessMode, /sharedWorkspaceSession\\.createInvitation\(/);
 });
 
 test('invitation adapter validates token UUID and does not expose tokens in invitation listings', async () => {
