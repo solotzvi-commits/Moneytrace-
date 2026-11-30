@@ -181,7 +181,7 @@
    reversals.push({
     legacyReversalId:entry.id,
     legacyOriginalId:entry.reversalOf,
-    reason:'Legacy reversal: '+entry.memo,
+    reason:('Legacy reversal: '+entry.memo).slice(0,500),
     alreadyStaged:!!existing,
     status:existing?.status||'waiting_for_original'
    });
