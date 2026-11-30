@@ -84,8 +84,8 @@ async function pumpAccountingOutbox(){
  }finally{accountingOutboxPumpActive=false}
 }
 function scheduleAccountingOutbox(){
- if(!accountingLedgerRuntimeReady()||accountingOutboxPumpActive||!cloudReady||cloudConflict)return;
- Promise.resolve().then(()=>pumpAccountingOutbox()).catch(error=>console.error('MONEYTRACE accounting outbox retry failed',error));
+ if(!accountingLedgerRuntimeReady()||!cloudReady||cloudConflict)return;
+ if(!accountingOutboxPumpActive)Promise.resolve().then(()=>pumpAccountingOutbox()).catch(error=>console.error('MONEYTRACE accounting outbox retry failed',error));
  scheduleRelationalAccountingWork();
 }
 
@@ -497,7 +497,7 @@ function renderRelationalAccounting(){
  const blockedManual=(data.accountingManualOutbox||[]).filter(x=>x?.status==='blocked');
  const pendingReversals=(data.accountingReversalOutbox||[]).filter(x=>x?.status==='pending');
  const reversedIds=new Set(journal.map(x=>x.reversalOf).filter(Boolean));
- const pendingReverseIds=new Set(pendingReversals.map(x=>String(x.originalEntryId)));
+ const pendingReverseIds=new Set((data.accountingReversalOutbox||[]).filter(x=>x&&['pending','posted'].includes(x.status)).map(x=>String(x.originalEntryId)));
  const fmt=money;
  const options=state.activeAccounts.map(a=>'<option value="'+esc(a.code)+'">'+esc(a.code)+' · '+esc(a.name)+'</option>').join('');
  const debitDefault=state.accountByCode['1000']?'1000':String(state.activeAccounts[0]?.code||'');
@@ -596,7 +596,7 @@ document.addEventListener('click',e=>{if(!profile)return;const historyBtn=e.targ
   const original=(relationalAccountingState.journal||[]).find(x=>String(x.id)===reverse.dataset.bizReverse);
   if(!original||original.reversalOf)return;
   const alreadyReversed=(relationalAccountingState.journal||[]).some(x=>String(x.reversalOf||'')===String(original.id));
-  const alreadyPending=(data.accountingReversalOutbox||[]).some(x=>String(x.originalEntryId)===String(original.id)&&x.status==='pending');
+  const alreadyPending=(data.accountingReversalOutbox||[]).some(x=>String(x.originalEntryId)===String(original.id));
   if(alreadyReversed||alreadyPending){toast('כבר קיימת או ממתינה פקודת ביטול עבור הפקודה הזו.');return}
   const reason=prompt('מה סיבת ביטול הפקודה?');
   if(!reason||!reason.trim())return;
