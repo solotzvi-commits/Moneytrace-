@@ -465,15 +465,33 @@ async function activateSharedBusiness(business,legacySnapshot=null){
  if(sharedBusinessRole==='owner')await api.initializeLegacyWorkspace(client,sharedBusinessId,sharedBusinessRole);
  const remote=await api.loadWorkspace(client,sharedBusinessId,sharedBusinessRole);
  if(generation!==cloudGeneration||window.mtUser?.id!==userId||sharedBusinessId!==business.business_id)return;
- if(remote){
+ const remoteRevision=Number(remote?.revision||0);
+ const pendingRaw=localStorage.getItem(PENDING(userId));
+ const guards=window.MTBusinessCloudSyncGuards;
+ const pending=guards?.parsePending(pendingRaw);
+ if(pendingRaw&&!pending){
+  cloudRevision=remoteRevision;cloudConflict=true;cloudReady=false;
+  cloudStatus='Conflict — unreadable shared local copy preserved';
+  sharedTeamError='עותק סנכרון מקומי אינו קריא. הורד גיבוי לפני ניסיון שחזור.';
+ }else if(pending){
+  profile=pending.snapshot.profile||null;data={...blank(),...(pending.snapshot.data||{})};
+  cloudRevision=remoteRevision;
+  if(!guards?.canRetryPending(pending,remoteRevision)){
+   cloudConflict=true;cloudReady=false;
+   cloudStatus='Conflict — shared workspace changed';
+  }else{
+   cloudConflict=false;cloudReady=true;cloudStatus='Syncing…';
+   writeLocalSnapshot();
+  }
+ }else if(remote){
   if(hasWorkspaceData(localSnapshot)&&JSON.stringify(localSnapshot)!==JSON.stringify(remote.payload)){
    persistPending(userId,localSnapshot,null);
-   cloudConflict=true;cloudReady=false;cloudRevision=remote.revision;
+   cloudConflict=true;cloudReady=false;cloudRevision=remoteRevision;
    cloudStatus='Conflict — local and shared cloud copies preserved';
   }else{
    profile=remote.payload.profile||null;data={...blank(),...(remote.payload.data||{})};
    legacyAccountingImportCloudAcknowledged=data.accountingLegacyImport?.version===1&&data.accountingLegacyImport?.status==='completed';
-   writeLocalSnapshot();cloudRevision=remote.revision;cloudReady=true;cloudConflict=false;cloudStatus='Synced to shared business';
+   writeLocalSnapshot();cloudRevision=remoteRevision;cloudReady=true;cloudConflict=false;cloudStatus='Synced to shared business';
   }
  }else{
   if(sharedBusinessRole!=='owner')throw new Error('סביבת העסק עדיין לא אותחלה על ידי הבעלים. פנה לבעל העסק.');
@@ -489,7 +507,10 @@ async function activateSharedBusiness(business,legacySnapshot=null){
   }
  }
  await loadSharedTeam();
- if(generation===cloudGeneration&&window.mtUser?.id===userId)render();
+ if(generation===cloudGeneration&&window.mtUser?.id===userId){
+  if(pending&&cloudReady&&!cloudConflict)await queueSharedCloudSave(pending.snapshot);
+  render();
+ }
 }
 async function hydrateSharedBusinesses(preferredBusinessId=null){
  const user=window.mtUser,client=window.mtSupabase;
