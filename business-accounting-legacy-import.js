@@ -181,6 +181,7 @@
    reversals.push({
     legacyReversalId:entry.id,
     legacyOriginalId:entry.reversalOf,
+    reversalDate:entry.date,
     reason:('Legacy reversal: '+entry.memo).slice(0,500),
     alreadyStaged:!!existing,
     status:existing?.status||'waiting_for_original'
@@ -228,7 +229,7 @@
    cash:previewResult.cash.map(x=>({sourceType:x.sourceType,sourceId:x.sourceId})),
    futureCash:previewResult.futureCash.map(x=>({sourceType:x.sourceType,sourceId:x.sourceId})),
    manual:previewResult.manual.map(x=>({legacyEntryId:x.id})),
-   reversals:previewResult.reversals.map(x=>({legacyReversalId:x.legacyReversalId,legacyOriginalId:x.legacyOriginalId,reason:x.reason}))
+   reversals:previewResult.reversals.map(x=>({legacyReversalId:x.legacyReversalId,legacyOriginalId:x.legacyOriginalId,reversalDate:x.reversalDate,reason:x.reason}))
   };
   for(const item of previewResult.cash){
    const staged=cloud.stage(data,{id:item.sourceId,date:item.date,title:item.memo,amount:item.amount},item.sourceType);
