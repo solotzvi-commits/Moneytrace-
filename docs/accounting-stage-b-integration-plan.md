@@ -133,7 +133,7 @@ This integration depends on the unreleased accounting migration and new link/sou
 
 Migration source: `supabase/migrations/20261130163000_business_accounting_workspace_bridge.sql`.
 
-- `private.mt_workspace_business_links` maps one authenticated user to one ledger business, with a unique business link and no client table grants.
+- `private.mt_workspace_business_links` maps one authenticated user to one ledger business, with a unique business link, a composite foreign key that requires the linked user to remain a business member, and no client table grants.
 - `public.mt_get_or_create_workspace_business(text,char)` takes a transaction-scoped per-user advisory lock, returns the existing mapping on retry, or creates the business, owner membership, and seeded chart of accounts in one transaction.
 - `private.mt_business_source_events` stores a business-scoped source identity, canonical request payload, idempotency key, and journal entry reference. It is RLS-enabled and inaccessible to browser table operations.
 - `public.mt_post_business_source_event(uuid,text,text,date,text,numeric)` accepts a source identity and cash amount, not arbitrary journal lines. It serializes requests for the same source, returns the original journal entry for an identical normalized payload, rejects a changed payload, and creates the source record and journal entry in the same database transaction.
