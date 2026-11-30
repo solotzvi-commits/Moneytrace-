@@ -136,3 +136,21 @@ test('save writes a business-keyed pending snapshot and updates revision after a
  assert.equal(storage.getItem(session.pendingKey(A)),null);
  assert.ok(storage.getItem(session.cacheKey(A)));
 });
+
+test('a save acknowledged after switching workspaces clears only its original pending marker',async()=>{
+ const api=apiMock(),storage=storageMock();api.businesses.push(membership(A),membership(B));
+ api.rows.set(A,{payload:{profile:{name:'A'},data:{entries:[]}},revision:1});
+ api.rows.set(B,{payload:{profile:{name:'B'},data:{entries:[]}},revision:1});
+ const session=create({api,storage,userId:'user-a',blankSnapshot:blank});
+ await session.initialize();
+ let release;
+ const originalSave=api.saveWorkspace;
+ api.saveWorkspace=(id,payload,revision)=>id===A?new Promise(resolve=>{release=async()=>resolve(await originalSave(id,payload,revision))}):originalSave(id,payload,revision);
+ const pendingSave=session.save({profile:{name:'A updated'},data:{entries:[]}});
+ await session.selectBusiness(B);
+ await release();
+ await pendingSave;
+ assert.equal(session.state.activeBusinessId,B);
+ assert.equal(storage.getItem(session.pendingKey(A)),null);
+ assert.equal(JSON.parse(storage.getItem(session.cacheKey(A))).profile.name,'A updated');
+});
