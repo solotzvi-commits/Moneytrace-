@@ -93,4 +93,3 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&dialog.open
 new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1)scan(node)}).observe(main,{childList:true,subtree:true});
 scan();
 })();
-

@@ -30,4 +30,3 @@ test('menu labels and user content are handled safely',()=>{
  assert.match(menu,/\.business-tabs,\[role="dialog"\]/);
  assert.match(menu,/aria-expanded/);
 });
-

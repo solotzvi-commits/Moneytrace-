@@ -91,4 +91,3 @@ html[dir="ltr"] .modal-close{left:auto;right:16px}
 html[dir="ltr"] .settings-card{text-align:left}
 html[dir="ltr"] .sidebar-bottom{text-align:left}
 @media(max-width:700px){html[dir="ltr"] #mainApp .sidebar{left:auto;right:auto;border-right:0}html[dir="ltr"] #mainApp .main{margin-left:0}html[dir="ltr"] .profile-menu{right:12px}}
-

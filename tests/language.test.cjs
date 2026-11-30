@@ -133,4 +133,3 @@ test('business sync statuses are localized when generated dynamically in either 
  assert.equal(h.api.translate('סונכרן לענן'),'Synced to cloud');
  assert.equal(h.api.translate('מוכן לסנכרון'),'Ready to sync');
 });
-
