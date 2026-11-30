@@ -48,11 +48,15 @@ function save(){
 }
 function writeLocalSnapshot(){localStorage.setItem(PROFILE(),JSON.stringify(profile));localStorage.setItem(STORE(),JSON.stringify(data))}
 function accountingLedgerRuntimeReady(){
- // Require the deployed schema, relational read model, and explicit legacy-import
- // completion before hiding the JSON journal or posting any new accounting events.
+ // Global release flags only assert that the server schema and read client are deployed.
  return window.MONEYTRACE_ACCOUNTING_LEDGER_ENABLED===true
-  &&window.MONEYTRACE_ACCOUNTING_LEDGER_READ_MODEL_READY===true
-  &&window.MONEYTRACE_ACCOUNTING_LEGACY_IMPORT_COMPLETE===true;
+  &&window.MONEYTRACE_ACCOUNTING_LEDGER_READ_MODEL_READY===true;
+}
+function accountingLedgerPostingAllowed(){
+ // The workspace must explicitly begin its own reviewed import before any outbox is posted.
+ return accountingLedgerRuntimeReady()
+  &&data.accountingLegacyImport?.version===1
+  &&['importing','completed'].includes(data.accountingLegacyImport?.status);
 }
 function stageAccountingSource(entry,sourceType){
  const adapter=window.MTBusinessAccountingCloud;
@@ -62,7 +66,7 @@ function stageAccountingSource(entry,sourceType){
 }
 async function pumpAccountingOutbox(){
  const adapter=window.MTBusinessAccountingCloud,userId=window.mtUser?.id,generation=cloudGeneration;
- if(!accountingLedgerRuntimeReady()||!adapter||accountingOutboxPumpActive||!userId||!window.mtSupabase||!cloudReady||cloudConflict)return {status:'disabled',processed:0};
+ if(!accountingLedgerPostingAllowed()||!adapter||accountingOutboxPumpActive||!userId||!window.mtSupabase||!cloudReady||cloudConflict)return {status:'disabled',processed:0};
  if(!Array.isArray(data.accountingOutbox)||!data.accountingOutbox.some(item=>item?.status==='pending'))return {status:'empty',processed:0};
  const isCurrent=()=>window.mtUser?.id===userId&&generation===cloudGeneration&&cloudReady&&!cloudConflict;
  accountingOutboxPumpActive=true;
@@ -84,7 +88,7 @@ async function pumpAccountingOutbox(){
  }finally{accountingOutboxPumpActive=false}
 }
 function scheduleAccountingOutbox(){
- if(!accountingLedgerRuntimeReady()||!cloudReady||cloudConflict)return;
+ if(!accountingLedgerPostingAllowed()||!cloudReady||cloudConflict)return;
  if(!accountingOutboxPumpActive)Promise.resolve().then(()=>pumpAccountingOutbox()).catch(error=>console.error('MONEYTRACE accounting outbox retry failed',error));
  scheduleRelationalAccountingWork();
 }
@@ -99,11 +103,11 @@ function createAccountingRequestId(){
  }
  throw new Error('Secure request IDs are unavailable in this browser. Use a supported secure browser.');
 }
-function accountingLedgerUiEnabled(){return accountingLedgerRuntimeReady();}
+function accountingLedgerUiEnabled(){return accountingLedgerRuntimeReady()&&data.accountingLegacyImport?.version===1&&data.accountingLegacyImport?.status==='completed';}
 function currentRelationalLedger(){return relationalAccountingState.userId===window.mtUser?.id&&relationalAccountingState.status==='ready';}
 async function loadRelationalAccountingLedger(force=false){
  const userId=window.mtUser?.id,client=window.mtSupabase;
- if(!accountingLedgerUiEnabled())return {status:'disabled'};
+ if(!accountingLedgerPostingAllowed())return {status:'disabled'};
  if(!userId||!client||!cloudReady||cloudConflict){
   relationalAccountingState={...relationalAccountingState,status:'waiting',userId,error:null};
   render();return {status:'waiting'};
@@ -147,7 +151,7 @@ async function persistAccountingWorkspaceAcknowledged(userId,generation){
 }
 async function pumpManualJournalOutbox(){
  const userId=window.mtUser?.id,generation=cloudGeneration;
- if(!accountingLedgerUiEnabled()||manualLedgerPumpActive||!currentRelationalLedger()||!userId||!Array.isArray(data.accountingManualOutbox))return {status:'disabled',processed:0};
+ if(!accountingLedgerPostingAllowed()||manualLedgerPumpActive||!currentRelationalLedger()||!userId||!Array.isArray(data.accountingManualOutbox))return {status:'disabled',processed:0};
  const pending=data.accountingManualOutbox.filter(item=>item&&item.status==='pending'&&(!item.nextAttemptAt||!Number.isFinite(Date.parse(item.nextAttemptAt))||Date.parse(item.nextAttemptAt)<=Date.now()));
  if(!pending.length)return {status:'empty',processed:0};
  manualLedgerPumpActive=true;let processed=0;
@@ -191,7 +195,7 @@ async function pumpManualJournalOutbox(){
 }
 async function pumpReversalOutbox(){
  const userId=window.mtUser?.id,generation=cloudGeneration;
- if(!accountingLedgerUiEnabled()||reversalLedgerPumpActive||!currentRelationalLedger()||!userId||!Array.isArray(data.accountingReversalOutbox))return {status:'disabled',processed:0};
+ if(!accountingLedgerPostingAllowed()||reversalLedgerPumpActive||!currentRelationalLedger()||!userId||!Array.isArray(data.accountingReversalOutbox))return {status:'disabled',processed:0};
  const pending=data.accountingReversalOutbox.filter(item=>item&&item.status==='pending'&&(!item.nextAttemptAt||!Number.isFinite(Date.parse(item.nextAttemptAt))||Date.parse(item.nextAttemptAt)<=Date.now()));
  if(!pending.length)return {status:'empty',processed:0};
  reversalLedgerPumpActive=true;let processed=0;
@@ -233,7 +237,7 @@ async function pumpReversalOutbox(){
  }finally{reversalLedgerPumpActive=false;render()}
 }
 function scheduleRelationalAccountingWork(){
- if(!accountingLedgerUiEnabled()||!cloudReady||cloudConflict)return;
+ if(!accountingLedgerPostingAllowed()||!cloudReady||cloudConflict)return;
  if(!currentRelationalLedger()){
   loadRelationalAccountingLedger().catch(error=>console.error('MONEYTRACE relational accounting ledger could not load',error));
   return;
