@@ -115,3 +115,17 @@ test('the Business Mode UI records receipts and prevents deleting paid requests'
   assert.match(source, /MTBusinessPayments\.recordInvoiceCollection\(data,paid\.dataset\.bizPaid,today\(\)/);
   assert.match(source, /key==='invoice'&&data\.invoices\.some\(x=>x\.id===del\.dataset\.id&&x\.status==='paid'\)/);
 });
+
+test('cash-flow forecast treats transactions dated today as already posted, not future planned movement', () => {
+  const Accounting = require('../business-accounting-core.js');
+  const result = Accounting.cashflowForecast([
+    { date: '2026-11-30', kind: 'income', amount: 1250, title: 'Receipt received today' },
+    { date: '2026-12-01', kind: 'income', amount: 300, title: 'Future income' },
+    { date: '2026-11-30', kind: 'expense', amount: 40, title: 'Expense posted today' },
+    { date: '2026-12-02', kind: 'expense', amount: 80, title: 'Future expense' }
+  ], [], '2026-11-30', 30);
+  assert.equal(result.plannedIncome, 300);
+  assert.equal(result.plannedExpenses, 80);
+  assert.equal(result.netExpectedMovement, 220);
+  assert.equal(result.schedule.length, 2);
+});
