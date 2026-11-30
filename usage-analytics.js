@@ -31,7 +31,7 @@ async function renderDashboard(){
  root.innerHTML='<div class="insight-box"><b>טוען נתוני שימוש…</b><p>הנתונים מציגים פעילות מצטברת בלבד.</p></div>';
  const since=new Date(Date.now()-30*DAY).toISOString();
  const {data,error}=await client.from('app_usage_events').select('user_id,event_name,feature_name,created_at').gte('created_at',since).order('created_at',{ascending:false}).limit(10000);
- if(error){root.innerHTML='<div class="notice"><b>לא ניתן לטעון נתונים</b><p>בדוק שהרצת usage-analytics.sql ושחשבון המנהל קיבל App Metadata עם role=admin. '+escapeHtml(error.message)+'</p></div>';return}
+ if(error){root.innerHTML='<div class="notice"><b>לא ניתן לטעון נתונים</b><p>בדוק שמיגרציות Supabase יושמו ושחשבון המנהל קיבל App Metadata עם role=admin. '+escapeHtml(error.message)+'</p></div>';return}
  const rows=data||[],now=Date.now(),opens=rows.filter(x=>x.event_name==='app_open');
  const unique=arr=>new Set(arr.map(x=>x.user_id)).size;
  const active=days=>unique(opens.filter(x=>now-new Date(x.created_at).getTime()<days*DAY));
