@@ -29,8 +29,7 @@ update mt_workspace_bridge_context
 set business_a=public.mt_get_or_create_workspace_business('Bridge test business','ILS');
 
 select extensions.ok(
-  current_setting('test.nonexistent',true) is null
-  and (select business_a is not null from mt_workspace_bridge_context),
+  (select business_a is not null from mt_workspace_bridge_context),
   'workspace business is created for the authenticated owner'
 );
 select extensions.is(
@@ -146,10 +145,12 @@ select extensions.ok(
 
 insert into public.mt_business_members(business_id,user_id,role)
 select business_a,user_viewer,'viewer' from mt_workspace_bridge_context;
-select set_config('request.jwt.claim.sub',(select user_viewer::text from mt_workspace_bridge_context),true);
+select set_config('test.viewer_user',(select user_viewer::text from mt_workspace_bridge_context),true);
+select set_config('test.viewer_business',(select business_a::text from mt_workspace_bridge_context),true);
+select set_config('request.jwt.claim.sub',current_setting('test.viewer_user'),true);
 set local role authenticated;
 select extensions.throws_ok(
-  $$select public.mt_post_business_source_event((select business_a from mt_workspace_bridge_context),'customer_receipt','viewer-post-001',date '2026-11-30','Viewer posting','[]'::jsonb)$$,
+  $select public.mt_post_business_source_event(current_setting('test.viewer_business')::uuid,'customer_receipt','viewer-post-001',date '2026-11-30','Viewer posting','[]'::jsonb)$,
   '42501',
   'Insufficient business permission',
   'viewer role cannot post source events'
