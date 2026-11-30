@@ -17,9 +17,11 @@ const TYPES={
  other:{name:'עסק אחר',desc:'סביבת ניהול גמישה שאפשר להתאים אישית',modules:['dashboard','customers','suppliers','invoices','inventory','cashflow','profit','tax','reports','ai'],tips:['תעד כל הכנסה והוצאה עסקית','בדוק תזרים וחשבוניות פתוחות','הגדר קטגוריות שמתאימות לעסק']}
 };
 const MODULES=[['dashboard','לוח בקרה'],['accounting','הנהלת חשבונות'],['customers','לקוחות'],['suppliers','ספקים'],['invoices','חשבוניות וגבייה'],['inventory','מלאי ומוצרים'],['staff','עובדים ומשמרות'],['special','כלים ייעודיים לעסק'],['cashflow','תזרים מזומנים'],['profit','רווחיות'],['tax','מעקב מסים'],['reports','דוחות'],['ai','יועץ עסקי AI']];
-const blank=()=>({customers:[],suppliers:[],supplierBills:[],products:[],invoices:[],entries:[],accountingOutbox:[],staff:[],special:[]});
+const blank=()=>({customers:[],suppliers:[],supplierBills:[],products:[],invoices:[],entries:[],accountingOutbox:[],accountingManualOutbox:[],accountingReversalOutbox:[],staff:[],special:[]});
 let profile=null,data=blank(),currentModule='dashboard';
 let initialized=false,cloudReady=false,cloudLoading=null,cloudLoadingUser=null,cloudGeneration=0,cloudRevision=0,cloudQueue=Promise.resolve(),cloudStatus='Local device storage',cloudConflict=false,accountingOutboxPumpActive=false;
+let relationalAccountingState={status:'idle',userId:null,businessId:null,accounts:[],activeAccounts:[],accountByCode:{},journal:[],error:null};
+let relationalLedgerLoadGeneration=0,manualLedgerPumpActive=false,reversalLedgerPumpActive=false;
 function read(){try{profile=JSON.parse(localStorage.getItem(PROFILE())||'null')}catch{profile=null}try{data={...blank(),...JSON.parse(localStorage.getItem(STORE())||'{}')}}catch{data=blank()}if(profile){profile.modules=profile.modules||[];if(!profile.modules.includes('accounting'))profile.modules.push('accounting');}}
 function snapshotFor(userId=window.mtUser?.id){
  if(userId===window.mtUser?.id)return JSON.parse(JSON.stringify({profile,data}));
@@ -82,6 +84,140 @@ async function pumpAccountingOutbox(){
 function scheduleAccountingOutbox(){
  if(!accountingLedgerRuntimeReady()||accountingOutboxPumpActive||!cloudReady||cloudConflict)return;
  Promise.resolve().then(()=>pumpAccountingOutbox()).catch(error=>console.error('MONEYTRACE accounting outbox retry failed',error));
+}
+
+function createAccountingRequestId(){
+ if(typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function')return crypto.randomUUID();
+ if(typeof crypto!=='undefined'&&typeof crypto.getRandomValues==='function'){
+  const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);
+  bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
+  const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+  return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
+ }
+ throw new Error('Secure request IDs are unavailable in this browser. Use a supported secure browser.');
+}
+function accountingLedgerUiEnabled(){return accountingLedgerRuntimeReady();}
+function currentRelationalLedger(){return relationalAccountingState.userId===window.mtUser?.id&&relationalAccountingState.status==='ready';}
+async function loadRelationalAccountingLedger(force=false){
+ const userId=window.mtUser?.id,client=window.mtSupabase;
+ if(!accountingLedgerUiEnabled())return {status:'disabled'};
+ if(!userId||!client||!cloudReady||cloudConflict){
+  relationalAccountingState={...relationalAccountingState,status:'waiting',userId,error:null};
+  render();return {status:'waiting'};
+ }
+ if(!force&&relationalAccountingState.userId===userId&&relationalAccountingState.status==='loading')return relationalAccountingState.promise;
+ if(!force&&relationalAccountingState.userId===userId&&relationalAccountingState.status==='ready')return relationalAccountingState;
+ const generation=++relationalLedgerLoadGeneration;
+ relationalAccountingState={status:'loading',userId,businessId:null,accounts:[],activeAccounts:[],accountByCode:{},journal:[],error:null};
+ render();
+ const isCurrent=()=>generation===relationalLedgerLoadGeneration&&window.mtUser?.id===userId;
+ const promise=(async()=>{
+  try{
+   const ledger=await window.MTBusinessAccountingLedger.loadLedger({
+    client,businessName:profile?.name||'MONEYTRACE Business',currency:'ILS',isCurrent
+   });
+   if(!isCurrent())return {status:'stale'};
+   relationalAccountingState={status:'ready',userId,...ledger,error:null};
+   render();scheduleRelationalAccountingWork();
+   return relationalAccountingState;
+  }catch(error){
+   if(isCurrent()){
+    relationalAccountingState={status:'error',userId,businessId:null,accounts:[],activeAccounts:[],accountByCode:{},journal:[],error:String(error?.message||error)};
+    render();
+   }
+   return {status:'error',error};
+  }
+ })();
+ relationalAccountingState.promise=promise;
+ return promise;
+}
+async function persistAccountingWorkspaceAcknowledged(userId,generation){
+ if(window.mtUser?.id!==userId||generation!==cloudGeneration||!cloudReady||cloudConflict)throw new Error('The business workspace is not ready to sync accounting requests.');
+ const snapshot=snapshotFor(userId);
+ if(!snapshot)throw new Error('The business workspace snapshot is unavailable.');
+ persistPending(userId,snapshot,cloudRevision);
+ await queueCloudSave(snapshot);
+ if(window.mtUser?.id!==userId||generation!==cloudGeneration)throw new Error('The signed-in account changed before accounting sync completed.');
+ if(!cloudReady||cloudConflict)throw new Error('The business workspace sync is paused. The accounting request remains safely queued.');
+ const pending=window.MTBusinessCloudSyncGuards?.parsePending(localStorage.getItem(PENDING(userId)));
+ if(pending&&window.MTBusinessCloudSyncGuards?.pendingMatches(pending,snapshot))throw new Error('The accounting request has not yet been acknowledged by cloud workspace sync.');
+}
+async function pumpManualJournalOutbox(){
+ const userId=window.mtUser?.id,generation=cloudGeneration;
+ if(!accountingLedgerUiEnabled()||manualLedgerPumpActive||!currentRelationalLedger()||!userId||!Array.isArray(data.accountingManualOutbox))return {status:'disabled',processed:0};
+ const pending=data.accountingManualOutbox.filter(item=>item&&item.status==='pending'&&(!item.nextAttemptAt||!Number.isFinite(Date.parse(item.nextAttemptAt))||Date.parse(item.nextAttemptAt)<=Date.now()));
+ if(!pending.length)return {status:'empty',processed:0};
+ manualLedgerPumpActive=true;let processed=0;
+ try{
+  const isCurrent=()=>window.mtUser?.id===userId&&generation===cloudGeneration&&currentRelationalLedger();
+  for(const item of pending){
+   if(!isCurrent())return {status:'stale',processed};
+   try{
+    await persistAccountingWorkspaceAcknowledged(userId,generation);
+    const journalEntryId=await window.MTBusinessAccountingLedger.postManual({
+     client:window.mtSupabase,businessId:relationalAccountingState.businessId,
+     entry:{date:item.date,memo:item.memo,lines:item.lines},
+     accountByCode:relationalAccountingState.accountByCode,idempotencyKey:item.idempotencyKey
+    });
+    if(!isCurrent())return {status:'stale',processed};
+    item.status='posted';item.journalEntryId=journalEntryId;item.postedAt=new Date().toISOString();item.lastError=null;item.nextAttemptAt=null;processed++;
+    writeLocalSnapshot();persistPending(userId,snapshotFor(userId),cloudRevision);
+    await persistAccountingWorkspaceAcknowledged(userId,generation);
+    await loadRelationalAccountingLedger(true);
+   }catch(error){
+    if(!isCurrent())return {status:'stale',processed};
+    item.attempts=Math.max(0,Number(item.attempts)||0)+1;
+    item.lastAttemptAt=new Date().toISOString();
+    item.lastError=String(error?.message||error).slice(0,500);
+    item.nextAttemptAt=new Date(Date.now()+Math.min(3600000,60000*(2**Math.min(item.attempts-1,6)))).toISOString();
+    writeLocalSnapshot();persistPending(userId,snapshotFor(userId),cloudRevision);
+    try{await queueCloudSave(snapshotFor(userId))}catch{}
+    toast('הפקודה נשמרה בתור. הסנכרון ינסה שוב לאחר שהחיבור יתייצב.');
+    return {status:'retry_scheduled',processed,error:item.lastError};
+   }
+  }
+  return {status:'complete',processed};
+ }finally{manualLedgerPumpActive=false;render()}
+}
+async function pumpReversalOutbox(){
+ const userId=window.mtUser?.id,generation=cloudGeneration;
+ if(!accountingLedgerUiEnabled()||reversalLedgerPumpActive||!currentRelationalLedger()||!userId||!Array.isArray(data.accountingReversalOutbox))return {status:'disabled',processed:0};
+ const pending=data.accountingReversalOutbox.filter(item=>item&&item.status==='pending'&&(!item.nextAttemptAt||!Number.isFinite(Date.parse(item.nextAttemptAt))||Date.parse(item.nextAttemptAt)<=Date.now()));
+ if(!pending.length)return {status:'empty',processed:0};
+ reversalLedgerPumpActive=true;let processed=0;
+ try{
+  const isCurrent=()=>window.mtUser?.id===userId&&generation===cloudGeneration&&currentRelationalLedger();
+  for(const item of pending){
+   if(!isCurrent())return {status:'stale',processed};
+   try{
+    await persistAccountingWorkspaceAcknowledged(userId,generation);
+    const reversalId=await window.MTBusinessAccountingLedger.reverseEntry({
+     client:window.mtSupabase,businessId:relationalAccountingState.businessId,
+     originalEntryId:item.originalEntryId,reason:item.reason,idempotencyKey:item.idempotencyKey
+    });
+    if(!isCurrent())return {status:'stale',processed};
+    item.status='posted';item.reversalEntryId=reversalId;item.postedAt=new Date().toISOString();item.lastError=null;item.nextAttemptAt=null;processed++;
+    writeLocalSnapshot();persistPending(userId,snapshotFor(userId),cloudRevision);
+    await persistAccountingWorkspaceAcknowledged(userId,generation);
+    await loadRelationalAccountingLedger(true);
+   }catch(error){
+    if(!isCurrent())return {status:'stale',processed};
+    item.attempts=Math.max(0,Number(item.attempts)||0)+1;
+    item.lastAttemptAt=new Date().toISOString();
+    item.lastError=String(error?.message||error).slice(0,500);
+    item.nextAttemptAt=new Date(Date.now()+Math.min(3600000,60000*(2**Math.min(item.attempts-1,6)))).toISOString();
+    writeLocalSnapshot();persistPending(userId,snapshotFor(userId),cloudRevision);
+    try{await queueCloudSave(snapshotFor(userId))}catch{}
+    toast('בקשת הביטול נשמרה בתור. הסנכרון ינסה שוב לאחר שהחיבור יתייצב.');
+    return {status:'retry_scheduled',processed,error:item.lastError};
+   }
+  }
+  return {status:'complete',processed};
+ }finally{reversalLedgerPumpActive=false;render()}
+}
+function scheduleRelationalAccountingWork(){
+ if(!accountingLedgerUiEnabled()||!cloudReady||cloudConflict)return;
+ Promise.resolve().then(()=>pumpManualJournalOutbox()).then(()=>pumpReversalOutbox()).catch(error=>console.error('MONEYTRACE relational accounting queue failed',error));
 }
 window.addEventListener('mt:backup-restored',()=>{read();if(cloudReady&&!cloudConflict)save();else render()});
 function queueCloudSave(snapshot=snapshotFor()){
