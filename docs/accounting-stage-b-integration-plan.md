@@ -198,3 +198,8 @@ The branch now includes a read-only preview and an explicit, per-workspace impor
 - If completion acknowledgement fails, the old view remains active and the user can retry the finalization. Cloud hydration restores the acknowledgement state from the remote workspace snapshot.
 
 The runtime still requires the two global release flags for the hosted schema/read client. In addition, `data.accountingLegacyImport` must be completed and cloud-acknowledged **for the current workspace**. No global import flag can stand in for each user's review. The import UI and schema rollout remain disabled until the server deployment is separately approved.
+
+
+### Legacy reversal date preservation
+
+The Stage A reversal RPC intentionally uses the original entry's date for a new correction. That is not sufficient for importing an already-existing legacy reversal, whose date may be a later accounting period. Migration `20261130190000_business_accounting_reversal_date.sql` therefore adds `mt_reverse_journal_entry_on_date`. It validates and includes the requested reversal date in its canonical idempotency payload, copies/inverts the original stored lines, records the reversal date in the audit event, and retains the original 4-argument RPC unchanged for compatibility. The importer stores each legacy reversal's own date in its durable outbox and uses this new RPC; it does not substitute the original entry date.
