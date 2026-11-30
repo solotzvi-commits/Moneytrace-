@@ -36,7 +36,13 @@ No direct client grants are made on the private invitation or snapshot tables. A
 
 This slice does not yet implement member removal, role changes, ownership transfer, invitation email delivery, or browser UI. Accounting-specific rights continue to be enforced by the Stage A journal RPCs: bookkeepers can post ordinary entries but cannot reverse; owner/admin/accountant can reverse.
 
-## Next integration slice
+## Browser RPC adapter (implemented)
+
+`business-shared-workspaces.js` is a small browser-side adapter for the RPC contract above. It is loaded only when Business Mode is opened, normalizes RPC responses, validates business/invitation IDs and workspace revisions, and propagates database authorization/conflict errors without hiding their codes. It never calls the private tables directly and never exposes invitation tokens through list responses. The one-time token is returned only by invitation creation; link construction requires HTTPS (except localhost).
+
+The adapter is not yet connected to Business Mode and no release flag is enabled. Existing user-keyed Business Mode sync remains unchanged until the following integration and the required production migration rollout are separately approved.
+
+## Remaining integration slice
 
 1. Add a business switcher that calls `mt_list_my_businesses` and selects one business ID.
 2. Change local cache and pending-sync keys from user ID to business ID, retaining a migration path for the owner's old local snapshot.
