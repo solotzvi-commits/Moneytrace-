@@ -70,7 +70,8 @@ function stageAccountingSource(entry,sourceType){
 async function pumpAccountingOutbox(){
  const adapter=window.MTBusinessAccountingCloud,userId=window.mtUser?.id,generation=cloudGeneration;
  if(!accountingLedgerPostingAllowed()||!adapter||accountingOutboxPumpActive||!userId||!window.mtSupabase||!cloudReady||cloudConflict)return {status:'disabled',processed:0};
- if(!Array.isArray(data.accountingOutbox)||!data.accountingOutbox.some(item=>item?.status==='pending'))return {status:'empty',processed:0};
+ const cashToday=new Date().toISOString().slice(0,10);
+ if(!Array.isArray(data.accountingOutbox)||!data.accountingOutbox.some(item=>item&&(item.status==='pending'||item.status==='deferred'&&String(item.date||'')<=cashToday)))return {status:'empty',processed:0};
  const isCurrent=()=>window.mtUser?.id===userId&&generation===cloudGeneration&&cloudReady&&!cloudConflict;
  accountingOutboxPumpActive=true;
  try{
