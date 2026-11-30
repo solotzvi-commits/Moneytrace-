@@ -128,6 +128,24 @@ test('a lost RPC response remains pending and a later retry reuses the same sour
   assert.equal(staged.journalEntryId, 'journal-id-after-retry');
 });
 
+test('authorization and invalid source errors are blocked rather than retried forever', async () => {
+  const client = deferredClient({
+    mt_post_business_source_event: async () => ({
+      data: null,
+      error: { code: '42501', message: 'Insufficient business permission' }
+    })
+  });
+  const data = {};
+  const staged = Cloud.stage(data, event(), 'customer_receipt').event;
+  const result = await Cloud.drain({
+    enabled: true, client, userId: 'user-1', businessName: 'Acme',
+    events: data.accountingOutbox
+  });
+  assert.equal(result.status, 'blocked');
+  assert.equal(staged.status, 'blocked');
+  assert.equal(staged.nextAttemptAt, null);
+});
+
 test('changed-payload conflict is blocked instead of being retried forever', async () => {
   const client = deferredClient({
     mt_post_business_source_event: async () => ({
