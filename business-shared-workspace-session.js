@@ -128,9 +128,12 @@
    queue=queue.catch(()=>{}).then(async()=>{
     if(state.activeBusinessId!==id)throw Object.assign(new Error('Business selection changed before the save was sent.'),{code:'STALE'});
     const savedRevision=await api.saveWorkspace(id,next,baseRevision);
-    if(state.activeBusinessId!==id)throw Object.assign(new Error('Business selection changed while the save was in flight.'),{code:'STALE'});
-    state.revision=savedRevision;state.payload=clone(next);state.pendingSnapshot=null;
+    // The server accepted this business snapshot even if the user switched workspaces
+    // while the request was in flight. Clear only that business's pending marker.
     storage.removeItem(pendingKey(id));persistSnapshot(id,next);
+    if(state.activeBusinessId===id){
+     state.revision=savedRevision;state.payload=clone(next);state.pendingSnapshot=null;
+    }
     return savedRevision;
    });
    return queue.catch(error=>{
