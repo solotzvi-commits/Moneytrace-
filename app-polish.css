@@ -63,6 +63,25 @@ body.mt-light #mainApp .business-sync-actions button{background:#eef3f8;color:#3
 @media(min-width:1900px){#mainApp .main{padding-inline:72px}#mainApp .content-grid{gap:24px}#mainApp .business-dashboard-columns{gap:22px}}
 
 /* English switches document flow and the fixed desktop shell to left-to-right. */
+.context-section-menu-trigger{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;margin-inline-start:auto;border:1px solid var(--mt-border);border-radius:12px;background:var(--mt-surface-raised);color:var(--mt-text);cursor:pointer}
+.context-section-menu-trigger:hover{border-color:var(--mt-accent);background:rgba(85,214,165,.1)}
+.context-section-menu-trigger svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.context-section-menu-trigger:focus-visible,.context-section-menu-item:focus-visible,.context-section-menu-close:focus-visible{outline:2px solid var(--mt-accent);outline-offset:3px}
+.context-section-menu{width:min(560px,calc(100vw - 28px));max-width:none;max-height:min(78vh,720px);padding:0;border:1px solid var(--mt-border);border-radius:20px;background:#111b2b;color:var(--mt-text);box-shadow:0 24px 80px #0009}
+.context-section-menu::backdrop{background:rgba(3,8,18,.68);backdrop-filter:blur(3px)}
+.context-section-menu-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:12px;padding:18px 20px;border-bottom:1px solid var(--mt-border);background:#111b2b}
+.context-section-menu-head h2{flex:1;min-width:0;margin:0;font-size:18px}
+.context-section-menu-close{width:38px;height:38px;border:1px solid var(--mt-border);border-radius:11px;background:var(--mt-surface-raised);color:var(--mt-text);font-size:22px;cursor:pointer}
+.context-section-menu-body{display:grid;gap:18px;max-height:calc(min(78vh,720px) - 76px);overflow:auto;padding:18px 20px 22px}
+.context-section-menu-group{display:grid;gap:9px}
+.context-section-menu-group h3{margin:0;color:var(--mt-muted);font-size:12px;font-weight:700}
+.context-section-menu-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.context-section-menu-item{min-height:44px;padding:10px 12px;border:1px solid var(--mt-border);border-radius:11px;background:var(--mt-surface-raised);color:var(--mt-text);text-align:start;cursor:pointer}
+.context-section-menu-item:hover{border-color:var(--mt-accent);background:rgba(85,214,165,.1)}
+.context-section-menu-empty{margin:0;color:var(--mt-muted);line-height:1.6}
+body.mt-light .context-section-menu,body.mt-light .context-section-menu-head{background:#fff;color:#182334}
+body.mt-light .context-section-menu-close,body.mt-light .context-section-menu-item,body.mt-light .context-section-menu-trigger{background:#f1f5f9;color:#182334;border-color:#cbd5e1}
+@media(max-width:520px){.context-section-menu{width:calc(100vw - 20px);max-height:84vh;border-radius:16px}.context-section-menu-body{max-height:calc(84vh - 76px);padding:15px}.context-section-menu-head{padding:14px 15px}.context-section-menu-items{grid-template-columns:1fr}.context-section-menu-item{min-height:46px}}
 html[dir="ltr"] body{direction:ltr}
 html[dir="ltr"] #mainApp .sidebar{right:auto;left:0;border-left:0;border-right:1px solid var(--line)}
 html[dir="ltr"] #mainApp .main{margin-right:0;margin-left:252px}
