@@ -1,0 +1,31 @@
+name: MONEYTRACE Database Migration Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  database:
+    name: Fresh local Supabase reset and pgTAP
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: 3.4.0
+      - name: Start isolated local Supabase stack
+        run: supabase start -x studio,edge-runtime,logflare,vector
+      - name: Rebuild schema from every checked-in migration
+        run: supabase db reset --local --no-seed
+      - name: Run database integrity tests
+        run: supabase test db --local
+      - name: Stop local stack
+        if: always()
+        run: supabase stop --no-backup
