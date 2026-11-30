@@ -194,14 +194,17 @@ async function pumpManualJournalOutbox(){
      toast('הפקודה התקבלה מהשרת. סטטוס האישור נשמר במכשיר וממתין לסנכרון.');
      return {status:'posted_sync_pending',processed,error:item.lastError};
     }
+    const errorCode=String(error?.code||''),errorMessage=String(error?.message||error);
+    const permanent=['23505','42501','22023','55000','P0002'].includes(errorCode)||/not available in this business chart|already been reversed|insufficient business permission|not found/i.test(errorMessage);
+    item.status=permanent?'blocked':'pending';
     item.attempts=Math.max(0,Number(item.attempts)||0)+1;
     item.lastAttemptAt=new Date().toISOString();
-    item.lastError=String(error?.message||error).slice(0,500);
-    item.nextAttemptAt=new Date(Date.now()+Math.min(3600000,60000*(2**Math.min(item.attempts-1,6)))).toISOString();
+    item.lastError=errorMessage.slice(0,500);
+    item.nextAttemptAt=permanent?null:new Date(Date.now()+Math.min(3600000,60000*(2**Math.min(item.attempts-1,6)))).toISOString();
     writeLocalSnapshot();persistPending(userId,snapshotFor(userId),cloudRevision);
     try{await queueCloudSave(snapshotFor(userId))}catch{}
-    toast('הפקודה נשמרה בתור. הסנכרון ינסה שוב לאחר שהחיבור יתייצב.');
-    return {status:'retry_scheduled',processed,error:item.lastError};
+    toast(permanent?'הפקודה חסומה ודורשת בדיקה לפני ניסיון נוסף.':'הפקודה נשמרה בתור. הסנכרון ינסה שוב לאחר שהחיבור יתייצב.');
+    return {status:permanent?'blocked':'retry_scheduled',processed,error:item.lastError};
    }
   }
   return {status:'complete',processed};
@@ -237,14 +240,17 @@ async function pumpReversalOutbox(){
      toast('פקודת הביטול התקבלה מהשרת. סטטוס האישור נשמר במכשיר וממתין לסנכרון.');
      return {status:'posted_sync_pending',processed,error:item.lastError};
     }
+    const errorCode=String(error?.code||''),errorMessage=String(error?.message||error);
+    const permanent=['23505','42501','22023','55000','P0002'].includes(errorCode)||/not available in this business chart|already been reversed|insufficient business permission|not found/i.test(errorMessage);
+    item.status=permanent?'blocked':'pending';
     item.attempts=Math.max(0,Number(item.attempts)||0)+1;
     item.lastAttemptAt=new Date().toISOString();
-    item.lastError=String(error?.message||error).slice(0,500);
-    item.nextAttemptAt=new Date(Date.now()+Math.min(3600000,60000*(2**Math.min(item.attempts-1,6)))).toISOString();
+    item.lastError=errorMessage.slice(0,500);
+    item.nextAttemptAt=permanent?null:new Date(Date.now()+Math.min(3600000,60000*(2**Math.min(item.attempts-1,6)))).toISOString();
     writeLocalSnapshot();persistPending(userId,snapshotFor(userId),cloudRevision);
     try{await queueCloudSave(snapshotFor(userId))}catch{}
-    toast('בקשת הביטול נשמרה בתור. הסנכרון ינסה שוב לאחר שהחיבור יתייצב.');
-    return {status:'retry_scheduled',processed,error:item.lastError};
+    toast(permanent?'בקשת הביטול חסומה ודורשת בדיקה לפני ניסיון נוסף.':'בקשת הביטול נשמרה בתור. הסנכרון ינסה שוב לאחר שהחיבור יתייצב.');
+    return {status:permanent?'blocked':'retry_scheduled',processed,error:item.lastError};
    }
   }
   return {status:'complete',processed};
