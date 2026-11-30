@@ -83,25 +83,23 @@
 
   const attemptAt=now();
   const today=new Date(attemptAt).toISOString().slice(0,10);
-  let changed=0;
+  const changedEvents=[];
   for(const event of events){
-   if(!event||!['pending','deferred'].includes(event.status)||!validDate(event.date))continue;
+   if(!event||!['pending','deferred'].includes(event.status)||!isoDay(event.date))continue;
    if(event.date>today&&event.status==='pending'){
     event.status='deferred';
     event.nextAttemptAt=null;
     event.lastError='Future-dated entry is planned, not a cash event yet.';
-    changed++;
+    changedEvents.push(event);
    }else if(event.date<=today&&event.status==='deferred'){
     event.status='pending';
     event.nextAttemptAt=null;
     event.lastError=null;
-    changed++;
+    changedEvents.push(event);
    }
   }
-  if(changed&&isCurrent()){
-   for(const event of events.filter(item=>item&&(['pending','deferred'].includes(item.status)))){
-    if(event.date>today||event.date<=today)await onUpdate(event);
-   }
+  if(changedEvents.length&&isCurrent()){
+   for(const event of changedEvents)await onUpdate(event);
   }
   const pending=events.filter(event=>event&&event.status==='pending'&&event.date<=today
    &&(!event.nextAttemptAt||!Number.isFinite(Date.parse(event.nextAttemptAt))||Date.parse(event.nextAttemptAt)<=attemptAt));
