@@ -26,6 +26,8 @@ jobs:
         run: supabase db reset --local --no-seed
       - name: Run database integrity tests
         run: supabase test db --local
+      - name: Run concurrent accounting RPC regressions
+        run: node --test tests/business-accounting-concurrency.test.cjs
       - name: Stop local stack
         if: always()
         run: supabase stop --no-backup
