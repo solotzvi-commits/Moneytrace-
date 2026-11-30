@@ -24,7 +24,9 @@ This version did **not** exist in the production migration ledger. It gives clea
 
 ### RLS auto-enable guard
 
-`20261108230538_revoke_public_execution_rls_auto_enable.sql` recreates the deployed `public.rls_auto_enable()` function and `ensure_rls` event trigger. The function definition, SECURITY DEFINER flag, fixed `pg_catalog` search path, event tags and effective function ACL were inspected from PostgreSQL catalogs. The original SQL file was not found.
+`20261108230538_revoke_public_execution_rls_auto_enable.sql` recreates the deployed `public.rls_auto_enable()` function and `ensure_rls` event trigger, including the observed client-execution revocation. The function definition, SECURITY DEFINER flag, fixed `pg_catalog` search path, event tags and effective function ACL were inspected from PostgreSQL catalogs. The original SQL file was not found.
+
+The production migration name describes revoking public execution, but the live catalog also contains the function and trigger. They may have been provisioned separately by project setup or manual SQL before or alongside the recorded migration. This reconstructed source ensures the *observed final state* exists in a fresh local database; it does not prove that the original historical migration created those objects or establish the original sequence.
 
 ### Financial settings
 
