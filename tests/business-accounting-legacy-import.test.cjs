@@ -15,7 +15,7 @@ function fixture(){
   ],
   accountingOutbox:[],
   accountingJournal:[
-   {id:'manual-1',date:'2026-11-27',memo:'Opening funds',lines:[{account:'1000',debit:500,credit:0},{account:'3000',debit:0,credit:500}]},
+   {id:'manual-1',date:'2026-11-27',memo:'Opening funds',reversedBy:'manual-reversal-1',lines:[{account:'1000',debit:500,credit:0},{account:'3000',debit:0,credit:500}]},
    {id:'manual-reversal-1',date:'2026-11-28',memo:'Reversal: Opening funds — Correction',reversalOf:'manual-1',lines:[{account:'1000',debit:0,credit:500},{account:'3000',debit:500,credit:0}]}
   ],
   accountingManualOutbox:[],
@@ -87,6 +87,16 @@ test('preview rejects legacy manual journals with invalid accounts, unbalanced l
  assert.ok(result.issues.some(x=>/not balanced/.test(x.message)));
  assert.ok(result.issues.some(x=>/invalid/.test(x.message)));
  assert.equal(result.canStart,false);
+});
+
+test('preview blocks reversals whose references or amounts do not exactly reverse the original',()=>{
+ const missingBackReference=fixture();
+ delete missingBackReference.accountingJournal[0].reversedBy;
+ assert.ok(Import.preview(missingBackReference,options).issues.some(x=>/does not match the original journal reversal reference/.test(x.message)));
+ const changedAmounts=fixture();
+ changedAmounts.accountingJournal[1].lines[0].credit=400;
+ changedAmounts.accountingJournal[1].lines[1].debit=400;
+ assert.ok(Import.preview(changedAmounts,options).issues.some(x=>/does not exactly reverse the original journal lines/.test(x.message)));
 });
 
 test('preview blocks orphaned or inconsistent reversal histories',()=>{
