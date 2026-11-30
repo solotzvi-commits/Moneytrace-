@@ -227,3 +227,19 @@ test('legacy business data is retained as its own company when the user also has
  assert.deepEqual(session.state.payload,legacy);
  assert.equal(session.state.revision,1);
 });
+
+test('a legacy local snapshot that differs from the migrated cloud snapshot becomes an explicit conflict',async()=>{
+ const api=apiMock(),storage=storageMock();api.businesses.push(membership(A));
+ api.rows.set(A,{payload:{profile:{name:'Cloud copy'},data:{entries:[{id:'cloud'}]}},revision:5});
+ const local={profile:{name:'Local copy'},data:{entries:[{id:'local'}]}};
+ const session=create({api,storage,userId:'user-a',blankSnapshot:blank});
+ const result=await session.initialize({legacySnapshot:local,importLegacySnapshot:true});
+ assert.equal(result.status,'conflict');
+ assert.equal(session.state.conflict,true);
+ assert.equal(session.state.payload.profile.name,'Cloud copy');
+ assert.equal(session.state.pendingSnapshot.profile.name,'Local copy');
+ assert.equal(JSON.parse(storage.getItem(session.pendingKey(A))).baseRevision,null);
+ const resolved=await session.resolveConflict('local');
+ assert.equal(resolved.revision,6);
+ assert.equal(session.state.payload.profile.name,'Local copy');
+});
