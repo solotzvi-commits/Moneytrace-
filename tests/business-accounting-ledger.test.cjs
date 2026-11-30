@@ -78,6 +78,28 @@ test('loads the complete relational journal and maps account UUIDs back to accou
   assert.equal(client.calls.filter(call => call.kind === 'rpc').length, 1);
 });
 
+test('historical postings remain readable when their account is now inactive', async () => {
+  const rent = '88888888-8888-4888-8888-888888888888';
+  const client = mockClient({
+    accounts: [
+      { id: CASH, business_id: BUSINESS, code: '1000', name: 'Cash', account_type: 'asset', is_active: true },
+      { id: rent, business_id: BUSINESS, code: '5200', name: 'Rent', account_type: 'expense', is_active: false }
+    ],
+    entries: [{
+      id: JOURNAL, business_id: BUSINESS, entry_number: 1, entry_date: '2026-11-30',
+      memo: 'Prior rent payment', source: 'manual', reversal_of: null, created_at: null
+    }],
+    lines: [
+      { id: LINE1, business_id: BUSINESS, journal_entry_id: JOURNAL, account_id: CASH, description: '', debit: 0, credit: 20 },
+      { id: LINE2, business_id: BUSINESS, journal_entry_id: JOURNAL, account_id: rent, description: '', debit: 20, credit: 0 }
+    ]
+  });
+  const loaded = await Ledger.loadLedger({ client, businessName: 'Acme' });
+  assert.equal(loaded.journal[0].lines[1].account, '5200');
+  assert.equal(loaded.accountByCode['5200'], undefined);
+  assert.ok(loaded.accounts.some(account => account.code === '5200' && account.is_active === false));
+});
+
 test('loads account, journal and line pages without silently truncating larger ledgers', async () => {
   const entries = Array.from({ length: 5 }, (_, i) => ({
     id: `44444444-4444-4444-8444-${String(i + 1).padStart(12, '0')}`,
