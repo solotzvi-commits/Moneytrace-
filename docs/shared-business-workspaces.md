@@ -1,0 +1,52 @@
+# Shared Business Mode: server foundation
+
+## Decision
+
+Move the operational Business Mode workspace from a user-owned cloud snapshot to a business-owned shared snapshot. A signed-in user can belong to several businesses, each business owns one canonical operational workspace, and access is determined by `mt_business_members` membership and role.
+
+Do not treat the current JSON row keyed by `user_id` as a shared workspace. It is a private owner snapshot. Do not use the one-user `mt_workspace_business_links` bridge as the membership model: it only preserves the original owner's default business mapping.
+
+## Existing state
+
+- `mt_businesses` and `mt_business_members` already model a business and roles: owner, admin, accountant, bookkeeper, and viewer.
+- The current operational cloud snapshot is `public.mt_business_workspace_data`, keyed by `user_id`. Employees cannot yet share that data.
+- The Stage B workspace link maps one original user to one relational ledger business. It does not provide an employee invitation flow or a company-level operational snapshot.
+- The relational accounting foundation remains unreleased and is not installed in the hosted project.
+
+## New server foundation in this branch
+
+Migration `20261130200000_shared_business_workspaces.sql` adds:
+
+1. **Business-keyed workspace snapshots** in `private.mt_business_workspace_snapshots`. Members read through `mt_load_business_workspace`; owner, admin, accountant and bookkeeper write through `mt_save_business_workspace`. Writes use expected-revision compare-and-swap, so a concurrent employee update cannot silently overwrite another.
+2. **Verified-email invitations** in `private.mt_business_invitations`. Owners can invite any supported role. Admins can invite accountant, bookkeeper and viewer but cannot grant admin. Tokens expire after seven days, are single-use, can be revoked, and can only be accepted by the matching verified account email.
+3. **Membership discovery** through `mt_list_my_businesses`, `mt_list_business_members`, and `mt_list_business_invitations`.
+4. **Compatibility copy** of already-linked user snapshots into business-keyed storage during the local migration, preserving the old user-keyed row.
+
+No direct client grants are made on the private invitation or snapshot tables. All operations go through security-definer RPCs with an empty search path and explicit membership/role checks. Invitation creation, acceptance and revocation are written to the business audit log.
+
+## Role policy in this slice
+
+| Role | Read shared workspace | Write operational workspace | Invite employees | Invite admin |
+| --- | --- | --- | --- | --- |
+| Owner | Yes | Yes | Yes | Yes |
+| Admin | Yes | Yes | Yes | No |
+| Accountant | Yes | Yes | No | No |
+| Bookkeeper | Yes | Yes | No | No |
+| Viewer | Yes | No | No | No |
+
+This slice does not yet implement member removal, role changes, ownership transfer, invitation email delivery, or browser UI. Accounting-specific rights continue to be enforced by the Stage A journal RPCs: bookkeepers can post ordinary entries but cannot reverse; owner/admin/accountant can reverse.
+
+## Next integration slice
+
+1. Add a business switcher that calls `mt_list_my_businesses` and selects one business ID.
+2. Change local cache and pending-sync keys from user ID to business ID, retaining a migration path for the owner's old local snapshot.
+3. Replace direct `mt_business_workspace_data` table calls with the load/save RPCs and business ID. Keep revision conflict handling.
+4. Add an invitation screen that creates an invitation and delivers the returned one-time link using a trusted email service. Never put a Supabase service-role key in browser code.
+5. Add member list, pending invitation list, revoke, and role-change UX. Member removal and ownership transfer require separate audited RPCs and tests.
+
+## Release safety
+
+- This migration depends on the unreleased Stage A/Stage B accounting schema.
+- GitHub Actions applies it only to the disposable local Supabase stack and runs pgTAP tests.
+- No hosted Supabase migration, data import, feature flag, email delivery or production setting is changed in this branch.
+- Production migration-history reconciliation must be handled as a separate, reviewed rollout before this migration can ever be applied to the hosted project.
