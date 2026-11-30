@@ -593,14 +593,14 @@ function renderSharedTeamPanel(){
 }
 function applySharedRoleRestrictions(root){
  if(!activeSharedWorkspace()||sharedWriter())return;
- root.querySelectorAll('.business-page form').forEach(form=>form.querySelectorAll('input,select,textarea,button').forEach(control=>control.disabled=true));
- root.querySelectorAll('.business-page button').forEach(button=>{
+ root.querySelectorAll('form').forEach(form=>form.querySelectorAll('input,select,textarea,button').forEach(control=>control.disabled=true));
+ root.querySelectorAll('button').forEach(button=>{
   if(button.classList.contains('business-tab')||['bizExport','bizAccountingExport'].includes(button.id))return;
   button.disabled=true;
  });
- root.querySelectorAll('.business-page input,.business-page select,.business-page textarea').forEach(control=>{control.disabled=true});
- const page=root.querySelector('.business-page');
- if(page)page.insertAdjacentHTML('afterbegin','<div class="business-alert">לתפקיד '+esc(sharedRoleName(sharedBusinessRole))+' יש הרשאת צפייה בלבד.</div>');
+ root.querySelectorAll('input,select,textarea').forEach(control=>{if(control.id!=='bizSharedBusinessSelect')control.disabled=true});
+ const page=root.querySelector('.business-page')||root;
+ page.insertAdjacentHTML('afterbegin','<div class="business-alert">לתפקיד '+esc(sharedRoleName(sharedBusinessRole))+' יש הרשאת צפייה בלבד.</div>');
 }
 async function createSharedInvitation(form){
  if(!activeSharedWorkspace()||!['owner','admin'].includes(sharedBusinessRole))throw new Error('אין לך הרשאה להזמין חברי צוות.');
@@ -994,6 +994,21 @@ if(f.id==='bizVat'){e.preventDefault();profile.vat=+new FormData(f).get('vat');s
 if(f.id==='bizAsk'){e.preventDefault();const q=new FormData(f).get('question'),t=monthTotals(),open=data.invoices.filter(x=>x.status!=='paid'),low=data.products.filter(x=>x.stock<=x.reorder);const ans=`${profile.name}: החודש תועדו הכנסות של ${money(t.inc)}, הוצאות של ${money(t.out)} ורווח תפעולי של ${money(t.net)}. יש ${open.length} דרישות תשלום פתוחות ו-${low.length} פריטים במלאי שדורשים בדיקה. השאלה שלך: "${q}". כדי לקבל המלצה מדויקת יותר, הוסף תנועות, לקוחות ומוצרים מלאים.`;f.querySelector('#bizAnswer').textContent=ans}
 });
 document.addEventListener('click',e=>{
+ const copyInvite=e.target.closest('#bizCopySharedInvite');
+ if(copyInvite){
+  if(!sharedInviteUrl)return;
+  if(navigator.clipboard?.writeText)navigator.clipboard.writeText(sharedInviteUrl).then(()=>toast('קישור ההזמנה הועתק.')).catch(()=>prompt('העתק את קישור ההזמנה:',sharedInviteUrl));
+  else prompt('העתק את קישור ההזמנה:',sharedInviteUrl);
+  return;
+ }
+ const revokeInvite=e.target.closest('[data-biz-revoke-invite]');
+ if(revokeInvite){
+  revokeInvite.disabled=true;
+  sharedApi().revokeInvitation(window.mtSupabase,revokeInvite.dataset.bizRevokeInvite)
+   .then(async()=>{await loadSharedTeam();render();toast('ההזמנה בוטלה.')})
+   .catch(error=>{revokeInvite.disabled=false;toast(error.message||'לא ניתן לבטל את ההזמנה')});
+  return;
+ }
  if(e.target.closest('#bizStartLegacyImport')){try{startLegacyAccountingImport()}catch(error){toast(error.message||'לא ניתן להתחיל ייבוא')}return}
  if(e.target.closest('#bizRetryLegacyImport')){retryLegacyAccountingImport();toast('נשלח ניסיון סנכרון מחדש לרשומות הממתינות.');return}
  if(e.target.closest('#bizFinalizeLegacyImport')){finalizeLegacyAccountingImport().catch(error=>toast(error.message||'לא ניתן להשלים את הייבוא'));return}
@@ -1006,7 +1021,15 @@ document.addEventListener('click',e=>{
  }
  if(e.target.closest('#bizRetrySync')){retryCloudSync();return}if(e.target.closest('#bizKeepLocalVersion')){keepLocalVersion();return}if(e.target.closest('#bizUseCloudVersion')){useCloudVersion();return}});
 document.addEventListener('input',e=>{if(e.target.id!=='bizCustomerSearch')return;const q=e.target.value.trim().toLocaleLowerCase('he');document.querySelectorAll('[data-customer-search]').forEach(row=>{row.style.display=row.dataset.customerSearch.includes(q)?'':'none'})});
-document.addEventListener('change',e=>{const cb=e.target.closest('[data-biz-module]');if(!cb||!profile)return;const k=cb.dataset.bizModule;profile.modules=profile.modules||[];profile.modules=cb.checked?[...new Set([...profile.modules,k])]:profile.modules.filter(x=>x!==k);save();render()});
+document.addEventListener('change',e=>{
+ const picker=e.target.closest('#bizSharedBusinessSelect');
+ if(picker){switchSharedBusiness(picker.value).catch(error=>{toast(error.message||'לא ניתן לעבור לסביבת העסק');render()});return}
+ const cb=e.target.closest('[data-biz-module]');
+ if(!cb||!profile||!sharedWriter())return;
+ const k=cb.dataset.bizModule;profile.modules=profile.modules||[];
+ profile.modules=cb.checked?[...new Set([...profile.modules,k])]:profile.modules.filter(x=>x!==k);
+ save();render();
+});
 document.addEventListener('click',e=>{if(!profile)return;const historyBtn=e.target.closest('[data-biz-customer-history]');if(historyBtn){const panel=$('#bizCustomerHistory-'+historyBtn.dataset.bizCustomerHistory);if(panel){panel.classList.toggle('hidden');historyBtn.textContent=panel.classList.contains('hidden')?'היסטוריית תשלומים':'הסתרת היסטוריה'}return;}const tab=e.target.closest('[data-biz-view]');if(tab){if(tab.dataset.bizAction==='new-entry'){currentModule='dashboard';render();setTimeout(()=>$('#bizEntry')?.scrollIntoView({behavior:'smooth',block:'center'}),50);return;}currentModule=tab.dataset.bizView;render();return;}const reverse=e.target.closest('[data-biz-reverse]');if(reverse){
  if(!accountingLedgerUiEnabled()&&(['importing','finalizing'].includes(data.accountingLegacyImport?.status)||data.accountingLegacyImport?.status==='completed'&&!legacyAccountingImportCloudAcknowledged)){toast('יש להשלים את ייבוא היומן הקיים לפני ביטול פקודה.');return}
  if(accountingLedgerUiEnabled()){
