@@ -17,9 +17,11 @@ const TYPES={
  other:{name:'עסק אחר',desc:'סביבת ניהול גמישה שאפשר להתאים אישית',modules:['dashboard','customers','suppliers','invoices','inventory','cashflow','profit','tax','reports','ai'],tips:['תעד כל הכנסה והוצאה עסקית','בדוק תזרים וחשבוניות פתוחות','הגדר קטגוריות שמתאימות לעסק']}
 };
 const MODULES=[['dashboard','לוח בקרה'],['accounting','הנהלת חשבונות'],['customers','לקוחות'],['suppliers','ספקים'],['invoices','חשבוניות וגבייה'],['inventory','מלאי ומוצרים'],['staff','עובדים ומשמרות'],['special','כלים ייעודיים לעסק'],['cashflow','תזרים מזומנים'],['profit','רווחיות'],['tax','מעקב מסים'],['reports','דוחות'],['ai','יועץ עסקי AI']];
-const blank=()=>({customers:[],suppliers:[],supplierBills:[],products:[],invoices:[],entries:[],accountingOutbox:[],staff:[],special:[]});
+const blank=()=>({customers:[],suppliers:[],supplierBills:[],products:[],invoices:[],entries:[],accountingOutbox:[],accountingManualOutbox:[],accountingReversalOutbox:[],staff:[],special:[]});
 let profile=null,data=blank(),currentModule='dashboard';
 let initialized=false,cloudReady=false,cloudLoading=null,cloudLoadingUser=null,cloudGeneration=0,cloudRevision=0,cloudQueue=Promise.resolve(),cloudStatus='Local device storage',cloudConflict=false,accountingOutboxPumpActive=false;
+let relationalAccountingState={status:'idle',userId:null,businessId:null,accounts:[],activeAccounts:[],accountByCode:{},journal:[],error:null};
+let relationalLedgerLoadGeneration=0,manualLedgerPumpActive=false,reversalLedgerPumpActive=false;
 function read(){try{profile=JSON.parse(localStorage.getItem(PROFILE())||'null')}catch{profile=null}try{data={...blank(),...JSON.parse(localStorage.getItem(STORE())||'{}')}}catch{data=blank()}if(profile){profile.modules=profile.modules||[];if(!profile.modules.includes('accounting'))profile.modules.push('accounting');}}
 function snapshotFor(userId=window.mtUser?.id){
  if(userId===window.mtUser?.id)return JSON.parse(JSON.stringify({profile,data}));
@@ -46,9 +48,15 @@ function save(){
 }
 function writeLocalSnapshot(){localStorage.setItem(PROFILE(),JSON.stringify(profile));localStorage.setItem(STORE(),JSON.stringify(data))}
 function accountingLedgerRuntimeReady(){
- // Keep postings disabled until the hosted schema is deployed and the UI reads
- // relational journal rows as its source of truth. Both flags are absent by default.
- return window.MONEYTRACE_ACCOUNTING_LEDGER_ENABLED===true&&window.MONEYTRACE_ACCOUNTING_LEDGER_READ_MODEL_READY===true;
+ // Global release flags only assert that the server schema and read client are deployed.
+ return window.MONEYTRACE_ACCOUNTING_LEDGER_ENABLED===true
+  &&window.MONEYTRACE_ACCOUNTING_LEDGER_READ_MODEL_READY===true;
+}
+function accountingLedgerPostingAllowed(){
+ // The workspace must explicitly begin its own reviewed import before any outbox is posted.
+ return accountingLedgerRuntimeReady()
+  &&data.accountingLegacyImport?.version===1
+  &&['importing','completed'].includes(data.accountingLegacyImport?.status);
 }
 function stageAccountingSource(entry,sourceType){
  const adapter=window.MTBusinessAccountingCloud;
@@ -58,7 +66,7 @@ function stageAccountingSource(entry,sourceType){
 }
 async function pumpAccountingOutbox(){
  const adapter=window.MTBusinessAccountingCloud,userId=window.mtUser?.id,generation=cloudGeneration;
- if(!accountingLedgerRuntimeReady()||!adapter||accountingOutboxPumpActive||!userId||!window.mtSupabase||!cloudReady||cloudConflict)return {status:'disabled',processed:0};
+ if(!accountingLedgerPostingAllowed()||!adapter||accountingOutboxPumpActive||!userId||!window.mtSupabase||!cloudReady||cloudConflict)return {status:'disabled',processed:0};
  if(!Array.isArray(data.accountingOutbox)||!data.accountingOutbox.some(item=>item?.status==='pending'))return {status:'empty',processed:0};
  const isCurrent=()=>window.mtUser?.id===userId&&generation===cloudGeneration&&cloudReady&&!cloudConflict;
  accountingOutboxPumpActive=true;
@@ -80,8 +88,161 @@ async function pumpAccountingOutbox(){
  }finally{accountingOutboxPumpActive=false}
 }
 function scheduleAccountingOutbox(){
- if(!accountingLedgerRuntimeReady()||accountingOutboxPumpActive||!cloudReady||cloudConflict)return;
- Promise.resolve().then(()=>pumpAccountingOutbox()).catch(error=>console.error('MONEYTRACE accounting outbox retry failed',error));
+ if(!accountingLedgerPostingAllowed()||!cloudReady||cloudConflict)return;
+ if(!accountingOutboxPumpActive)Promise.resolve().then(()=>pumpAccountingOutbox()).catch(error=>console.error('MONEYTRACE accounting outbox retry failed',error));
+ scheduleRelationalAccountingWork();
+}
+
+function createAccountingRequestId(){
+ if(typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function')return crypto.randomUUID();
+ if(typeof crypto!=='undefined'&&typeof crypto.getRandomValues==='function'){
+  const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);
+  bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
+  const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+  return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
+ }
+ throw new Error('Secure request IDs are unavailable in this browser. Use a supported secure browser.');
+}
+function accountingLedgerUiEnabled(){return accountingLedgerRuntimeReady()&&data.accountingLegacyImport?.version===1&&data.accountingLegacyImport?.status==='completed';}
+function currentRelationalLedger(){return relationalAccountingState.userId===window.mtUser?.id&&relationalAccountingState.status==='ready';}
+async function loadRelationalAccountingLedger(force=false){
+ const userId=window.mtUser?.id,client=window.mtSupabase;
+ if(!accountingLedgerPostingAllowed())return {status:'disabled'};
+ if(!userId||!client||!cloudReady||cloudConflict){
+  relationalAccountingState={...relationalAccountingState,status:'waiting',userId,error:null};
+  render();return {status:'waiting'};
+ }
+ if(!force&&relationalAccountingState.userId===userId&&relationalAccountingState.status==='loading')return relationalAccountingState.promise;
+ if(!force&&relationalAccountingState.userId===userId&&relationalAccountingState.status==='ready')return relationalAccountingState;
+ const generation=++relationalLedgerLoadGeneration;
+ relationalAccountingState={status:'loading',userId,businessId:null,accounts:[],activeAccounts:[],accountByCode:{},journal:[],error:null};
+ render();
+ const isCurrent=()=>generation===relationalLedgerLoadGeneration&&window.mtUser?.id===userId;
+ const promise=(async()=>{
+  try{
+   const ledger=await window.MTBusinessAccountingLedger.loadLedger({
+    client,businessName:profile?.name||'MONEYTRACE Business',currency:'ILS',isCurrent
+   });
+   if(!isCurrent())return {status:'stale'};
+   relationalAccountingState={status:'ready',userId,...ledger,error:null};
+   render();scheduleRelationalAccountingWork();
+   return relationalAccountingState;
+  }catch(error){
+   if(isCurrent()){
+    relationalAccountingState={status:'error',userId,businessId:null,accounts:[],activeAccounts:[],accountByCode:{},journal:[],error:String(error?.message||error)};
+    render();
+   }
+   return {status:'error',error};
+  }
+ })();
+ relationalAccountingState.promise=promise;
+ return promise;
+}
+async function persistAccountingWorkspaceAcknowledged(userId,generation){
+ if(window.mtUser?.id!==userId||generation!==cloudGeneration||!cloudReady||cloudConflict)throw new Error('The business workspace is not ready to sync accounting requests.');
+ const snapshot=snapshotFor(userId);
+ if(!snapshot)throw new Error('The business workspace snapshot is unavailable.');
+ persistPending(userId,snapshot,cloudRevision);
+ await queueCloudSave(snapshot);
+ if(window.mtUser?.id!==userId||generation!==cloudGeneration)throw new Error('The signed-in account changed before accounting sync completed.');
+ if(!cloudReady||cloudConflict)throw new Error('The business workspace sync is paused. The accounting request remains safely queued.');
+ const pending=window.MTBusinessCloudSyncGuards?.parsePending(localStorage.getItem(PENDING(userId)));
+ if(pending&&window.MTBusinessCloudSyncGuards?.pendingMatches(pending,snapshot))throw new Error('The accounting request has not yet been acknowledged by cloud workspace sync.');
+}
+async function pumpManualJournalOutbox(){
+ const userId=window.mtUser?.id,generation=cloudGeneration;
+ if(!accountingLedgerPostingAllowed()||manualLedgerPumpActive||!currentRelationalLedger()||!userId||!Array.isArray(data.accountingManualOutbox))return {status:'disabled',processed:0};
+ const pending=data.accountingManualOutbox.filter(item=>item&&item.status==='pending'&&(!item.nextAttemptAt||!Number.isFinite(Date.parse(item.nextAttemptAt))||Date.parse(item.nextAttemptAt)<=Date.now()));
+ if(!pending.length)return {status:'empty',processed:0};
+ manualLedgerPumpActive=true;let processed=0;
+ try{
+  const isCurrent=()=>window.mtUser?.id===userId&&generation===cloudGeneration&&currentRelationalLedger();
+  for(const item of pending){
+   if(!isCurrent())return {status:'stale',processed};
+   try{
+    await persistAccountingWorkspaceAcknowledged(userId,generation);
+    const journalEntryId=await window.MTBusinessAccountingLedger.postManual({
+     client:window.mtSupabase,businessId:relationalAccountingState.businessId,
+     entry:{date:item.date,memo:item.memo,lines:item.lines},
+     accountByCode:relationalAccountingState.accountByCode,idempotencyKey:item.idempotencyKey
+    });
+    if(!isCurrent())return {status:'stale',processed};
+    item.status='posted';item.journalEntryId=journalEntryId;item.postedAt=new Date().toISOString();item.lastError=null;item.nextAttemptAt=null;processed++;
+    writeLocalSnapshot();persistPending(userId,snapshotFor(userId),cloudRevision);
+    await persistAccountingWorkspaceAcknowledged(userId,generation);
+    await loadRelationalAccountingLedger(true);
+   }catch(error){
+    if(!isCurrent())return {status:'stale',processed};
+    if(item.status==='posted'){
+     item.lastError='הפקודה התקבלה ביומן, אך אישור שמירת הסטטוס בענן ממתין: '+String(error?.message||error).slice(0,350);
+     writeLocalSnapshot();persistPending(userId,snapshotFor(userId),cloudRevision);
+     try{await queueCloudSave(snapshotFor(userId))}catch{}
+     toast('הפקודה התקבלה מהשרת. סטטוס האישור נשמר במכשיר וממתין לסנכרון.');
+     return {status:'posted_sync_pending',processed,error:item.lastError};
+    }
+    item.attempts=Math.max(0,Number(item.attempts)||0)+1;
+    item.lastAttemptAt=new Date().toISOString();
+    item.lastError=String(error?.message||error).slice(0,500);
+    item.nextAttemptAt=new Date(Date.now()+Math.min(3600000,60000*(2**Math.min(item.attempts-1,6)))).toISOString();
+    writeLocalSnapshot();persistPending(userId,snapshotFor(userId),cloudRevision);
+    try{await queueCloudSave(snapshotFor(userId))}catch{}
+    toast('הפקודה נשמרה בתור. הסנכרון ינסה שוב לאחר שהחיבור יתייצב.');
+    return {status:'retry_scheduled',processed,error:item.lastError};
+   }
+  }
+  return {status:'complete',processed};
+ }finally{manualLedgerPumpActive=false;render()}
+}
+async function pumpReversalOutbox(){
+ const userId=window.mtUser?.id,generation=cloudGeneration;
+ if(!accountingLedgerPostingAllowed()||reversalLedgerPumpActive||!currentRelationalLedger()||!userId||!Array.isArray(data.accountingReversalOutbox))return {status:'disabled',processed:0};
+ const pending=data.accountingReversalOutbox.filter(item=>item&&item.status==='pending'&&(!item.nextAttemptAt||!Number.isFinite(Date.parse(item.nextAttemptAt))||Date.parse(item.nextAttemptAt)<=Date.now()));
+ if(!pending.length)return {status:'empty',processed:0};
+ reversalLedgerPumpActive=true;let processed=0;
+ try{
+  const isCurrent=()=>window.mtUser?.id===userId&&generation===cloudGeneration&&currentRelationalLedger();
+  for(const item of pending){
+   if(!isCurrent())return {status:'stale',processed};
+   try{
+    await persistAccountingWorkspaceAcknowledged(userId,generation);
+    const reversalId=await window.MTBusinessAccountingLedger.reverseEntry({
+     client:window.mtSupabase,businessId:relationalAccountingState.businessId,
+     originalEntryId:item.originalEntryId,reason:item.reason,idempotencyKey:item.idempotencyKey
+    });
+    if(!isCurrent())return {status:'stale',processed};
+    item.status='posted';item.reversalEntryId=reversalId;item.postedAt=new Date().toISOString();item.lastError=null;item.nextAttemptAt=null;processed++;
+    writeLocalSnapshot();persistPending(userId,snapshotFor(userId),cloudRevision);
+    await persistAccountingWorkspaceAcknowledged(userId,generation);
+    await loadRelationalAccountingLedger(true);
+   }catch(error){
+    if(!isCurrent())return {status:'stale',processed};
+    if(item.status==='posted'){
+     item.lastError='פקודת הביטול התקבלה ביומן, אך אישור שמירת הסטטוס בענן ממתין: '+String(error?.message||error).slice(0,350);
+     writeLocalSnapshot();persistPending(userId,snapshotFor(userId),cloudRevision);
+     try{await queueCloudSave(snapshotFor(userId))}catch{}
+     toast('פקודת הביטול התקבלה מהשרת. סטטוס האישור נשמר במכשיר וממתין לסנכרון.');
+     return {status:'posted_sync_pending',processed,error:item.lastError};
+    }
+    item.attempts=Math.max(0,Number(item.attempts)||0)+1;
+    item.lastAttemptAt=new Date().toISOString();
+    item.lastError=String(error?.message||error).slice(0,500);
+    item.nextAttemptAt=new Date(Date.now()+Math.min(3600000,60000*(2**Math.min(item.attempts-1,6)))).toISOString();
+    writeLocalSnapshot();persistPending(userId,snapshotFor(userId),cloudRevision);
+    try{await queueCloudSave(snapshotFor(userId))}catch{}
+    toast('בקשת הביטול נשמרה בתור. הסנכרון ינסה שוב לאחר שהחיבור יתייצב.');
+    return {status:'retry_scheduled',processed,error:item.lastError};
+   }
+  }
+  return {status:'complete',processed};
+ }finally{reversalLedgerPumpActive=false;render()}
+}
+function scheduleRelationalAccountingWork(){
+ if(!accountingLedgerPostingAllowed()||!cloudReady||cloudConflict)return;
+ if(!currentRelationalLedger()){
+  loadRelationalAccountingLedger().catch(error=>console.error('MONEYTRACE relational accounting ledger could not load',error));
+  return;
+ }
+ Promise.resolve().then(()=>pumpManualJournalOutbox()).then(()=>pumpReversalOutbox()).catch(error=>console.error('MONEYTRACE relational accounting queue failed',error));
 }
 window.addEventListener('mt:backup-restored',()=>{read();if(cloudReady&&!cloudConflict)save();else render()});
 function queueCloudSave(snapshot=snapshotFor()){
@@ -321,8 +482,47 @@ else{title='מבצעים ופעילות מיוחדת';desc='תעד פעילות 
 const rows=data.special.map(x=>{let extra=type==='food'?`עלות ${money(x.cost)} · מחיר ${money(x.price)} · רווח ${money(x.price-x.cost)}`:type==='property'?`שכירות ${money(x.amount)} · הוצאות ${money(x.cost)} · נטו ${money(x.amount-x.cost)}`:type==='online'?`סכום ${money(x.amount)} · משלוח ${money(x.cost)} · ${esc(x.status)}`:type==='manufacturing'?`${x.amount} יחידות · עלות ${money(x.cost)} · עלות ליחידה ${money(x.cost/Math.max(1,x.amount))}`:`סכום ${money(x.amount)} · עלות ${money(x.cost)} · ${esc(x.status||'')}`;return `<div class="business-row"><div><b>${userContent(x.name)}</b><small>${extra}</small></div><button class="business-chip" data-biz-delete="special" data-id="${esc(x.id)}">מחיקה</button></div>`}).join('');
 return `<section class="business-section"><h3>${title}</h3><p>${desc}</p><div class="business-forms">${form}<div class="business-form"><h4>רשומות פעילות</h4>${rows?`<div class="business-list">${rows}</div>`:'<div class="business-empty">עדיין אין רשומות. הוסף את הראשונה.</div>'}</div></div></section>`}
 function renderAI(){const t=monthTotals(),open=data.invoices.filter(x=>x.status!=='paid'),low=data.products.filter(x=>x.stock<=x.reorder),exp=data.entries.filter(x=>x.kind==='expense'&&x.date.slice(0,7)===month()),cats={};exp.forEach(x=>cats[x.category||'אחר']=(cats[x.category||'אחר']||0)+x.amount);const top=Object.entries(cats).sort((a,b)=>b[1]-a[1])[0];const insights=[...TYPES[profile.type].tips];if(t.net<0)insights.unshift(`העסק בהפסד תפעולי של ${money(Math.abs(t.net))} החודש לפי התנועות שהוזנו.`);else insights.unshift(`הרווח התפעולי המתועד החודש הוא ${money(t.net)} לפני מס ועלויות שלא הוזנו.`);if(open.length)insights.push(`${open.length} דרישות תשלום פתוחות בסך ${money(sum(open,x=>x.amount))}. מומלץ לבצע מעקב גבייה.`);if(low.length)insights.push(`בדוק חידוש מלאי עבור: ${low.map(x=>x.name).join(', ')}.`);if(top)insights.push(`קטגוריית ההוצאה הגבוהה ביותר החודש: ${top[0]} (${money(top[1])}).`);return `<section class="business-section"><h3>יועץ עסקי חכם</h3><p>כרגע זהו ניתוח מקומי לפי נתוני העסק, לא שיחה עם מודל GPT. הוא לא שולח נתונים לשרת חיצוני.</p><div class="business-alert">${insights.map(x=>'• '+esc(x)).join('<br>')}</div><form id="bizAsk" class="business-form"><h4>שאל את היועץ העסקי</h4><label>מה תרצה לבדוק?<input name="question" required placeholder="למשל: איך לשפר את הרווחיות שלי?"></label><button class="secondary">קבלת ניתוח</button><div id="bizAnswer" class="business-muted" aria-live="polite"></div></form></section>`}
+function renderRelationalAccounting(){
+ data.accountingManualOutbox=data.accountingManualOutbox||[];
+ data.accountingReversalOutbox=data.accountingReversalOutbox||[];
+ const state=relationalAccountingState,userId=window.mtUser?.id;
+ if(state.userId!==userId&&userId&&cloudReady&&!cloudConflict){
+  Promise.resolve().then(()=>loadRelationalAccountingLedger()).catch(error=>console.error(error));
+  return '<section class="business-section"><h3>הנהלת חשבונות כפולה</h3><div class="business-alert">מתחבר ליומן החשבונאי של העסק…</div></section>';
+ }
+ if(state.status==='idle'||state.status==='waiting'){
+  if(userId&&cloudReady&&!cloudConflict)Promise.resolve().then(()=>loadRelationalAccountingLedger()).catch(error=>console.error(error));
+  return '<section class="business-section"><h3>הנהלת חשבונות כפולה</h3><div class="business-alert">ממתין לסנכרון סביבת העסק לפני טעינת היומן החשבונאי.</div></section>';
+ }
+ if(state.status==='loading')return '<section class="business-section"><h3>הנהלת חשבונות כפולה</h3><div class="business-alert">טוען את היומן החשבונאי המאושר מהענן…</div></section>';
+ if(state.status==='error')return '<section class="business-section"><h3>הנהלת חשבונות כפולה</h3><div class="business-alert business-alert-danger">'+esc(state.error||'לא ניתן לטעון את היומן החשבונאי.')+'</div><button type="button" class="secondary" id="bizRetryLedger">ניסיון טעינה מחדש</button></section>';
+ const A=window.MTBusinessAccounting,journal=state.journal||[],summary=A.summarize(journal);
+ const pendingManual=(data.accountingManualOutbox||[]).filter(x=>x?.status==='pending');
+ const blockedManual=(data.accountingManualOutbox||[]).filter(x=>x?.status==='blocked');
+ const pendingReversals=(data.accountingReversalOutbox||[]).filter(x=>x?.status==='pending');
+ const postedReversals=(data.accountingReversalOutbox||[]).filter(x=>x?.status==='posted');
+ const reversedIds=new Set(journal.map(x=>x.reversalOf).filter(Boolean));
+ const pendingReverseIds=new Set(pendingReversals.map(x=>String(x.originalEntryId)));
+ const postedReverseIds=new Set(postedReversals.map(x=>String(x.originalEntryId)));
+ const fmt=money;
+ const options=state.activeAccounts.map(a=>'<option value="'+esc(a.code)+'">'+esc(a.code)+' · '+esc(a.name)+'</option>').join('');
+ const debitDefault=state.accountByCode['1000']?'1000':String(state.activeAccounts[0]?.code||'');
+ const creditDefault=state.accountByCode['4000']?'4000':String(state.activeAccounts.find(a=>a.code!==debitDefault)?.code||'');
+ const canPostManual=state.activeAccounts.length>=2&&debitDefault!==creditDefault;
+ const rows=journal.slice().sort((a,b)=>Number(b.entryNumber||0)-Number(a.entryNumber||0)).slice(0,12).map(entry=>{
+  const accountNames=entry.lines.map(line=>esc(state.accounts.find(a=>String(a.code)===String(line.account))?.name||line.account)).join(' / ');
+  const amount=entry.lines.reduce((n,line)=>n+Number(line.debit||0),0);
+  const isReversal=!!entry.reversalOf,alreadyReversed=reversedIds.has(String(entry.id));
+  const action=isReversal?'<span class="business-chip">פקודת ביטול</span>':alreadyReversed?'<span class="business-chip">בוטלה</span>':postedReverseIds.has(String(entry.id))?'<span class="business-chip">ביטול התקבל — רענן היומן</span>':pendingReverseIds.has(String(entry.id))?'<span class="business-chip">ביטול ממתין</span>':'<button type="button" class="business-chip" data-biz-reverse="'+esc(entry.id)+'">ביטול באמצעות פקודה נגדית</button>';
+  return '<div class="business-row"><div><b>'+esc(entry.memo)+'</b><small>#'+esc(entry.entryNumber||'')+' · '+esc(entry.date)+' · '+accountNames+' · '+esc(entry.source||'manual')+'</small></div><div class="business-actions"><strong>'+fmt(amount)+'</strong>'+action+'</div></div>';
+ }).join('');
+ const trial=summary.trialBalance.filter(a=>a.debit||a.credit).map(a=>'<tr><td>'+esc(a.code)+'</td><td>'+esc(a.name)+'</td><td>'+fmt(a.debit)+'</td><td>'+fmt(a.credit)+'</td><td>'+fmt(Math.abs(a.balance))+' '+(a.balance>=0?'חובה':'זכות')+'</td></tr>').join('');
+ const queue=(pendingManual.length||blockedManual.length||pendingReversals.length)?'<div class="business-alert">'+pendingManual.length+' פקודות ממתינות · '+pendingReversals.length+' ביטולים ממתינים'+(blockedManual.length?' · '+blockedManual.length+' פקודות דורשות בדיקה':'')+' <button type="button" class="business-chip" id="bizRetryAccountingQueue">ניסיון סנכרון</button></div>':'';
+ return '<section class="business-section"><div class="business-card-title"><div><h3>הנהלת חשבונות כפולה</h3><p>מקור הנתונים: היומן החשבונאי בענן. כתיבה וביטול מתבצעים באמצעות פעולות מאובטחות במסד הנתונים.</p></div><span class="business-chip">יומן ענן</span></div><div class="business-grid">'+stat('הכנסות חשבונאיות',fmt(summary.profitAndLoss.income))+stat('הוצאות חשבונאיות',fmt(summary.profitAndLoss.expenses))+stat('רווח / הפסד',fmt(summary.profitAndLoss.net))+stat('תנועת מזומן נטו',fmt(summary.cashMovement))+'</div><div class="business-alert '+(summary.isBalanced?'':'business-alert-danger')+'">'+(summary.isBalanced?'מאזן היומן מאוזן לפי הפקודות שהתקבלו מהשרת.':'נמצאה אי-התאמה במאזן.')+' זהו רישום ניהולי בלבד ואינו אישור חשבונאי או מס.</div>'+queue+'<div class="business-forms"><form class="business-form" id="bizJournal"><h4>＋ רישום פקודת יומן</h4><label>תאריך<input name="date" type="date" value="'+today()+'" required></label><label>תיאור הפקודה<input name="memo" required maxlength="500" placeholder="למשל: מכירה שהתקבלה בבנק"></label><label>חשבון חובה<select name="debitAccount" required>'+options.replace('value="'+debitDefault+'"','value="'+debitDefault+'" selected')+'</select></label><label>חשבון זכות<select name="creditAccount" required>'+options.replace('value="'+creditDefault+'"','value="'+creditDefault+'" selected')+'</select></label><label>סכום (₪)<input name="amount" type="number" min="0.01" step="0.01" required></label><button class="primary" type="submit"'+(canPostManual?'':' disabled')+'>בדיקה ושמירת פקודה מאוזנת</button>'+(canPostManual?'':'<div class="business-alert business-alert-danger">נדרשים לפחות שני חשבונות פעילים שונים כדי לרשום פקודה ידנית.</div>')+'<small class="business-muted">פקודה תסומן כהושלמה רק לאחר אישור מהשרת. בקשות שלא קיבלו אישור יישארו בתור עם אותו מפתח ניסיון.</small></form><div class="business-form"><h4>דוחות חשבונאיים</h4><div class="business-mini-metrics"><div><span>נכסים</span><b>'+fmt(summary.balanceSheet.assets)+'</b></div><div><span>התחייבויות</span><b>'+fmt(summary.balanceSheet.liabilities)+'</b></div><div><span>הון עצמי כולל רווח תקופתי</span><b>'+fmt(summary.balanceSheet.equity)+'</b></div><div><span>הפרש מאזן</span><b>'+fmt(summary.balanceSheet.difference)+'</b></div></div><button class="secondary" id="bizAccountingExport">ייצוא דוחות חשבונאיים (CSV)</button><button class="secondary" id="bizRefreshLedger">רענון היומן</button></div></div><div class="business-section"><h3>מאזן בוחן</h3><div class="business-table-wrap"><table><thead><tr><th>קוד</th><th>חשבון</th><th>חובה</th><th>זכות</th><th>יתרה</th></tr></thead><tbody>'+trial+'</tbody></table></div></div><div class="business-section"><h3>פקודות אחרונות</h3>'+(rows||'<div class="business-empty">עדיין לא נרשמו פקודות יומן בענן.</div>')+'</div><small class="business-muted">הדוחות מחושבים מהפקודות שהתקבלו מהיומן היחסי. MONEYTRACE אינו מפיק דוחות סטטוטוריים ואינו מגיש דיווחי מס.</small></section>';
+}
 function renderAccounting(){
  const A=window.MTBusinessAccounting;if(!A)return '<section class="business-section">רכיב הנהלת החשבונות לא נטען. רענן את האפליקציה.</section>';
+ if(accountingLedgerUiEnabled())return renderRelationalAccounting();
  data.accountingJournal=data.accountingJournal||[];
  const summary=A.summarize(data.accountingJournal),money2=money;
  const opts=A.ACCOUNTS.map(a=>'<option value="'+a.code+'">'+a.code+' · '+esc(a.name)+'</option>').join('');
@@ -343,6 +543,9 @@ async function initialize(){
 }
 window.renderBusinessMode=()=>{initialize().catch(error=>{console.error(error);render()})};
 window.addEventListener('mt:user-ready',()=>{
+ // Invalidate all in-flight accounting reads and switch the relational view to the new user.
+ relationalLedgerLoadGeneration++;relationalAccountingState={status:'idle',userId:null,businessId:null,accounts:[],activeAccounts:[],accountByCode:{},journal:[],error:null};
+ manualLedgerPumpActive=false;reversalLedgerPumpActive=false;
  // Invalidate any in-flight load from the previous account before switching namespaces.
  cloudGeneration++;cloudLoading=null;cloudLoadingUser=null;cloudReady=false;cloudRevision=0;cloudConflict=false;
  // Always switch to the current account's own local namespace before cloud hydration.
@@ -355,8 +558,30 @@ window.addEventListener('mt:user-ready',()=>{
   render();
  }
 });
-document.addEventListener('submit',e=>{const f=e.target;if(f.id==='bizSetup'){e.preventDefault();const old=profile;profile=defaultProfile(Object.fromEntries(new FormData(f)));if(old&&old.type===profile.type)profile.modules=old.modules;save();render();toast('סביבת העסק נשמרה');return}if(!profile)return;
-if(f.id==='bizJournal'){e.preventDefault();try{const v=Object.fromEntries(new FormData(f)),amount=Number(v.amount);const entry={id:crypto.randomUUID?.()||String(Date.now()),date:v.date,memo:v.memo,createdAt:new Date().toISOString(),lines:[{account:v.debitAccount,debit:amount,credit:0},{account:v.creditAccount,debit:0,credit:amount}]};window.MTBusinessAccounting.validateJournal(entry);data.accountingJournal=data.accountingJournal||[];data.accountingJournal.push(entry);window.MTBusinessAccounting.validateJournalSet(data.accountingJournal);save();render();toast('פקודת היומן נשמרה ומאוזנת')}catch(err){toast(err.message||'לא ניתן לשמור את הפקודה')}return}
+document.addEventListener('submit',async e=>{const f=e.target;if(f.id==='bizSetup'){e.preventDefault();const old=profile;profile=defaultProfile(Object.fromEntries(new FormData(f)));if(old&&old.type===profile.type)profile.modules=old.modules;save();render();toast('סביבת העסק נשמרה');return}if(!profile)return;
+if(f.id==='bizJournal'){e.preventDefault();const submitButton=f.querySelector('button[type="submit"]');if(submitButton?.disabled)return;if(submitButton)submitButton.disabled=true;try{
+ const v=Object.fromEntries(new FormData(f)),amount=Number(v.amount);
+ const entry={date:v.date,memo:String(v.memo||'').trim(),createdAt:new Date().toISOString(),lines:[{account:v.debitAccount,debit:amount,credit:0},{account:v.creditAccount,debit:0,credit:amount}]};
+ window.MTBusinessAccounting.validateJournal(entry);
+ if(accountingLedgerUiEnabled()){
+  if(entry.lines[0].account===entry.lines[1].account)throw new Error('יש לבחור חשבון חובה וחשבון זכות שונים.');
+  const loaded=await loadRelationalAccountingLedger();
+  if(!currentRelationalLedger()||loaded.status==='error')throw new Error('היומן החשבונאי בענן אינו זמין. הפקודה לא נשלחה.');
+  if(!relationalAccountingState.accountByCode[entry.lines[0].account]||!relationalAccountingState.accountByCode[entry.lines[1].account])throw new Error('אחד החשבונות אינו פעיל או אינו זמין בעסק הזה.');
+  data.accountingManualOutbox=data.accountingManualOutbox||[];
+  data.accountingManualOutbox.push({
+   idempotencyKey:createAccountingRequestId(),date:entry.date,memo:entry.memo,lines:entry.lines.map(line=>({...line})),
+   status:'pending',attempts:0,lastError:null,nextAttemptAt:null,createdAt:new Date().toISOString()
+  });
+  save();render();toast('הפקודה נשמרה בתור ותישלח לאחר אישור סנכרון סביבת העסק.');
+  scheduleRelationalAccountingWork();return;
+ }
+ data.accountingJournal=data.accountingJournal||[];
+ const legacyEntry={id:createAccountingRequestId(),...entry};
+ data.accountingJournal.push(legacyEntry);
+ window.MTBusinessAccounting.validateJournalSet(data.accountingJournal);
+ save();render();toast('פקודת היומן נשמרה ומאוזנת');
+ }catch(err){toast(err.message||'לא ניתן לשמור את הפקודה')}finally{if(submitButton)submitButton.disabled=false}return}
  if(f.id==='bizEntry'){e.preventDefault();const v=Object.fromEntries(new FormData(f)),entry={id:crypto.randomUUID?.()||'biz-entry-'+Date.now()+'-'+Math.random().toString(36).slice(2),...v,amount:+v.amount};data.entries.push(entry);stageAccountingSource(entry,entry.kind==='income'?'other_income':'other_expense');save();render();toast('התנועה העסקית נשמרה')}
 if(f.id==='bizCustomer'){e.preventDefault();const v=Object.fromEntries(new FormData(f));const norm=s=>String(s||'').trim().toLocaleLowerCase('he');if(data.customers.some(x=>norm(x.name)===norm(v.name))){toast('כבר קיים לקוח בשם הזה. אפשר לחפש אותו ברשימה.');return}const customer={id:crypto.randomUUID?.()||String(Date.now()),...v,createdAt:new Date().toISOString()};data.customers.push(customer);save();render();toast('כרטיס הלקוח נשמר')}
 if(f.id==='bizSupplier'){e.preventDefault();const v=Object.fromEntries(new FormData(f)),norm=s=>String(s||'').trim().toLocaleLowerCase('he');if(data.suppliers.some(x=>norm(x.name)===norm(v.name))){toast('כבר קיים ספק בשם הזה.');return}data.suppliers.push({id:crypto.randomUUID?.()||String(Date.now()),...v,createdAt:new Date().toISOString()});save();render();toast('כרטיס הספק נשמר')}
@@ -368,8 +593,40 @@ if(f.id==='bizSpecial'){e.preventDefault();const v=Object.fromEntries(new FormDa
 if(f.id==='bizVat'){e.preventDefault();profile.vat=+new FormData(f).get('vat');save();render();toast('שיעור המע״מ עודכן')}
 if(f.id==='bizAsk'){e.preventDefault();const q=new FormData(f).get('question'),t=monthTotals(),open=data.invoices.filter(x=>x.status!=='paid'),low=data.products.filter(x=>x.stock<=x.reorder);const ans=`${profile.name}: החודש תועדו הכנסות של ${money(t.inc)}, הוצאות של ${money(t.out)} ורווח תפעולי של ${money(t.net)}. יש ${open.length} דרישות תשלום פתוחות ו-${low.length} פריטים במלאי שדורשים בדיקה. השאלה שלך: "${q}". כדי לקבל המלצה מדויקת יותר, הוסף תנועות, לקוחות ומוצרים מלאים.`;f.querySelector('#bizAnswer').textContent=ans}
 });
-document.addEventListener('click',e=>{if(e.target.closest('#bizRetrySync')){retryCloudSync();return}if(e.target.closest('#bizKeepLocalVersion')){keepLocalVersion();return}if(e.target.closest('#bizUseCloudVersion')){useCloudVersion();return}});
+document.addEventListener('click',e=>{
+ if(e.target.closest('#bizRetryLedger')||e.target.closest('#bizRefreshLedger')){loadRelationalAccountingLedger(true);return}
+ if(e.target.closest('#bizRetryAccountingQueue')){
+  (data.accountingManualOutbox||[]).filter(item=>item?.status==='pending').forEach(item=>{item.nextAttemptAt=null});
+  (data.accountingReversalOutbox||[]).filter(item=>item?.status==='pending').forEach(item=>{item.nextAttemptAt=null});
+  save();scheduleRelationalAccountingWork();return;
+ }
+ if(e.target.closest('#bizRetrySync')){retryCloudSync();return}if(e.target.closest('#bizKeepLocalVersion')){keepLocalVersion();return}if(e.target.closest('#bizUseCloudVersion')){useCloudVersion();return}});
 document.addEventListener('input',e=>{if(e.target.id!=='bizCustomerSearch')return;const q=e.target.value.trim().toLocaleLowerCase('he');document.querySelectorAll('[data-customer-search]').forEach(row=>{row.style.display=row.dataset.customerSearch.includes(q)?'':'none'})});
 document.addEventListener('change',e=>{const cb=e.target.closest('[data-biz-module]');if(!cb||!profile)return;const k=cb.dataset.bizModule;profile.modules=profile.modules||[];profile.modules=cb.checked?[...new Set([...profile.modules,k])]:profile.modules.filter(x=>x!==k);save();render()});
-document.addEventListener('click',e=>{if(!profile)return;const historyBtn=e.target.closest('[data-biz-customer-history]');if(historyBtn){const panel=$('#bizCustomerHistory-'+historyBtn.dataset.bizCustomerHistory);if(panel){panel.classList.toggle('hidden');historyBtn.textContent=panel.classList.contains('hidden')?'היסטוריית תשלומים':'הסתרת היסטוריה'}return;}const tab=e.target.closest('[data-biz-view]');if(tab){if(tab.dataset.bizAction==='new-entry'){currentModule='dashboard';render();setTimeout(()=>$('#bizEntry')?.scrollIntoView({behavior:'smooth',block:'center'}),50);return;}currentModule=tab.dataset.bizView;render();return;}const reverse=e.target.closest('[data-biz-reverse]');if(reverse){const original=(data.accountingJournal||[]).find(x=>String(x.id)===reverse.dataset.bizReverse);if(!original)return;const reason=prompt('מה סיבת ביטול הפקודה?');if(!reason||!reason.trim())return;try{const reversal=window.MTBusinessAccounting.reverseJournal(original,reason.trim());data.accountingJournal.push(reversal);original.reversedBy=reversal.id;window.MTBusinessAccounting.validateJournalSet(data.accountingJournal);save();render();toast('נוצרה פקודת ביטול נגדית; המקור נשמר')}catch(err){toast(err.message||'לא ניתן לבטל את הפקודה')}return;}const supplierPaid=e.target.closest('[data-biz-supplier-paid]');if(supplierPaid){data.supplierBills=data.supplierBills||[];const bill=data.supplierBills.find(x=>x.id===supplierPaid.dataset.bizSupplierPaid);if(!bill||bill.status==='paid')return;const supplier=data.suppliers.find(x=>x.id===bill.supplierId);if(!supplier){toast('הספק לא נמצא. לא נרשמה הוצאה.');return}const entryId=crypto.randomUUID?.()||'supplier-payment-'+Date.now()+'-'+Math.random().toString(36).slice(2),entry={id:entryId,kind:'expense',title:'תשלום לספק: '+supplier.name+' — '+bill.title,category:bill.category||'ספקים',amount:Number(bill.amount),date:today(),supplierId:supplier.id,supplierBillId:bill.id,createdAt:new Date().toISOString()};data.entries.push(entry);stageAccountingSource(entry,'supplier_payment');bill.status='paid';bill.paidAt=today();bill.expenseEntryId=entryId;save();render();toast('התשלום סומן ושויך כהוצאה בפועל');return;}const paid=e.target.closest('[data-biz-paid]');if(paid){try{const result=window.MTBusinessPayments.recordInvoiceCollection(data,paid.dataset.bizPaid,today(),()=>crypto.randomUUID?.()||'receipt-'+Date.now()+'-'+Math.random().toString(36).slice(2));if(!result.changed){toast('הדרישה כבר סומנה כשולמה.');return}if(!result.reused&&result.entry)stageAccountingSource(result.entry,'customer_receipt');save();render();toast('התקבול נרשם כתנועת הכנסה עסקית')}catch(error){toast(error.message||'לא ניתן לרשום את התקבול')}return}const stock=e.target.closest('[data-biz-stock]');if(stock){const x=data.products.find(x=>x.id===stock.dataset.bizStock);if(x)x.stock=Math.max(0,x.stock+(+stock.dataset.delta));save();render();return}const del=e.target.closest('[data-biz-delete]');if(del){const key={customer:'customers',supplier:'suppliers',product:'products',invoice:'invoices',special:'special',supplierBill:'supplierBills'}[del.dataset.bizDelete];if(key){if(key==='invoice'&&data.invoices.some(x=>x.id===del.dataset.id&&x.status==='paid')){toast('לא ניתן למחוק דרישה שסומנה כשולמה. השאר אותה בהיסטוריה כדי לשמור על עקבות התקבול.');return}if(key==='suppliers'&&(data.supplierBills||[]).some(x=>x.supplierId===del.dataset.id)){toast('לא ניתן למחוק ספק עם חשבונות רשומים. מחק תחילה חשבונות פתוחים או השאר את הספק בארכיון.');return}if(key==='supplierBills'&&(data.supplierBills||[]).some(x=>x.id===del.dataset.id&&x.status==='paid')){toast('חשבון ששולם נשמר כחלק מהיסטוריית ההוצאות.');return}data[key]=data[key].filter(x=>x.id!==del.dataset.id);save();render();toast('הרשומה נמחקה')}return}if(e.target.closest('#bizDownloadConflict')){const snapshot={profile,data,exportedAt:new Date().toISOString(),note:'Unsynced local Business Mode snapshot. Do not overwrite cloud data until reviewed.'};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'}));a.download='moneytrace-business-unsynced-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('גיבוי הנתונים המקומי הורד');return}if(e.target.closest('#bizAccountingExport')){const A=window.MTBusinessAccounting,s=A.summarize(data.accountingJournal||[]),rows=[['Report','Account code','Account','Debit','Credit','Balance'],...s.trialBalance.map(a=>['Trial balance',a.code,a.name,a.debit,a.credit,a.balance]),['Profit and loss','','Income',s.profitAndLoss.income,'',''],['Profit and loss','','Expenses',s.profitAndLoss.expenses,'',''],['Profit and loss','','Net profit',s.profitAndLoss.net,'',''],['Balance sheet','','Assets',s.balanceSheet.assets,'',''],['Balance sheet','','Liabilities',s.balanceSheet.liabilities,'',''],['Balance sheet','','Equity',s.balanceSheet.equity,'','']];const csv=window.MoneytraceCsv.encode(rows);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='moneytrace-accounting-reports.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('הדוחות החשבונאיים יוצאו');return}if(e.target.closest('#bizEditProfile')){const r=$('#businessRoot');r.innerHTML=onboarding();const f=$('#bizSetup');f.elements.name.value=profile.name;f.elements.vat.value=profile.vat;f.querySelector(`[value="${profile.type}"]`).checked=true;return}if(e.target.closest('#bizReset')){if(confirm('לאפס את סביבת העסק? הנתונים העסקיים המקומיים והעותק בענן יימחקו.')){if(window.mtUser?.id&&!cloudReady){toast('הסנכרון העסקי אינו זמין כרגע. הנתונים לא אופסו כדי למנוע אובדן או חזרה של מידע.');return}profile=null;data=blank();save();render();toast('סביבת העסק אופסה')}return}if(e.target.closest('#bizExport')){const rows=[['תאריך','סוג','תיאור','קטגוריה','סכום'],...data.entries.map(x=>[x.date,x.kind,x.title,x.category,x.amount])];const csv=window.MoneytraceCsv.encode(rows);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='moneytrace-business-report.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('הדוח העסקי הורד');return}});
+document.addEventListener('click',e=>{if(!profile)return;const historyBtn=e.target.closest('[data-biz-customer-history]');if(historyBtn){const panel=$('#bizCustomerHistory-'+historyBtn.dataset.bizCustomerHistory);if(panel){panel.classList.toggle('hidden');historyBtn.textContent=panel.classList.contains('hidden')?'היסטוריית תשלומים':'הסתרת היסטוריה'}return;}const tab=e.target.closest('[data-biz-view]');if(tab){if(tab.dataset.bizAction==='new-entry'){currentModule='dashboard';render();setTimeout(()=>$('#bizEntry')?.scrollIntoView({behavior:'smooth',block:'center'}),50);return;}currentModule=tab.dataset.bizView;render();return;}const reverse=e.target.closest('[data-biz-reverse]');if(reverse){
+ if(accountingLedgerUiEnabled()){
+  const original=(relationalAccountingState.journal||[]).find(x=>String(x.id)===reverse.dataset.bizReverse);
+  if(!original||original.reversalOf)return;
+  const alreadyReversed=(relationalAccountingState.journal||[]).some(x=>String(x.reversalOf||'')===String(original.id));
+  const alreadyPending=(data.accountingReversalOutbox||[]).some(x=>String(x.originalEntryId)===String(original.id));
+  if(alreadyReversed||alreadyPending){toast('כבר קיימת או ממתינה פקודת ביטול עבור הפקודה הזו.');return}
+  const reason=prompt('מה סיבת ביטול הפקודה?');
+  if(!reason||!reason.trim())return;
+  try{
+   data.accountingReversalOutbox=data.accountingReversalOutbox||[];
+   data.accountingReversalOutbox.push({
+    idempotencyKey:createAccountingRequestId(),originalEntryId:String(original.id),reason:reason.trim(),
+    status:'pending',attempts:0,lastError:null,nextAttemptAt:null,createdAt:new Date().toISOString()
+   });
+   save();render();toast('בקשת הביטול נשמרה בתור ותישלח לאחר אישור סנכרון סביבת העסק.');
+   scheduleRelationalAccountingWork();
+  }catch(err){toast(err.message||'לא ניתן להכין את בקשת הביטול')}
+  return;
+ }
+ const original=(data.accountingJournal||[]).find(x=>String(x.id)===reverse.dataset.bizReverse);
+ if(!original)return;
+ const reason=prompt('מה סיבת ביטול הפקודה?');if(!reason||!reason.trim())return;
+ try{const reversal=window.MTBusinessAccounting.reverseJournal(original,reason.trim());data.accountingJournal.push(reversal);original.reversedBy=reversal.id;window.MTBusinessAccounting.validateJournalSet(data.accountingJournal);save();render();toast('נוצרה פקודת ביטול נגדית; המקור נשמר')}catch(err){toast(err.message||'לא ניתן לבטל את הפקודה')}
+ return;
+}const supplierPaid=e.target.closest('[data-biz-supplier-paid]');if(supplierPaid){data.supplierBills=data.supplierBills||[];const bill=data.supplierBills.find(x=>x.id===supplierPaid.dataset.bizSupplierPaid);if(!bill||bill.status==='paid')return;const supplier=data.suppliers.find(x=>x.id===bill.supplierId);if(!supplier){toast('הספק לא נמצא. לא נרשמה הוצאה.');return}const entryId=crypto.randomUUID?.()||'supplier-payment-'+Date.now()+'-'+Math.random().toString(36).slice(2),entry={id:entryId,kind:'expense',title:'תשלום לספק: '+supplier.name+' — '+bill.title,category:bill.category||'ספקים',amount:Number(bill.amount),date:today(),supplierId:supplier.id,supplierBillId:bill.id,createdAt:new Date().toISOString()};data.entries.push(entry);stageAccountingSource(entry,'supplier_payment');bill.status='paid';bill.paidAt=today();bill.expenseEntryId=entryId;save();render();toast('התשלום סומן ושויך כהוצאה בפועל');return;}const paid=e.target.closest('[data-biz-paid]');if(paid){try{const result=window.MTBusinessPayments.recordInvoiceCollection(data,paid.dataset.bizPaid,today(),()=>crypto.randomUUID?.()||'receipt-'+Date.now()+'-'+Math.random().toString(36).slice(2));if(!result.changed){toast('הדרישה כבר סומנה כשולמה.');return}if(!result.reused&&result.entry)stageAccountingSource(result.entry,'customer_receipt');save();render();toast('התקבול נרשם כתנועת הכנסה עסקית')}catch(error){toast(error.message||'לא ניתן לרשום את התקבול')}return}const stock=e.target.closest('[data-biz-stock]');if(stock){const x=data.products.find(x=>x.id===stock.dataset.bizStock);if(x)x.stock=Math.max(0,x.stock+(+stock.dataset.delta));save();render();return}const del=e.target.closest('[data-biz-delete]');if(del){const key={customer:'customers',supplier:'suppliers',product:'products',invoice:'invoices',special:'special',supplierBill:'supplierBills'}[del.dataset.bizDelete];if(key){if(key==='invoice'&&data.invoices.some(x=>x.id===del.dataset.id&&x.status==='paid')){toast('לא ניתן למחוק דרישה שסומנה כשולמה. השאר אותה בהיסטוריה כדי לשמור על עקבות התקבול.');return}if(key==='suppliers'&&(data.supplierBills||[]).some(x=>x.supplierId===del.dataset.id)){toast('לא ניתן למחוק ספק עם חשבונות רשומים. מחק תחילה חשבונות פתוחים או השאר את הספק בארכיון.');return}if(key==='supplierBills'&&(data.supplierBills||[]).some(x=>x.id===del.dataset.id&&x.status==='paid')){toast('חשבון ששולם נשמר כחלק מהיסטוריית ההוצאות.');return}data[key]=data[key].filter(x=>x.id!==del.dataset.id);save();render();toast('הרשומה נמחקה')}return}if(e.target.closest('#bizDownloadConflict')){const snapshot={profile,data,exportedAt:new Date().toISOString(),note:'Unsynced local Business Mode snapshot. Do not overwrite cloud data until reviewed.'};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'}));a.download='moneytrace-business-unsynced-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('גיבוי הנתונים המקומי הורד');return}if(e.target.closest('#bizAccountingExport')){const A=window.MTBusinessAccounting,journal=accountingLedgerUiEnabled()?(relationalAccountingState.journal||[]):(data.accountingJournal||[]),s=A.summarize(journal),rows=[['Report','Account code','Account','Debit','Credit','Balance'],...s.trialBalance.map(a=>['Trial balance',a.code,a.name,a.debit,a.credit,a.balance]),['Profit and loss','','Income',s.profitAndLoss.income,'',''],['Profit and loss','','Expenses',s.profitAndLoss.expenses,'',''],['Profit and loss','','Net profit',s.profitAndLoss.net,'',''],['Balance sheet','','Assets',s.balanceSheet.assets,'',''],['Balance sheet','','Liabilities',s.balanceSheet.liabilities,'',''],['Balance sheet','','Equity',s.balanceSheet.equity,'','']];const csv=window.MoneytraceCsv.encode(rows);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='moneytrace-accounting-reports.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('הדוחות החשבונאיים יוצאו');return}if(e.target.closest('#bizEditProfile')){const r=$('#businessRoot');r.innerHTML=onboarding();const f=$('#bizSetup');f.elements.name.value=profile.name;f.elements.vat.value=profile.vat;f.querySelector(`[value="${profile.type}"]`).checked=true;return}if(e.target.closest('#bizReset')){if(confirm('לאפס את סביבת העסק? הנתונים העסקיים המקומיים והעותק בענן יימחקו.')){if(window.mtUser?.id&&!cloudReady){toast('הסנכרון העסקי אינו זמין כרגע. הנתונים לא אופסו כדי למנוע אובדן או חזרה של מידע.');return}profile=null;data=blank();save();render();toast('סביבת העסק אופסה')}return}if(e.target.closest('#bizExport')){const rows=[['תאריך','סוג','תיאור','קטגוריה','סכום'],...data.entries.map(x=>[x.date,x.kind,x.title,x.category,x.amount])];const csv=window.MoneytraceCsv.encode(rows);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='moneytrace-business-report.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('הדוח העסקי הורד');return}});
 })();
