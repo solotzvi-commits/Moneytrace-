@@ -80,6 +80,6 @@ document.addEventListener('click',e=>{
  }
  if(e.target.closest('[data-view="admin"]')&&isAdmin(user))renderDashboard();
 });
-document.addEventListener('submit',e=>{if(e.target?.id==='transactionForm')record('transaction_created')});
+document.addEventListener('mt:transaction-saved',()=>record('transaction_created'));
 window.addEventListener('mt:user-ready',()=>setAdminVisibility(window.mtUser));
 })();
