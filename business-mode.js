@@ -559,6 +559,26 @@ function renderLegacyAccountingImportPanel(){
  const startDisabled=p.canStart?'':' disabled';
  return '<section class="business-section"><h3>בדיקת הנהלת החשבונות הקיימת</h3><p>לפני מעבר ליומן החשבונאי החדש, MONEYTRACE יבדוק את התנועות ואת פקודות היומן שכבר נשמרו בסביבת העסק. הבדיקה אינה משנה נתונים ואינה פונה למסד הנתונים.</p><div class="business-grid">'+stat('תקבולים והוצאות לתיעוד',p.counts.cash)+stat('פקודות יומן קיימות',p.counts.manual)+stat('פקודות ביטול',p.counts.reversals)+stat('תנועות עתידיות שלא יירשמו כמזומן',p.counts.futureCash)+'</div><div class="business-alert">פקודות ותנועות עבר ייקלטו רק לאחר שתאשר את הסקירה. תנועות שכבר נמצאות בתור הסנכרון יזוהו ולא יוכפלו.</div>'+(p.issues.length?'<div class="business-alert business-alert-danger"><b>נדרשת בדיקה לפני ייבוא</b><ul>'+issues+more+'</ul></div>':'<div class="business-alert">לא נמצאו בעיות מבניות ברשומות שנבדקו.</div>')+'<button type="button" class="primary" id="bizStartLegacyImport"'+startDisabled+'>אישור והתחלת ייבוא הרשומות</button><small class="business-muted">תנועות עתידיות נשארות בתחזית ולא נרשמות כתנועת מזומן. חשבוניות ישנות שסומנו כשולמו ללא תקבול מתוארך לא יוצרות תקבול בדיעבד. מעבר לתצוגת היומן החדש יתבצע רק לאחר אישור שכל הרשומות הרלוונטיות נקלטו ושמצב ההשלמה נשמר בענן.</small></section>';
 }
+function startLegacyAccountingImport(){
+ const Import=window.MTBusinessAccountingLegacyImport,cloud=window.MTBusinessAccountingCloud;
+ if(!Import||!cloud)throw new Error('רכיב ייבוא הנהלת החשבונות לא נטען.');
+ if(!accountingLedgerRuntimeReady())throw new Error('שירות היומן החדש עדיין לא אושר להפעלה.');
+ const preview=Import.preview(data,{today:today(),accountCodes:window.MTBusinessAccounting?.ACCOUNTS?.map(x=>x.code),validateJournal:window.MTBusinessAccounting?.validateJournal});
+ if(!preview.canStart)throw new Error('יש לפתור את כל הבעיות שמופיעות בסקירה לפני תחילת הייבוא.');
+ const summary='נמצאו '+preview.counts.cash+' תנועות מזומן, '+preview.counts.manual+' פקודות יומן ו-'+preview.counts.reversals+' פקודות ביטול. '+preview.counts.futureCash+' תנועות עתידיות יישארו מחוץ ליומן המזומן. להתחיל ייבוא?';
+ if(!confirm(summary))return false;
+ Import.begin(data,preview,createAccountingRequestId,{cloud});
+ save();render();
+ scheduleAccountingOutbox();scheduleRelationalAccountingWork();
+ toast('הייבוא התחיל. היומן הישן נשאר מוצג עד לסיום ואישור הסנכרון.');
+ return true;
+}
+function retryLegacyAccountingImport(){
+ for(const item of data.accountingOutbox||[])if(item?.status==='pending')item.nextAttemptAt=null;
+ for(const item of data.accountingManualOutbox||[])if(item?.status==='pending')item.nextAttemptAt=null;
+ for(const item of data.accountingReversalOutbox||[])if(item?.status==='pending')item.nextAttemptAt=null;
+ save();scheduleAccountingOutbox();scheduleRelationalAccountingWork();
+}
 async function finalizeLegacyAccountingImport(){
  const Import=window.MTBusinessAccountingLegacyImport;
  if(!Import)throw new Error('רכיב ייבוא הנהלת החשבונות לא נטען.');
@@ -628,7 +648,7 @@ window.addEventListener('mt:user-ready',()=>{
  }
 });
 document.addEventListener('submit',async e=>{const f=e.target;if(f.id==='bizSetup'){e.preventDefault();const old=profile;profile=defaultProfile(Object.fromEntries(new FormData(f)));if(old&&old.type===profile.type)profile.modules=old.modules;save();render();toast('סביבת העסק נשמרה');return}if(!profile)return;
-if(f.id==='bizJournal'){e.preventDefault();const submitButton=f.querySelector('button[type="submit"]');if(submitButton?.disabled)return;if(submitButton)submitButton.disabled=true;try{
+if(f.id==='bizJournal'){e.preventDefault();if(['importing','finalizing'].includes(data.accountingLegacyImport?.status)||data.accountingLegacyImport?.status==='completed'&&!legacyAccountingImportCloudAcknowledged){toast('יש להשלים את ייבוא היומן הקיים לפני רישום פקודה חדשה.');return}const submitButton=f.querySelector('button[type="submit"]');if(submitButton?.disabled)return;if(submitButton)submitButton.disabled=true;try{
  const v=Object.fromEntries(new FormData(f)),amount=Number(v.amount);
  const entry={date:v.date,memo:String(v.memo||'').trim(),createdAt:new Date().toISOString(),lines:[{account:v.debitAccount,debit:amount,credit:0},{account:v.creditAccount,debit:0,credit:amount}]};
  window.MTBusinessAccounting.validateJournal(entry);
@@ -663,6 +683,10 @@ if(f.id==='bizVat'){e.preventDefault();profile.vat=+new FormData(f).get('vat');s
 if(f.id==='bizAsk'){e.preventDefault();const q=new FormData(f).get('question'),t=monthTotals(),open=data.invoices.filter(x=>x.status!=='paid'),low=data.products.filter(x=>x.stock<=x.reorder);const ans=`${profile.name}: החודש תועדו הכנסות של ${money(t.inc)}, הוצאות של ${money(t.out)} ורווח תפעולי של ${money(t.net)}. יש ${open.length} דרישות תשלום פתוחות ו-${low.length} פריטים במלאי שדורשים בדיקה. השאלה שלך: "${q}". כדי לקבל המלצה מדויקת יותר, הוסף תנועות, לקוחות ומוצרים מלאים.`;f.querySelector('#bizAnswer').textContent=ans}
 });
 document.addEventListener('click',e=>{
+ if(e.target.closest('#bizStartLegacyImport')){try{startLegacyAccountingImport()}catch(error){toast(error.message||'לא ניתן להתחיל ייבוא')}return}
+ if(e.target.closest('#bizRetryLegacyImport')){retryLegacyAccountingImport();toast('נשלח ניסיון סנכרון מחדש לרשומות הממתינות.');return}
+ if(e.target.closest('#bizFinalizeLegacyImport')){finalizeLegacyAccountingImport().catch(error=>toast(error.message||'לא ניתן להשלים את הייבוא'));return}
+
  if(e.target.closest('#bizRetryLedger')||e.target.closest('#bizRefreshLedger')){loadRelationalAccountingLedger(true);return}
  if(e.target.closest('#bizRetryAccountingQueue')){
   (data.accountingManualOutbox||[]).filter(item=>item?.status==='pending').forEach(item=>{item.nextAttemptAt=null});
@@ -673,6 +697,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{if(e.target.id!=='bizCustomerSearch')return;const q=e.target.value.trim().toLocaleLowerCase('he');document.querySelectorAll('[data-customer-search]').forEach(row=>{row.style.display=row.dataset.customerSearch.includes(q)?'':'none'})});
 document.addEventListener('change',e=>{const cb=e.target.closest('[data-biz-module]');if(!cb||!profile)return;const k=cb.dataset.bizModule;profile.modules=profile.modules||[];profile.modules=cb.checked?[...new Set([...profile.modules,k])]:profile.modules.filter(x=>x!==k);save();render()});
 document.addEventListener('click',e=>{if(!profile)return;const historyBtn=e.target.closest('[data-biz-customer-history]');if(historyBtn){const panel=$('#bizCustomerHistory-'+historyBtn.dataset.bizCustomerHistory);if(panel){panel.classList.toggle('hidden');historyBtn.textContent=panel.classList.contains('hidden')?'היסטוריית תשלומים':'הסתרת היסטוריה'}return;}const tab=e.target.closest('[data-biz-view]');if(tab){if(tab.dataset.bizAction==='new-entry'){currentModule='dashboard';render();setTimeout(()=>$('#bizEntry')?.scrollIntoView({behavior:'smooth',block:'center'}),50);return;}currentModule=tab.dataset.bizView;render();return;}const reverse=e.target.closest('[data-biz-reverse]');if(reverse){
+ if(!accountingLedgerUiEnabled()&&(['importing','finalizing'].includes(data.accountingLegacyImport?.status)||data.accountingLegacyImport?.status==='completed'&&!legacyAccountingImportCloudAcknowledged)){toast('יש להשלים את ייבוא היומן הקיים לפני ביטול פקודה.');return}
  if(accountingLedgerUiEnabled()){
   const original=(relationalAccountingState.journal||[]).find(x=>String(x.id)===reverse.dataset.bizReverse);
   if(!original||original.reversalOf)return;
