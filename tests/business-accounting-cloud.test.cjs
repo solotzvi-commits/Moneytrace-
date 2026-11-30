@@ -168,7 +168,7 @@ test('transient errors back off and only due events are retried', async () => {
   assert.equal(failed.status, 'retry_scheduled');
   const callCount = client.calls.length;
   const notDue = await Cloud.drain(options);
-  assert.equal(notDue.status, 'complete');
+  assert.equal(notDue.status, 'empty');
   assert.equal(client.calls.length, callCount);
   clock = Date.parse(staged.nextAttemptAt);
   const due = await Cloud.drain(options);
