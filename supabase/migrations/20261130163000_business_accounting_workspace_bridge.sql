@@ -237,4 +237,4 @@ $$;
 revoke all on function public.mt_get_or_create_workspace_business(text,char) from public,anon;
 revoke all on function public.mt_post_business_source_event(uuid,text,text,date,text,numeric) from public,anon;
 grant execute on function public.mt_get_or_create_workspace_business(text,char) to authenticated;
-grant execute on function public.mt_post_business_source_event(uuid,text,text,date,text,jsonb) to authenticated;
+grant execute on function public.mt_post_business_source_event(uuid,text,text,date,text,numeric) to authenticated;
