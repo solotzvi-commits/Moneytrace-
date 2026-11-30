@@ -127,6 +127,12 @@ test('begin refuses blockers and does not partially stage records',()=>{
  assert.equal(JSON.stringify(data),before);
 });
 
+test('begin rolls back all staged changes when a secure ID cannot be generated',()=>{
+ const data=fixture(),before=JSON.stringify(data),preview=Import.preview(data,options);
+ assert.throws(()=>Import.begin(data,preview,()=>{throw new Error('secure ID unavailable')},{cloud:Cloud}),/secure ID unavailable/);
+ assert.equal(JSON.stringify(data),before);
+});
+
 test('begin is single-use and cannot overwrite an in-progress import',()=>{
  const data=fixture(),preview=Import.preview(data,options);
  Import.begin(data,preview,()=>uuid(1),{cloud:Cloud});
