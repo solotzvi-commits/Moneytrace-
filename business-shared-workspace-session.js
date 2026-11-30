@@ -163,8 +163,8 @@
    queue=queue.catch(()=>{}).then(async()=>{
     const latest=readPending(id);
     // A newer edit superseded this queued snapshot before its request began.
-    if(!latest||!sameSnapshot(latest.snapshot,next))return {status:'superseded'};
-    if(state.activeBusinessId!==id)return {status:'deferred'};
+    if(!latest||!sameSnapshot(latest.snapshot,next))return state.activeBusinessId===id?state.revision:baseRevision;
+    if(state.activeBusinessId!==id)return baseRevision;
     const baseRevision=state.revision;
     const savedRevision=await api.saveWorkspace(id,next,baseRevision);
     const pendingAfter=readPending(id);
