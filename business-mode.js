@@ -88,6 +88,7 @@ function accountingLedgerRuntimeReady(){
   &&window.MONEYTRACE_ACCOUNTING_LEDGER_READ_MODEL_READY===true;
 }
 function accountingLedgerPostingAllowed(){
+ if(sharedWorkspaceModeActive)return false;
  // Posting is permitted during an explicitly approved import, or after its
  // completed marker has been acknowledged by the workspace cloud snapshot.
  return accountingLedgerRuntimeReady()
@@ -96,6 +97,7 @@ function accountingLedgerPostingAllowed(){
     ||(data.accountingLegacyImport?.status==='completed'&&legacyAccountingImportCloudAcknowledged));
 }
 function stageAccountingSource(entry,sourceType){
+ if(sharedWorkspaceModeActive)return null;
  const adapter=window.MTBusinessAccountingCloud;
  if(!adapter)return;
  try{return adapter.stage(data,entry,sourceType)}
@@ -404,6 +406,7 @@ async function hydrateSharedWorkspace(){
  return sharedWorkspaceLoad;
 }
 async function hydrateCloud(){
+ if(sharedWorkspacesEnabled())return hydrateSharedWorkspace();
  const user=window.mtUser,client=window.mtSupabase;
  if(!user?.id||!client)return;
  if(cloudLoading&&cloudLoadingUser===user.id)return cloudLoading;
