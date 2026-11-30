@@ -21,6 +21,13 @@ async function requireCurrentUser(client,expectedUserId){
  if(!data?.user||expectedUserId&&data.user.id!==expectedUserId)throw new Error('A signed-in account is required');
  return data.user;
 }
+async function lockSession(client,expectedUserId){
+ await requireCurrentUser(client,expectedUserId);
+ if(typeof client.auth.signOut!=='function')throw new Error('Local session sign-out is unavailable');
+ const {error}=await client.auth.signOut({scope:'local'});
+ if(error)throw error;
+ return true;
+}
 async function signIn(client){
  if(!isSupported())throw new Error('Passkeys are unavailable in this browser context');
  if(typeof client?.auth?.signInWithPasskey!=='function')throw new Error('Passkey sign-in is unavailable in the authentication client');
@@ -45,5 +52,5 @@ async function remove(client,userId,passkeyId){
  if(typeof client?.auth?.passkey?.delete!=='function')throw new Error('Passkey management is unavailable in the authentication client');
  return client.auth.passkey.delete({passkeyId});
 }
-window.MoneytracePasskeys={isSupported,platformAuthenticatorAvailable,isUnlockRequired,setUnlockRequired,signIn,register,list,remove};
+window.MoneytracePasskeys={isSupported,platformAuthenticatorAvailable,isUnlockRequired,setUnlockRequired,lockSession,signIn,register,list,remove};
 })();
