@@ -3,6 +3,9 @@
 const KEY='moneytrace_ui_language_v1';
 const EN={
  'התקנת MONEYTRACE':'Install MONEYTRACE',
+ 'שתף את MONEYTRACE':'Share MONEYTRACE',
+ 'קישור MONEYTRACE הועתק.':'MONEYTRACE link copied.',
+ 'לא ניתן לשתף כרגע. אפשר להעתיק את הקישור ידנית.':'Sharing is unavailable. You can copy the link manually.',
  'MONEYTRACE הותקן במכשיר הזה.':'MONEYTRACE is installed on this device.',
  'התקנת MONEYTRACE ב-iPhone או iPad':'Install MONEYTRACE on iPhone or iPad',
  'ב-Safari, הקש/י על כפתור השיתוף, בחר/י "הוספה למסך הבית" ואז הקש/י "הוסף".':'In Safari, tap the Share button, choose “Add to Home Screen”, then tap “Add”.',
