@@ -807,6 +807,12 @@ function moduleSection(key){return ({dashboard:renderDashboard,accounting:render
 
 function teamDate(value){if(!value)return '—';const date=new Date(value);return Number.isNaN(date.getTime())?'—':date.toLocaleDateString('he-IL')}
 function teamRoleLabel(role){return ({owner:'בעלים',admin:'מנהל',accountant:'רואה חשבון',bookkeeper:'מנהל חשבונות',viewer:'צפייה בלבד'})[role]||role||'—'}
+function clearTeamInvitationTokenFromUrl(){
+ const url=new URL(window.location.href);
+ if(!url.searchParams.has('mt_invite'))return;
+ url.searchParams.delete('mt_invite');
+ window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash);
+}
 function renderTeamManagement(){
  if(!sharedWorkspaceModeActive||!sharedWorkspaceSession)return '';
  const role=sharedBusinessRole(),canSeeMembers=['owner','admin','accountant'].includes(role),canManage=['owner','admin'].includes(role);
@@ -915,7 +921,7 @@ document.addEventListener('submit',async e=>{const f=e.target;
   if(!window.MTBusinessSharedWorkspaces?.isValidId(token)){toast('קוד ההזמנה אינו תקין.');return}
   const submit=f.querySelector('button[type="submit"]');if(submit)submit.disabled=true;
   try{
-   const businessId=await sharedWorkspaceSession.acceptInvitation(token);
+   const businessId=await sharedWorkspaceSession.acceptInvitation(token);clearTeamInvitationTokenFromUrl();
    await sharedWorkspaceSession.refreshBusinesses();
    const selected=await sharedWorkspaceSession.selectBusiness(String(businessId));
    if(selected.status==='stale')throw new Error('החלפת סביבת העסק לא הושלמה. נסה לרענן.');
