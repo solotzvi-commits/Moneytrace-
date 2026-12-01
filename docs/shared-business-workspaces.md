@@ -9,7 +9,7 @@ Do not treat the current JSON row keyed by `user_id` as a shared workspace. It i
 ## Existing state
 
 - `mt_businesses` and `mt_business_members` already model a business and roles: owner, admin, accountant, bookkeeper, and viewer.
-- The current operational cloud snapshot is `public.mt_business_workspace_data`, keyed by `user_id`. Employees cannot yet share that data.
+- The legacy operational cloud snapshot is `public.mt_business_workspace_data`, keyed by `user_id`. That legacy row is not itself shared with employees; the new business-keyed snapshot and membership RPCs provide the shared path while preserving the old row.
 - The Stage B workspace link maps one original user to one relational ledger business. It does not provide an employee invitation flow or a company-level operational snapshot.
 - The relational accounting foundation remains unreleased and is not installed in the hosted project.
 
@@ -42,11 +42,11 @@ This backend slice does not implement member removal, role changes, ownership tr
 
 The adapter is connected to Business Mode through the shared-workspace session layer when the release flag is enabled. The production flag remains off until the required migration rollout and verification are separately approved.
 
-## Business-scoped session layer (implemented, not yet connected to UI)
+## Business-scoped session layer (integrated behind the release gate)
 
 `business-shared-workspace-session.js` provides a testable session manager above the RPC adapter. It maintains the selected business per signed-in user, stores operational snapshots and pending writes under business IDs, performs the legacy owner handoff only when the account has no memberships, supports company creation and workspace switching, and handles optimistic-revision conflicts with explicit local/cloud resolution. A viewer role cannot write. A completed save clears only the matching business pending marker even if the user switches companies while the request is in flight.
 
-The release flag `MONEYTRACE_SHARED_BUSINESS_WORKSPACES_ENABLED` is explicitly `false` in the browser config. The current app remains on the existing user-keyed Business Mode implementation. The session manager and adapter are prepared and loaded lazily, but the business selector, team screens, and app-level save/hydrate wiring are still not connected. This is intentional until the hosted database schema is separately deployed and verified.
+The Business Mode app wires the session manager into its shared-workspace path: the business selector, company creation, business-keyed cache, shared hydration/save flow, and conflict resolution are connected. The session and adapter modules are loaded lazily. The release flag `MONEYTRACE_SHARED_BUSINESS_WORKSPACES_ENABLED` remains explicitly `false`, so production continues using the legacy user-keyed path until the hosted database schema is separately deployed and verified.
 
 
 ## Browser integration (implemented behind an off-by-default gate)
