@@ -10,8 +10,8 @@ const appUrl='https://solotzvi-commits.github.io/Moneytrace-/';
 const iconUrl=appUrl+'assets/icon-512.png';
 
 test('share previews use one canonical public MONEYTRACE URL',()=>{
- assert.match(html,new RegExp('<link rel="canonical" href="'+appUrl.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'">'));
- assert.match(html,new RegExp('<meta property="og:url" content="'+appUrl.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'">'));
+ assert.ok(html.includes('<link rel="canonical" href="'+appUrl+'">'));
+ assert.ok(html.includes('<meta property="og:url" content="'+appUrl+'">'));
 });
 
 test('Open Graph metadata includes a branded title, description and existing app icon',()=>{
@@ -19,13 +19,13 @@ test('Open Graph metadata includes a branded title, description and existing app
  assert.match(html,/property="og:site_name" content="MONEYTRACE"/);
  assert.match(html,/property="og:title" content="MONEYTRACE/);
  assert.match(html,/property="og:description" content="נהל הכנסות והוצאות/);
- assert.match(html,new RegExp('<meta property="og:image" content="'+iconUrl.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'">'));
+ assert.ok(html.includes('<meta property="og:image" content="'+iconUrl+'">'));
  assert.match(html,/property="og:image:width" content="512"/);
  assert.match(html,/property="og:image:height" content="512"/);
 });
 
 test('Twitter summary metadata and PWA cache revision are present',()=>{
  assert.match(html,/name="twitter:card" content="summary"/);
- assert.match(html,/name="twitter:image" content="https:\/\/solotzvi-commits\.github\.io\/Moneytrace-\/assets\/icon-512\.png"/);
+ assert.ok(html.includes('<meta name="twitter:image" content="'+iconUrl+'">'));
  assert.match(worker,/moneytrace-release-v65/);
 });
