@@ -73,6 +73,16 @@ Object.assign(EN,{
  'חודשי':'Monthly','שבועי':'Weekly','היסטוריית תשלומים':'Payment history','הסתרת היסטוריה':'Hide history','מה סיבת ביטול הפקודה?':'What is the reason for reversing this entry?','נוצרה פקודת ביטול נגדית; המקור נשמר':'A reversal entry was created; the original was preserved','לא ניתן לבטל את הפקודה':'This entry cannot be reversed','הספק לא נמצא. לא נרשמה הוצאה.':'Supplier not found. No expense was recorded.','לא ניתן למחוק ספק עם חשבונות רשומים. מחק תחילה חשבונות פתוחים או השאר את הספק בארכיון.':'A supplier with recorded bills cannot be deleted. Clear open bills first or archive the supplier.','חשבון ששולם נשמר כחלק מהיסטוריית ההוצאות.':'A paid bill is retained in the expense history.','התשלום סומן ושויך כהוצאה בפועל':'Payment marked and recorded as an expense','הרשומה נמחקה':'Record deleted',
  'אחסון במכשיר':'Local device storage','העבודה נשמרת במכשיר':'Local device storage','התנגשות — העותק המקומי נשמר':'Conflict — local copy preserved','הסנכרון מושהה — השינויים המקומיים נשמרו':'Sync paused — local changes saved','מסנכרן…':'Syncing…','סביבת העבודה השתנתה במכשיר אחר. טען מחדש לפני השמירה.':'Workspace changed on another device. Reload before saving again.','התנגשות — העותק המקומי שלא סונכרן נשמר':'Conflict — unsynced local copy preserved','סונכרן לענן':'Synced to cloud','הסנכרון מושהה — השינויים המקומיים נשמרו':'Sync paused — local changes preserved','מתחבר לענן…':'Connecting to cloud…','התנגשות — עותק סנכרון מקומי לא קריא נשמר':'Conflict — unreadable local sync copy preserved','התנגשות — העותק המקומי והענני נשמרו':'Conflict — local and cloud copies preserved','מוכן לסנכרון':'Ready to sync','סנכרון ענן אינו זמין':'Cloud sync unavailable','לא ניתן לשמור את הגדרת הנעילה':'Could not save unlock preference','עוזר AI':'AI'
 });
+Object.assign(EN,{
+ 'המשך עם Apple':'Continue with Apple',
+ 'טביעת אצבע / מפתח גישה':'Fingerprint / passkey',
+ 'התחברות עם טביעת אצבע או מפתח גישה':'Sign in with fingerprint or passkey',
+ 'מעביר להתחברות עם Apple…':'Redirecting to Apple sign-in…',
+ 'מעביר להתחברות עם Google…':'Redirecting to Google sign-in…',
+ 'ההתחברות נשמרת במכשיר הזה עד שתבחר להתנתק. אפשר להתחבר עם Google, Apple, טביעת אצבע או אימייל וסיסמה.':'You will stay signed in on this device until you sign out. Sign in with Google, Apple, fingerprint, or email and password.',
+ 'התחברות במפתח גישה עדיין לא הופעלה בשירות. אפשר להתחבר עם אימייל, Google או Apple.':'Passkey sign-in is not enabled for this service yet. Use email, Google, or Apple.',
+ 'לא ניתן להתחבר עם מפתח הגישה כרגע. אפשר להשתמש באימייל, Google או Apple.':'Could not sign in with a passkey. Use email, Google, or Apple.'
+});
 const HE=Object.fromEntries(Object.entries(EN).map(([he,en])=>[en,he]));
 const patterns=[
  [/^(\d+) תנועות$/,(_,n)=>`${n} transactions`],
