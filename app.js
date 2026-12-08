@@ -1,24 +1,15 @@
-let KEY='moneytrace_transactions_v1';
-function newTransactionId(){return 'mt_'+(window.mtUser?.id||'local')+'_'+(crypto.randomUUID?crypto.randomUUID():Date.now()+'_'+Math.random().toString(36).slice(2))}
+let KEY=null;
+function newTransactionId(){return 'mt_'+(window.mtUser?.id||'account')+'_'+(crypto.randomUUID?crypto.randomUUID():Date.now()+'_'+Math.random().toString(36).slice(2))}
 const colors=['#55d6a5','#8ba7ff','#f1b86b','#c19bff','#f17e86','#59c6d6','#a6c66b','#df9dca'];
-const demo=[
- {id:1,description:'שופרסל',category:'אוכל',date:isoDaysAgo(1),type:'expense',amount:286.4},
- {id:2,description:'Netflix',category:'מנויים',date:isoDaysAgo(3),type:'expense',amount:49.9},
- {id:3,description:'דלק',category:'תחבורה',date:isoDaysAgo(4),type:'expense',amount:260},
- {id:4,description:'מסעדת השוק',category:'בילויים',date:isoDaysAgo(5),type:'expense',amount:178},
- {id:5,description:'Spotify',category:'מנויים',date:isoDaysAgo(7),type:'expense',amount:21.9},
- {id:6,description:'משכורת',category:'משכורת',date:isoDaysAgo(8),type:'income',amount:11200},
- {id:7,description:'סופר פארם',category:'בריאות',date:isoDaysAgo(9),type:'expense',amount:94.5},
- {id:8,description:'ארנונה',category:'חשבונות',date:isoDaysAgo(10),type:'expense',amount:420},
- {id:9,description:'Netflix',category:'מנויים',date:isoDaysAgo(33),type:'expense',amount:49.9},
- {id:10,description:'Spotify',category:'מנויים',date:isoDaysAgo(37),type:'expense',amount:21.9},
- {id:11,description:'Netflix',category:'מנויים',date:isoDaysAgo(64),type:'expense',amount:49.9},
- {id:12,description:'Spotify',category:'מנויים',date:isoDaysAgo(67),type:'expense',amount:21.9}
-];
-function isoDaysAgo(n){const d=new Date();d.setDate(d.getDate()-n);return d.toISOString().slice(0,10)}
-let transactions=load();let isDemo=!localStorage.getItem(KEY);
-function load(){try{const x=localStorage.getItem(KEY);return x?JSON.parse(x):demo.map(t=>({...t}))}catch{return demo.map(t=>({...t}))}}
-function save(){localStorage.setItem(KEY,JSON.stringify(transactions));window.mtLocalTransactionsChangedAt=Date.now();isDemo=false;$('#dataMode').textContent='הנתונים שלך';if(window.mtUser&&window.mtCloudSyncEnabled&&window.mtPersonalTransactionSync){window.mtPersonalTransactionSync.captureChanges(transactions);syncAll().catch(()=>showToast('נשמר במכשיר; הסנכרון ממתין לחיבור'))}}
+// Financial data is never loaded into an unauthenticated browser session.
+// The signed-in account's cloud/local cache is initialized only after auth succeeds.
+let transactions=[];let isDemo=false;
+function save(){
+ if(!requireAuthenticatedAccess())return false;
+ localStorage.setItem(KEY,JSON.stringify(transactions));window.mtLocalTransactionsChangedAt=Date.now();isDemo=false;$('#dataMode').textContent='הנתונים שלך';
+ if(window.mtPersonalTransactionSync){window.mtPersonalTransactionSync.captureChanges(transactions);syncAll().catch(()=>showToast('נשמר במכשיר; הסנכרון ממתין לחיבור'))}
+ return true;
+}
 const $=s=>document.querySelector(s);const money=n=>(window.moneyTraceFormatCurrency?window.moneyTraceFormatCurrency(n):'₪'+Number(n||0).toLocaleString('he-IL',{minimumFractionDigits:2,maximumFractionDigits:2}));
 const cats=['אוכל','תחבורה','בילויים','מנויים','קניות','חשבונות','בריאות','דיור','משכורת','אחר'];
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -37,18 +28,21 @@ window.renderMoneytrace=render;
 function rowHtml(x,withDelete=false){const isIncome=x.type==='income';return `<tr><td><div class="merchant"><span class="merchant-icon">${isIncome?'↙':'↗'}</span><span data-mt-user-content>${esc(x.description)}</span></div></td><td><span class="category-tag" data-mt-user-content>${esc(x.category)}</span></td><td data-mt-user-content>${esc(x.date)}</td>${withDelete?`<td>${isIncome?'הכנסה':'הוצאה'}</td>`:''}<td class="${isIncome?'amount-income':'amount-expense'}">${isIncome?'+':'−'}${money(x.amount)}</td>${withDelete?`<td><button class="text-button delete-row" data-id="${esc(x.id)}">מחיקה</button></td>`:''}</tr>`}
 function filtered(){const q=($('#searchTransactions')?.value||'').toLowerCase(),type=$('#typeFilter')?.value||'all',cat=$('#categoryFilter')?.value||'all';return transactions.filter(x=>(!q||x.description.toLowerCase().includes(q))&&(type==='all'||x.type===type)&&(cat==='all'||x.category===cat)).sort((a,b)=>b.date.localeCompare(a.date))}
 function showToast(s){const el=$('#toast');el.textContent=s;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2400)}
-function go(view){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id==='view-'+view));document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===view));const names={overview:'סקירה כללית',transactions:'תנועות',subscriptions:'מנויים ותשלומים',insights:'תובנות',savings:'חיסכון',budgets:'תקציבים',connect:'חיבור חשבון',business:'ניהול העסק'};$('#pageTitle').textContent=names[view]||'MONEYTRACE';render();if(view==='business'&&window.renderBusinessMode)window.renderBusinessMode()}
+function hasAuthenticatedCloudSession(){return Boolean(window.mtUser?.id&&window.mtCloudSyncEnabled)}
+function requireAuthenticatedAccess(){if(hasAuthenticatedCloudSession())return true;showToast('יש להתחבר לחשבון כדי להשתמש בנתונים פיננסיים.');return false}
+function go(view){if(!requireAuthenticatedAccess())return;document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id==='view-'+view));document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===view));const names={overview:'סקירה כללית',transactions:'תנועות',subscriptions:'מנויים ותשלומים',insights:'תובנות',savings:'חיסכון',budgets:'תקציבים',connect:'חיבור חשבון',business:'ניהול העסק'};$('#pageTitle').textContent=names[view]||'MONEYTRACE';render();if(view==='business'&&window.renderBusinessMode)window.renderBusinessMode()}
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.view)));document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
-function openModal(){const f=$('#transactionForm');f.date.value=new Date().toISOString().slice(0,10);$('#modal').classList.remove('hidden')}function closeModal(){$('#modal').classList.add('hidden')}
-$('#quickAdd').onclick=openModal;$('#addTransaction').onclick=openModal;$('#closeModal').onclick=closeModal;$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});$('#transactionForm').addEventListener('submit',e=>{e.preventDefault();const f=e.target,description=f.description.value.trim(),amount=Number(f.amount.value),type=f.type.value,category=f.category.value,date=f.date.value;const validDate=window.MoneytraceDates.isValidIsoDate(date);if(!description||description.length>120||!Number.isFinite(amount)||amount<=0||amount>100000000||!['income','expense'].includes(type)||!cats.includes(category)||!validDate){showToast('בדוק את פרטי התנועה: תיאור עד 120 תווים וסכום תקין.');return}const duplicate=transactions.find(t=>String(t.description||'').trim().toLocaleLowerCase('he-IL')===description.toLocaleLowerCase('he-IL')&&Number(t.amount)===amount&&t.type===type&&t.date===date);if(duplicate&&!confirm('נמצאה תנועה דומה באותו תאריך ובאותו סכום. להוסיף בכל זאת?'))return;transactions.push({id:newTransactionId(),description,amount,type,category,date});save();document.dispatchEvent(new CustomEvent('mt:transaction-saved'));render();closeModal();f.reset();showToast('התנועה נשמרה בהצלחה')});
+function openModal(){if(!requireAuthenticatedAccess())return;const f=$('#transactionForm');f.date.value=new Date().toISOString().slice(0,10);$('#modal').classList.remove('hidden')}function closeModal(){$('#modal').classList.add('hidden')}
+$('#quickAdd').onclick=openModal;$('#addTransaction').onclick=openModal;$('#closeModal').onclick=closeModal;$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});$('#transactionForm').addEventListener('submit',e=>{e.preventDefault();if(!requireAuthenticatedAccess())return;const f=e.target,description=f.description.value.trim(),amount=Number(f.amount.value),type=f.type.value,category=f.category.value,date=f.date.value;const validDate=window.MoneytraceDates.isValidIsoDate(date);if(!description||description.length>120||!Number.isFinite(amount)||amount<=0||amount>100000000||!['income','expense'].includes(type)||!cats.includes(category)||!validDate){showToast('בדוק את פרטי התנועה: תיאור עד 120 תווים וסכום תקין.');return}const duplicate=transactions.find(t=>String(t.description||'').trim().toLocaleLowerCase('he-IL')===description.toLocaleLowerCase('he-IL')&&Number(t.amount)===amount&&t.type===type&&t.date===date);if(duplicate&&!confirm('נמצאה תנועה דומה באותו תאריך ובאותו סכום. להוסיף בכל זאת?'))return;transactions.push({id:newTransactionId(),description,amount,type,category,date});save();document.dispatchEvent(new CustomEvent('mt:transaction-saved'));render();closeModal();f.reset();showToast('התנועה נשמרה בהצלחה')});
 document.addEventListener('click',e=>{const b=e.target.closest('.delete-row');if(b){const id=b.dataset.id;transactions=transactions.filter(x=>String(x.id)!==id);save();render();showToast('התנועה נמחקה')}});
 ['searchTransactions','typeFilter','categoryFilter'].forEach(id=>$('#'+id).addEventListener('input',()=>{$('#transactionRows').innerHTML=filtered().map(x=>rowHtml(x,true)).join('');$('#emptyTransactions').classList.toggle('hidden',filtered().length>0)}));
 $('#savingAmount').addEventListener('input',calcSaving);$('#savingPercent').addEventListener('input',calcSaving);function calcSaving(){const a=Number($('#savingAmount').value)||0,p=Number($('#savingPercent').value)||0;$('#savingPercentLabel').textContent=p+'%';$('#savingResult').textContent=money(a*p/100*12)}
-$('#csvInput').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const text=await file.text();const rows=parseCSV(text);if(!rows.length)throw Error(rows.invalidDateCount?`לא יובאו תנועות: נמצאו ${rows.invalidDateCount} תאריכים לא תקינים.`:'לא נמצאו שורות תקינות');showImportReview(rows,'CSV',rows.invalidDateCount||0)}catch(err){showToast(err.message||'שגיאה בקריאת הקובץ')}e.target.value=''});$('#connectCsv').onclick=()=>$('#csvInput').click();
+$('#csvInput').addEventListener('change',async e=>{if(!requireAuthenticatedAccess()){e.target.value='';return}const file=e.target.files[0];if(!file)return;try{const text=await file.text();const rows=parseCSV(text);if(!rows.length)throw Error(rows.invalidDateCount?`לא יובאו תנועות: נמצאו ${rows.invalidDateCount} תאריכים לא תקינים.`:'לא נמצאו שורות תקינות');showImportReview(rows,'CSV',rows.invalidDateCount||0)}catch(err){showToast(err.message||'שגיאה בקריאת הקובץ')}e.target.value=''});$('#connectCsv').onclick=()=>{if(requireAuthenticatedAccess())$('#csvInput').click()};
 
 function parseCSV(text){const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(x=>x.trim());if(lines.length<2)throw Error('הקובץ ריק או חסרות בו שורות');const delim=(lines[0].match(/;/g)||[]).length>(lines[0].match(/,/g)||[]).length?';':',';const parseLine=line=>{const out=[];let cur='',quoted=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'&&line[i+1]==='"'&&quoted){cur+='"';i++}else if(c==='"')quoted=!quoted;else if(c===delim&&!quoted){out.push(cur.trim());cur=''}else cur+=c}out.push(cur.trim());return out};const heads=parseLine(lines[0]).map(x=>x.toLowerCase());const find=names=>heads.findIndex(h=>names.some(n=>h.includes(n)));const iDesc=find(['תיאור','שם בית עסק','בית עסק','description','merchant','details','name']);const iDate=find(['תאריך','date','תאריך עסקה']);const iAmount=find(['סכום','amount','חיוב','זכות']);const iType=find(['סוג','type','debit/credit']);const iCat=find(['קטגוריה','category']);if(iDesc<0||iDate<0||iAmount<0)throw Error('נדרשות עמודות תיאור, תאריך וסכום (אפשר גם באנגלית)');let invalidDateCount=0;const rows=lines.slice(1).map(line=>{const c=parseLine(line),raw=(c[iAmount]||'').replace(/[₪,\s]/g,''),amount=Number(raw);if(!Number.isFinite(amount)||!c[iDesc]||!c[iDate])return null;const date=parseDate(c[iDate]);if(!date){invalidDateCount++;return null}const type=(c[iType]||'').toLowerCase(),isIncome=/הכנסה|זכות|credit|income/.test(type)||amount<0,desc=c[iDesc];return{id:newTransactionId(),description:desc,category:iCat>=0&&c[iCat]?c[iCat]:guessCategory(desc),date,type:isIncome?'income':'expense',amount:Math.abs(amount)}}).filter(Boolean);rows.invalidDateCount=invalidDateCount;return rows}
 
 function showImportReview(rows,source,invalidDateCount){
+ if(!requireAuthenticatedAccess())return;
  const english=window.MoneytraceLanguage?.getLanguage()==='en';
  const api=window.MoneytraceImportReview;
  if(!api||!Array.isArray(rows)||!rows.length)throw new Error(english?'No valid transactions were found.':'לא נמצאו תנועות תקינות.');
@@ -99,6 +93,7 @@ function guessCategory(s){const x=s.toLowerCase();if(/netflix|spotify|disney|app
 
 /* PDF statement import: text is extracted locally in the browser, not uploaded. */
 $('#pdfInput')?.addEventListener('change',async e=>{
+ if(!requireAuthenticatedAccess()){e.target.value='';return}
  const file=e.target.files[0];if(!file)return;
  try{
   if(!window.pdfjsLib){if(!window.mtLoadPdf)throw new Error('רכיב קריאת PDF אינו זמין.');await window.mtLoadPdf();}
@@ -138,11 +133,13 @@ render();calcSaving();
 
 // Versioned local backup/restore. Validation and preview finish before any write.
 $('#backupJson').addEventListener('click',()=>{
+ if(!requireAuthenticatedAccess())return;
  const payload=window.MoneytraceBackup.create(localStorage,window.mtUser?.id||'local');
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='moneytrace-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);showToast('קובץ הגיבוי הורד למכשיר');
 });
 $('#backupInput').addEventListener('change',async e=>{
+ if(!requireAuthenticatedAccess()){e.target.value='';return}
  const file=e.target.files[0];if(!file)return;
  try{
   const english=window.MoneytraceLanguage?.getLanguage()==='en';
@@ -175,7 +172,7 @@ $('#backupInput').addEventListener('change',async e=>{
  const gateSocialActions=$('#gateSocialActions'),gateDivider=$('#gateSocialDivider'),gateFootnote=$('#gateFootnote'),gateTitle=gate.querySelector('h2'),gateIntro=gateTitle?.nextElementSibling;
  function showGate(message){gate.style.display='flex';mainApp.style.display='none';mobileNav.style.display='none';gateForm.hidden=false;if(gateSocialActions)gateSocialActions.hidden=false;if(gateDivider)gateDivider.hidden=false;if(gateFootnote)gateFootnote.hidden=false;const passkeyButton=$('#gatePasskey');if(passkeyButton)passkeyButton.hidden=!window.MoneytracePasskeys?.isSupported();const useAnother=$('#gateUseAnotherAccount');if(useAnother)useAnother.hidden=!window.mtLockedUserId;if(gateTitle)gateTitle.textContent=window.mtLockedUserId?'אימות לפתיחת MONEYTRACE':'ברוך הבא';if(gateIntro)gateIntro.textContent=window.mtLockedUserId?'אמת את זהותך באמצעות מפתח הגישה או התחבר שוב בדרך הרגילה.':'התחבר או צור חשבון כדי להיכנס למרכז הפיננסי האישי שלך.';if(message)gateStatus.textContent=message}
  function showGateLoading(message='משלים את ההתחברות…'){gate.style.display='flex';mainApp.style.display='none';mobileNav.style.display='none';gateForm.hidden=true;if(gateSocialActions)gateSocialActions.hidden=true;if(gateDivider)gateDivider.hidden=true;if(gateFootnote)gateFootnote.hidden=true;if(gateTitle)gateTitle.textContent='רק רגע…';if(gateIntro)gateIntro.textContent='אנחנו מאמתים את החשבון וטוענים את הנתונים שלך.';gateStatus.textContent=message}
- function showApp(){gate.style.display='none';mainApp.style.display='';mobileNav.style.display=''}
+ function showApp(){if(!window.mtUser?.id||!window.mtCloudSyncEnabled){showGate('יש להתחבר לחשבון כדי להיכנס ל־MONEYTRACE.');return}gate.style.display='none';mainApp.style.display='';mobileNav.style.display=''}
  // Never flash the sign-in form while Supabase is restoring an existing OAuth session.
  showGateLoading('בודק התחברות…');
  if(!window.supabase||!window.MONEYTRACE_SUPABASE_URL||!window.MONEYTRACE_SUPABASE_PUBLISHABLE_KEY){status.textContent='שירות הענן לא נטען. בדוק חיבור לאינטרנט.';showGate('לא ניתן לטעון את שירות ההתחברות. בדוק אינטרנט ורענן את הדף.');return}
