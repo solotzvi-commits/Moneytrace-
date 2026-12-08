@@ -1,0 +1,11 @@
+#loginGate .auth-social-divider{display:flex;align-items:center;gap:12px;margin:18px 0 10px;color:#8191a8;font-size:12px;white-space:nowrap}
+#loginGate .auth-social-divider span:first-child,#loginGate .auth-social-divider span:last-child{height:1px;background:#34445b;flex:1}
+#loginGate .auth-social-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 4px}
+#loginGate .auth-social-button{min-width:0;min-height:76px;border:1px solid #34445b;border-radius:14px;background:#0b1220;color:#f4f7fb;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px 6px;font:inherit;font-size:12px;font-weight:650;cursor:pointer;transition:border-color .18s ease,background .18s ease,transform .18s ease}
+#loginGate .auth-social-button:hover{background:#162438;border-color:#6b819d}
+#loginGate .auth-social-button:focus-visible{outline:2px solid #6ee7b7;outline-offset:3px}
+#loginGate .auth-social-button:disabled{opacity:.55;cursor:wait}
+#loginGate .auth-social-button svg{width:27px;height:27px;display:block;flex:none}
+#loginGate .auth-social-button[hidden],#loginGate .auth-social-actions[hidden],#loginGate .auth-social-divider[hidden]{display:none!important}
+@media(max-width:360px){#loginGate .auth-social-actions{gap:7px}#loginGate .auth-social-button{min-height:70px}}
+@media(prefers-reduced-motion:reduce){#loginGate .auth-social-button{transition:none}}
