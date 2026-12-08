@@ -27,5 +27,5 @@ test('Open Graph metadata includes a branded title, description and existing app
 test('Twitter summary metadata and PWA cache revision are present',()=>{
  assert.match(html,/name="twitter:card" content="summary"/);
  assert.ok(html.includes('<meta name="twitter:image" content="'+iconUrl+'">'));
- assert.match(worker,/moneytrace-release-v66/);
+ assert.match(worker,/moneytrace-release-v67/);
 });
