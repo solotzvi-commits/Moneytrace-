@@ -21,7 +21,7 @@
   <meta name="twitter:title" content="MONEYTRACE — הכסף שלך. בשליטה שלך.">
   <meta name="twitter:description" content="נהל הכנסות והוצאות, עקוב אחרי תקציבים ומנויים, וקבל תמונה ברורה יותר של הכסף שלך.">
   <meta name="twitter:image" content="https://solotzvi-commits.github.io/Moneytrace-/assets/icon-512.png">
-  <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="app-polish.css"><link rel="stylesheet" href="import-review.css">
+  <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="app-polish.css"><link rel="stylesheet" href="import-review.css"><link rel="stylesheet" href="auth-social.css">
   <title>MONEYTRACE — לאן הכסף נעלם?</title>
   <script src="language.js"></script>
   <script src="pwa-install.js" defer></script>
@@ -40,15 +40,24 @@
       <button id="gateLogin" type="submit" style="border:0;border-radius:12px;padding:14px;background:#21a879;color:#061a13;font:inherit;font-weight:800">התחברות</button>
       <button id="gateSignup" type="button" style="border:1px solid #40536d;border-radius:12px;padding:13px;background:transparent;color:#e7eef8;font:inherit;font-weight:700">יצירת חשבון חדש</button>
     </form>
-    <button id="gatePasskey" type="button" hidden style="width:100%;margin-top:10px;border:1px solid #40536d;border-radius:12px;padding:13px;background:#162438;color:#e7eef8;font:inherit;font-weight:700">התחברות עם מפתח גישה / ביומטריה</button>
+    <div id="gateSocialDivider" hidden class="auth-social-divider"><span></span><span>או התחבר באמצעות</span><span></span></div>
+    <div id="gateSocialActions" hidden class="auth-social-actions" role="group" aria-label="אפשרויות התחברות נוספות">
+      <button id="gateGoogle" class="auth-social-button" type="button" aria-label="המשך עם Google" title="Google">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11c-.5 2.5-1.9 4.6-4 6v5h6.5c3.8-3.5 6.1-8.6 6.1-14.7z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.8l-6.5-5c-1.8 1.2-4.1 2-7 2-5.3 0-9.8-3.6-11.4-8.4H5.9v5.1C9.3 39.5 16 44 24 44z"/><path fill="#FBBC05" d="M12.6 27.8a12 12 0 0 1 0-7.6v-5.1H5.9a20 20 0 0 0 0 17.8z"/><path fill="#EA4335" d="M24 11.8c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 5.8 29.5 4 24 4 16 4 9.3 8.5 5.9 15.1l6.7 5.1c1.6-4.8 6.1-8.4 11.4-8.4z"/></svg><span>Google</span>
+      </button>
+      <button id="gateApple" class="auth-social-button" type="button" aria-label="המשך עם Apple" title="Apple">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.37 12.1c.02 2.1 1.85 2.8 1.87 2.81-.02.05-.29 1-.96 1.98-.58.85-1.18 1.69-2.12 1.71-.92.02-1.22-.55-2.28-.55-1.05 0-1.39.53-2.26.57-.91.03-1.61-.92-2.2-1.76-1.2-1.73-2.12-4.89-.89-7.02.61-1.06 1.69-1.73 2.86-1.75.89-.02 1.73.6 2.28.6.54 0 1.56-.74 2.63-.63.45.02 1.72.18 2.53 1.38-.07.04-1.51.88-1.49 2.66ZM14.64 6.7c.48-.58.8-1.38.71-2.18-.69.03-1.53.46-2.03 1.03-.45.51-.84 1.33-.73 2.11.77.06 1.57-.39 2.05-.96Z"/></svg><span>Apple</span>
+      </button>
+      <button id="gatePasskey" class="auth-social-button" type="button" aria-label="התחברות עם טביעת אצבע או מפתח גישה" title="טביעת אצבע / Passkey" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 12a10 10 0 0 1 20 0"/><path d="M5 12a7 7 0 0 1 14 0c0 4-1 7-2 9"/><path d="M8 12a4 4 0 0 1 8 0c0 3-.5 5-1.2 7"/><path d="M11 12a1 1 0 0 1 2 0c0 2-.1 3.5-.5 5"/><path d="M4.5 16.5c-.2 1.2-.5 2.3-1 3.2"/></svg><span>Passkey</span>
+      </button>
+    </div>
+    <button id="gateUseAnotherAccount" type="button" hidden style="width:100%;margin-top:10px;border:0;background:transparent;color:#aab8cb;font:inherit;text-decoration:underline">התנתקות ובחירת חשבון אחר</button>
     <button id="gateInstallApp" class="install-app-button" type="button" hidden>התקנת MONEYTRACE</button>
     <button id="gateShareApp" class="secondary" type="button" style="width:100%;margin-top:10px">שתף את MONEYTRACE</button>
     <p id="gateInstallStatus" class="install-app-status" role="status" aria-live="polite" hidden></p>
-    <button id="gateUseAnotherAccount" type="button" hidden style="width:100%;margin-top:10px;border:0;background:transparent;color:#aab8cb;font:inherit;text-decoration:underline">התנתקות ובחירת חשבון אחר</button>
-    <div hidden style="display:flex;align-items:center;gap:12px;margin:16px 0;color:#8191a8;font-size:12px"><span style="height:1px;background:#34445b;flex:1"></span>או</div>
-    <button id="gateGoogle" hidden type="button" style="width:100%;border:1px solid #40536d;border-radius:12px;padding:13px;background:#fff;color:#202124;font:inherit;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px"><span aria-hidden="true">G</span> המשך עם Google</button>
     <p id="gateStatus" role="status" aria-live="polite" style="min-height:24px;color:#aab8cb;line-height:1.5;margin:16px 0 0;text-align:center">בודק התחברות…</p>
-    <p hidden style="font-size:12px;color:#8191a8;text-align:center;margin:14px 0 0">ההתחברות נשמרת במכשיר הזה עד שתבחר להתנתק. אפשר להתחבר עם Google או עם אימייל וסיסמה.</p>
+    <p id="gateFootnote" hidden style="font-size:12px;color:#8191a8;text-align:center;margin:14px 0 0">ההתחברות נשמרת במכשיר הזה עד שתבחר להתנתק. אפשר להתחבר עם Google, Apple, טביעת אצבע או אימייל וסיסמה.</p>
   </div>
 </section>
 
