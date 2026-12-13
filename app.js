@@ -136,10 +136,303 @@ $('#backupJson').addEventListener('click',()=>{
  if(!requireAuthenticatedAccess())return;
  const payload=window.MoneytraceBackup.create(localStorage,window.mtUser?.id||'local');
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
- a.href=url;a.download='moneytrace-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);showW}öâÚ$z{-®éÜj×WGF–æw3¦–æ—F–ÂÇWFFVEöC¦æWrFFR‚’çFô•4õ7G&–ær‚—ÒÇ¶öä6öæfÆ–7C¢wW6W%ö–BwÒ“°¢–b‡6fTW'&÷"—F‡&÷r6fTW'&÷#°¢Ð¢–b‚—47W'&VçB‚’—&WGW&âfÇ6S°¢Æö6Å7F÷&vRç6WD—FVÒ†÷væW$¶W’Æ÷væW$f–ævW'&–çB“°¢v–æF÷ræF—7F6„WfVçB†æWr7W7FöÔWfVçB‚v×C¦f–ææ6–Â×6WGF–æw2ÖÆöFVBrÇ¶FWF–Ã§·W6W$–C§W6W"æ–G×Ò’“°¢&WGW&âG'VS°¢Öf–æÆÇ—¶Ç––æu&VÖ÷FU6WGF–æw3ÖfÇ6WÐ¢Ð¢6öç7B÷&–v–æÅ7F÷&vU6WD—FVÓÕ7F÷&vRç&÷F÷G—Rç6WD—FVÓ°¢7F÷&vRç&÷F÷G—Rç6WD—FVÓÖgVæ7F–öâ†¶W’ÇfÇVR—¶6öç7B&W7VÇCÖ÷&–v–æÅ7F÷&vU6WD—FVÒæ6ÆÂ‡F†—2Æ¶W’ÇfÇVR“¶–b‡F†—3ÓÓÖÆö6Å7F÷&vRbg&VfW&Væ6T¶W—2æ–æ6ÇVFW2…7G&–ær†¶W’’’bgv–æF÷ræ×D6Æ÷VE7–æ4Væ&ÆVBbbÇ––æu&VÖ÷FU6WGF–æw2—¶6ÆV%F–ÖV÷WB‡6WGF–æw57–æ5F–ÖW"“·6WGF–æw57–æ5F–ÖW#×6WEF–ÖV÷WB‚‚“Óç7–æ4f–ææ6–Å6WGF–æw2‚’Ãs—×&WGW&â&W7VÇGÓ°¢gVæ7F–öâ&VæFW%G&ç67F–öå7–æ46öæfÆ–7G2‚—°¢6öç7B†÷7CÒB‚r7G&ç67F–öå7–æ46öæfÆ–7G2r“¶–b‚†÷7B—&WGW&ã°¢†÷7Bç&WÆ6T6†–ÆG&Vâ‚“°¢6öç7B6öæfÆ–7G3×G&ç67F–öå7–æ3òævWD6öæfÆ–7G2‚—ÇÅµÓ°¢–b‚6öæfÆ–7G2æÆVæwF‚—&WGW&ã°¢6öç7B†VF–æsÖFö7VÖVçBæ7&VFTVÆVÖVçB‚wr“¶†VF–ærçFW‡D6öçFVçCÒ}zyízmyyRzyzy]yyyÒyíz}yyyÍyyÒâzz­y’yMy-zzyy]z¢zzyízyS²yy}z‚yyymyRy-zzyByÍyMzyyz‚yÍy½yÂz­zy]z-yBâs¶†÷7BæVæD6†–ÆB††VF–ær“°¢f÷"†6öç7B6öæfÆ–7Böb6öæfÆ–7G2—°¢6öç7B6&CÖFö7VÖVçBæ7&VFTVÆVÖVçB‚w6V7F–öâr“¶6&Bæ6Æ74æÖSÒwG&ç67F–öâ×7–æ2Ö6öæfÆ–7Bs°¢6öç7BF—FÆSÖFö7VÖVçBæ7&VFTVÆVÖVçB‚v"r“·F—FÆRæFF6WBæ×EW6W$6öçFVçCÒrs·F—FÆRçFW‡D6öçFVçCÖ6öæfÆ–7Bç&÷sòæFW67&—F–öçÇÆ6öæfÆ–7Bç&VÖ÷FSòæFW67&—F–öçÇÂ}z­zy]z-yBzzyíy}z}yBs¶6&BæVæD6†–ÆB‡F—FÆR“°¢6öç7B7F–öç3ÖFö7VÖVçBæ7&VFTVÆVÖVçB‚vF—br“¶7F–öç2æ6Æ74æÖSÒv'W6–æW72Ö7F–öç2s°¢f÷"†6öç7B¶6†ö–6RÆÆ&VÅÒöbµ²vÆö6ÂrÂ}yMzyz‚yz¢yMy-zzyByyíy½zyz‚uÒÅ²v6Æ÷VBrÂ}yMzz­yíz’yy-zzyBzyz-zyòuÕÒ—°¢6öç7B'WGFöãÖFö7VÖVçBæ7&VFTVÆVÖVçB‚v'WGFöâr“¶'WGFöâçG—SÒv'WGFöâs¶'WGFöâæ6Æ74æÖSÒw6V6öæF'’s¶'WGFöâæFF6WBç7–æ46öæfÆ–7D–CÖ6öæfÆ–7Bæ–C¶'WGFöâæFF6WBç7–æ46öæfÆ–7D6†ö–6SÖ6†ö–6S¶'WGFöâçFW‡D6öçFVçCÖÆ&VÃ¶7F–öç2æVæD6†–ÆB†'WGFöâ“°¢Ð¢6&BæVæD6†–ÆB†7F–öç2“¶†÷7BæVæD6†–ÆB†6&B“°¢Ð¢Ð¢B‚r7G&ç67F–öå7–æ46öæfÆ–7G2r“òæFDWfVçDÆ—7FVæW"‚v6Æ–6²rÆ7–æ2WfVçCÓç°¢6öç7B'WGFöãÖWfVçBçF&vWBæ6Æ÷6W7B‚u¶FF×7–æ2Ö6öæfÆ–7BÖ–EÒr“¶–b‚'WGFöçÇÂG&ç67F–öå7–æ2—&WGW&ã°¢6öç7BW6W$–C×v–æF÷ræ×EW6W#òæ–BÇ7–æ3×G&ç67F–öå7–æ3°¢G'—°¢6öç7B&W7VÇC×7–æ2ç&W6öÇfT6öæfÆ–7B†'WGFöâæFF6WBç7–æ46öæfÆ–7D–BÆ'WGFöâæFF6WBç7–æ46öæfÆ–7D6†ö–6R“°¢G&ç67F–öç3×&W7VÇBçG&ç67F–öç3¶66†T7W'&VçB‚“·&VæFW%G&ç67F–öå7–æ46öæfÆ–7G2‚“°¢–b†'WGFöâæFF6WBç7–æ46öæfÆ–7D6†ö–6SÓÓÒvÆö6Âr–v—B7–æ4ÆÂ‚“°¢Ö6F6‚†W'&÷"—¶–b‡v–æF÷ræ×EW6W#òæ–CÓÓ×W6W$–B—7FGW2çFW‡D6öçFVçCÒ}yÍyzyz­yòyÍyMzyÍyyÒyz¢yy}yzz¢y-zzz¢yMz­zy]z-yBâyMzyzy]yyyÒzzyízyRyyíy½zyz‚âwÐ¢Ò“°¢7–æ2gVæ7F–öâ7–æ4ÆÂ‚—°¢6öç7BW6W$–C×v–æF÷ræ×EW6W#òæ–BÇ7–æ3×G&ç67F–öå7–æ3°¢–b‚W6W$–GÇÂv–æF÷ræ×D6Æ÷VE7–æ4Væ&ÆVGÇÂ7–æ2—&WGW&ã°¢G'—°¢6öç7B&W7VÇCÖv—B7–æ2ç7–æ2‚“°¢–b‡v–æF÷ræ×EW6W#òæ–BÓ×W6W$–GÇÇG&ç67F–öå7–æ2Ó×7–æ7ÇÂv–æF÷ræ×D6Æ÷VE7–æ4Væ&ÆVB—&WGW&ã°¢G&ç67F–öç3×&W7VÇBçG&ç67F–öç3¶66†T7W'&VçB‚“·&VæFW%G&ç67F–öå7–æ46öæfÆ–7G2‚“°¢–b‡&W7VÇBæ6öæfÆ–7G2æÆVæwF‚—7FGW2çFW‡D6öçFVçCÒ}zy=zzz¢yy}yzyByyyòy-zzyy]z¢zyÂz­zy]z-y]z¢âzMz­yryz¢y}yyy]z‚yMy}zyy]yòy½y=y’yÍzMz­y]z‚âs°¢VÇ6R–b‡&W7VÇBæ†5VæF–ær—7FGW2çFW‡D6öçFVçCÒ}yMzyzy]yyyÒzzyízyRyyíy½zyzƒ²yMzzy½zy]yòyzzyBzy]yy½zyMy}yyy]z‚yy}ymy]z‚âs°¢VÇ6R7FGW2çFW‡D6öçFVçCÒ}yíy}y]yz‚y½kâr·v–æF÷ræ×EW6W"æVÖ–Â²r+ryMzzy½zy]yòzMz-yyÂs°¢Ö6F6‚†W'&÷"—°¢–b‡v–æF÷ræ×EW6W#òæ–CÓÓ×W6W$–BbgG&ç67F–öå7–æ3ÓÓ×7–æ2—°¢G&ç67F–öç3×7–æ2ævWEG&ç67F–öç2‚“¶66†T7W'&VçB‚“·&VæFW%G&ç67F–öå7–æ46öæfÆ–7G2‚“°¢7FGW2çFW‡D6öçFVçCÒ}yMzyzy]yyyÒzzyízyRyyíy½zyzƒ²yMzzy½zy]yòyíyíz­yyòyÍy}yyy]z‚âs°¢Ð¢F‡&÷rW'&÷#°¢Ð¢Ð¢v–æF÷rç7–æ4ÆÃ×7–æ4ÆÃ°¢6öç7BÆVv7•&V6÷fW'”ÖW76vW3×°¢†S§·F—FÆS¢}zyízmyyRz­zy]z-y]z¢yíz}y]yíyy]z¢rÇ7VÖÖ'“¢†6÷VçBÆ–æ6öÖRÆW‡Vç6W2“ÓæzyízmyyRG¶6÷VçGÒz­zy]z-y]z¢yíyMyíy½zyz‚yMymyBâyMy½zzy]z£¢G¶ÖöæW’†–æ6öÖR—Ò+ryMy]zmyy]z£¢G¶ÖöæW’†W‡Vç6W2—ÒæÆæ÷FS¢}yy=y]zryz¢yMz­zmy]y-yByMyíz}y=yyíyBy]yy}z‚yyÒyÍyyyyyÍy}zyy]yòyMyíy}y]yz‚âyMz-y]z­zryMyíz}y]zy’yyíy½zyz‚yÍyyyyíy}zrâz­zy]z-y]z¢z-yÒyíymyMyByíz­zy-z’yyzyízyRyzzMzy3²yíy}yz}y]z¢yíz}y]yíyy]z¢yíyíz­yzy]z¢yyzyzyRyíy}y]z}y]z¢ârÆ–×÷'C¢}yyyyyÍy}zyy]yòrÆÆFW#¢}yÍyz-y½zyyRrÆÖ÷&S¦ãÓæy]z-y]y2G¶çÒz­zy]z-y]z¦Æ–çfÆ–C¢}zyízmyyRzz­y]zyyÒyíz}y]yíyyyÒÂyy¢yMyÒzMy-y]yíyyÒyyRyÍyzz­yíy½yyÒâyÍyzyzyzyRyy]z­yÒâzyíy]z‚z-y]z­zry-yyy]y’y]zMzyByÍz­yíyy½yByÍzMzy’zyzyy]yòzy}ymy]z‚ârÆ'W7“¢}yíyyyyy]yízzy½zyòz­zy]z-y]z®(
-brÇ7V66W73¦ãÓæyy]yyyRG¶çÒz­zy]z-y]z¢yÍy}zyy]yòâyMz-y]z­zryMyíz}y]zy’zzyz‚yyíy½zyz‚æÇVæF–æs¢}yMyyyy]yzzyíz‚yyíy½zyz‚yy¢z-y=yyyòyÍyyy]zz‚yz-zyòâyMz-y]z­zryMyíz}y]zy’zzyízƒ²yy=y]zryz¢yMy}yyy]z‚y]zzyBzy]yârÆW'&÷#¢}yÍyzyz­yòyÍyMzyÍyyÒyz¢yMyyyy]yâyMz-y]z­zryMyíz}y]yíy’y]yMzyzy]yyyÒyMyíyíz­yzyyÒzzyízyS²zzyBzy]yyÍyy}z‚yy=yz}z¢yMy}yyy]z‚âwÒÀ¢Vã§·F—FÆS¢tÆö6ÂG&ç67F–öç2f÷VæBrÇ7VÖÖ'“¢†6÷VçBÆ–æ6öÖRÆW‡Vç6W2“ÓæG¶6÷VçGÒG&ç67F–öç2vW&Rf÷VæBöâF†—2FWf–6Râ–æ6öÖS¢G¶ÖöæW’†–æ6öÖR—Ò+rW‡Vç6W3¢G¶ÖöæW’†W‡Vç6W2—ÒæÆæ÷FS¢u&Wf–WrF†R&Wf–WræB6†ö÷6Rv†WF†W"Fò–×÷'B–çFòF†R6–væVBÖ–â66÷VçBâF†R÷&–v–æÂFWf–6R6÷’v–ÆÂæ÷B&RFVÆWFVBâ6öæfÆ–7F–ær”G2&R¶WB26W&FRG&ç67F–öç3²VæF–ærÆö6ÂFVÆWF–öç27F’FVÆWFVBârÆ–×÷'C¢t–×÷'BFò66÷VçBrÆÆFW#¢tæ÷Bæ÷rrÆÖ÷&S¦ãÓææBG¶çÒÖ÷&RG&ç67F–öç6Æ–çfÆ–C¢tÆö6ÂG&ç67F–öâFFv2f÷VæBÂ'WB—B—2ÖÆf÷&ÖVB÷"Vç7W÷'FVBâæ÷F†–ærv26†ævVBâ6fR&6·W6÷’æB6öçF7B7W÷'B&Vf÷&RGFV×F–ær&V6÷fW'’ârÆ'W7“¢t–×÷'F–æræB7–æ6–ærG&ç67F–öç>(
-brÇ7V66W73¦ãÓæG¶çÒG&ç67F–öç2–×÷'FVB–çFò–÷W"66÷VçBâF†R÷&–v–æÂ6÷’&VÖ–ç2öâF†—2FWf–6RæÇVæF–æs¢uF†R–×÷'B—26fVBöâF†—2FWf–6R'WB—2æ÷B–WB6öæf—&ÖVB–âF†R6Æ÷VBâF†R÷&–v–æÂ6÷’—2&W6W'fVC²6†V6²F†R6öææV7F–öâæBG'’v–âârÆW'&÷#¢uF†R–×÷'B6÷VÆBæ÷B&R6ö×ÆWFVBâF†RÆö6Â6÷’æBVæF–ærVF—G2vW&R&W6W'fVC²6†V6²F†R6öææV7F–öâæB&WG'’âwÐ¢Ó°¢gVæ7F–öâ6†÷tÆVv7•G&ç67F–öå&V6÷fW'’‡W6W"ÆvVæW&F–öâ—°¢–b‚v–æF÷ræ×D6Æ÷VE7–æ4Væ&ÆVGÇÇv–æF÷ræ×EW6W#òæ–BÓ×W6W"æ–GÇÆvVæW&F–öâÓÖ6Æ÷VDÆöDvVæW&F–öçÇÂv–æF÷räÖöæW—G&6TÆVv7•G&ç67F–öå&V6÷fW'’—&WGW&ã°¢6öç7B&V6÷fW'“×v–æF÷räÖöæW—G&6TÆVv7•G&ç67F–öå&V6÷fW'“°¢6öç7B&Wf–Ws×&V6÷fW'’æ–ç7V7B‡·7F÷&vS¦Æö6Å7F÷&vRÇW6W$–C§W6W"æ–BÇfÆ–FFUG&ç67F–öç3§v–æF÷räÖöæW—G&6T&6·WçfÆ–FFUG&ç67F–öç7Ò“°¢6öç7BÆæwVvS×v–æF÷räÖöæW—G&6TÆæwVvSòævWDÆæwVvR‚“ÓÓÒvVâsòvVâs¢v†RrÆ6÷“ÖÆVv7•&V6÷fW'”ÖW76vW5¶ÆæwVvUÓ°¢–b‡&Wf–Wrç7FGW3ÓÓÒvæ÷BÖf÷VæBwÇÇ&Wf–Wrç7FGW3ÓÓÒvÇ&VG’Ö–×÷'FVBwÇÇ&Wf–Wrç7FGW3ÓÓÒvV×G’r—&WGW&ã°¢–b‡&Wf–Wrç7FGW3ÓÓÒv–çfÆ–Br—·6†÷uFö7B†6÷’æ–çfÆ–B“·&WGW&çÐ¢6öç7BF–ÆösÖFö7VÖVçBæ7&VFTVÆVÖVçB‚vF–Æörr“¶F–Æöræ6Æ74æÖSÒvÆVv7’×&V6÷fW'’ÖF–Æörs¶F–Æörç6WDGG&–'WFR‚v&–ÖÆ&VÆÆVF'’rÂvÆVv7•&V6÷fW'•F—FÆRr“°¢6öç7B†VF–æsÖFö7VÖVçBæ7&VFTVÆVÖVçB‚vƒ"r“¶†VF–æræ–CÒvÆVv7•&V6÷fW'•F—FÆRs¶†VF–ærçFW‡D6öçFVçCÖ6÷’çF—FÆS¶F–ÆöræVæD6†–ÆB††VF–ær“°¢6öç7B–æ6öÖS×&Wf–Wrç&÷w2æf–ÇFW"‡&÷sÓç&÷rçG—SÓÓÒv–æ6öÖRr’ç&VGV6R‚‡7VÒÇ&÷r“Óç7VÒ·&÷ræÖ÷VçBÃ’ÆW‡Vç6W3×&Wf–Wrç&÷w2æf–ÇFW"‡&÷sÓç&÷rçG—SÓÓÒvW‡Vç6Rr’ç&VGV6R‚‡7VÒÇ&÷r“Óç7VÒ·&÷ræÖ÷VçBÃ“°¢6öç7B7VÖÖ'“ÖFö7VÖVçBæ7&VFTVÆVÖVçB‚wr“·7VÖÖ'’çFW‡D6öçFVçCÖ6÷’ç7VÖÖ'’‡&Wf–Wrç&÷w2æÆVæwF‚Æ–æ6öÖRÆW‡Vç6W2“¶F–ÆöræVæD6†–ÆB‡7VÖÖ'’“°¢6öç7BÆ—7CÖFö7VÖVçBæ7&VFTVÆVÖVçB‚wVÂr“¶Æ—7Bæ6Æ74æÖSÒvÆVv7’×&V6÷fW'’×&Wf–Wrs°¢f÷"†6öç7B&÷röb&Wf–Wrç&÷w2ç6Æ–6RƒÃ’—¶6öç7B—FVÓÖFö7VÖVçBæ7&VFTVÆVÖVçB‚vÆ’r“¶—FVÒçFW‡D6öçFVçCÖG·&÷ræFFWÒ+rG·&÷ræFW67&—F–öçÒ+rG¶ÖöæW’‡&÷ræÖ÷VçB—Ö¶Æ—7BæVæD6†–ÆB†—FVÒ—Ð¢–b‡&Wf–Wrç&÷w2æÆVæwFƒã—¶6öç7BÖ÷&SÖFö7VÖVçBæ7&VFTVÆVÖVçB‚vÆ’r“¶Ö÷&RçFW‡D6öçFVçCÖ6÷’æÖ÷&R‡&Wf–Wrç&÷w2æÆVæwF‚Ó“¶Æ—7BæVæD6†–ÆB†Ö÷&R—Ð¢F–ÆöræVæD6†–ÆB†Æ—7B“°¢6öç7Bæ÷FSÖFö7VÖVçBæ7&VFTVÆVÖVçB‚wr“¶æ÷FRæ6Æ74æÖSÒvÆVv7’×&V6÷fW'’Öæ÷FRs¶æ÷FRçFW‡D6öçFVçCÖ6÷’ææ÷FS¶F–ÆöræVæD6†–ÆB†æ÷FR“°¢6öç7B7FGW4Æ–æSÖFö7VÖVçBæ7&VFTVÆVÖVçB‚wr“·7FGW4Æ–æRæ6Æ74æÖSÒvÆVv7’×&V6÷fW'’×7FGW2s·7FGW4Æ–æRç6WDGG&–'WFR‚v&–ÖÆ—fRrÂwöÆ—FRr“¶F–ÆöræVæD6†–ÆB‡7FGW4Æ–æR“°¢6öç7B7F–öç3ÖFö7VÖVçBæ7&VFTVÆVÖVçB‚vF—br“¶7F–öç2æ6Æ74æÖSÒvÆVv7’×&V6÷fW'’Ö7F–öç2s°¢6öç7B6æ6VÃÖFö7VÖVçBæ7&VFTVÆVÖVçB‚v'WGFöâr“¶6æ6VÂçG—SÒv'WGFöâs¶6æ6VÂæ6Æ74æÖSÒw6V6öæF'’s¶6æ6VÂçFW‡D6öçFVçCÖ6÷’æÆFW#¶6æ6VÂæFDWfVçDÆ—7FVæW"‚v6Æ–6²rÂ‚“ÓæF–Æöræ6Æ÷6R‚’“°¢6öç7B–×÷'D'WGFöãÖFö7VÖVçBæ7&VFTVÆVÖVçB‚v'WGFöâr“¶–×÷'D'WGFöâçG—SÒv'WGFöâs¶–×÷'D'WGFöâæ6Æ74æÖSÒw&–Ö'’s¶–×÷'D'WGFöâçFW‡D6öçFVçCÖ6÷’æ–×÷'C°¢–×÷'D'WGFöâæFDWfVçDÆ—7FVæW"‚v6Æ–6²rÆ7–æ2‚“Óç°¢–b‚v–æF÷ræ×D6Æ÷VE7–æ4Væ&ÆVGÇÇv–æF÷ræ×EW6W#òæ–BÓ×W6W"æ–GÇÇG&ç67F–öå7–æ3ÓÓÖçVÆÂ—·7FGW4Æ–æRçFW‡D6öçFVçCÖ6÷’æW'&÷#·&WGW&çÐ¢–×÷'D'WGFöâæF—6&ÆVC×G'VS¶6æ6VÂæF—6&ÆVC×G'VS·7FGW4Æ–æRçFW‡D6öçFVçCÖ6÷’æ'W7“¶ÆWB&V6÷fW'•WÆöEVæF–æsÖfÇ6S°¢G'—°¢6öç7B&W7VÇCÖv—B&V6÷fW'’æ–×÷'D–çFô66÷VçB‡·7F÷&vS¦Æö6Å7F÷&vRÇW6W$–C§W6W"æ–BÆÆVv7•&÷w3§&Wf–Wrç&÷w2Ç6÷W&6U&s§&Wf–Wrç6÷W&6U&rÆ7W'&VçE&÷w3§G&ç67F–öç2ÇVæF–æt÷W&F–öç3§G&ç67F–öå7–æ2ævWEVæF–æt÷W&F–öç2‚’ÇfÆ–FFUG&ç67F–öç3§v–æF÷räÖöæW—G&6T&6·WçfÆ–FFUG&ç67F–öç2Ç6fTæE7–æ3¦7–æ2†ÖW&vVE&÷w2Æ–×÷'FVE&÷w2Ç&W6W'fVDFVÆWFW2“Óç°¢–b‚v–æF÷ræ×D6Æ÷VE7–æ4Væ&ÆVGÇÇv–æF÷ræ×EW6W#òæ–BÓ×W6W"æ–GÇÆvVæW&F–öâÓÖ6Æ÷VDÆöDvVæW&F–öâ—F‡&÷ræWrW'&÷"‚uF†R6–væVBÖ–â66÷VçB6†ævVB&Vf÷&R&V6÷fW'’6ö×ÆWFVBâr“°¢G&ç67F–öç3ÖÖW&vVE&÷w3·G&ç67F–öå7–æ2æ6GW&T6†ævW2‡G&ç67F–öç2“¶Æö6Å7F÷&vRç6WD—FVÒ„´U’Ä¥4ôâç7G&–æv–g’‡G&ç67F–öç2’“·v–æF÷ræ×DÆö6ÅG&ç67F–öç46†ævVDCÔFFRææ÷r‚“¶66†T7W'&VçB‚“°¢G'—¶v—B7–æ4ÆÂ‚—Ö6F6‡·Ð¢–b‚v–æF÷ræ×D6Æ÷VE7–æ4Væ&ÆVGÇÇv–æF÷ræ×EW6W#òæ–BÓ×W6W"æ–GÇÆvVæW&F–öâÓÖ6Æ÷VDÆöDvVæW&F–öâ—F‡&÷ræWrW'&÷"‚uF†R6–væVBÖ–â66÷VçB6†ævVB&Vf÷&R&V6÷fW'’6ö×ÆWFVBâr“°¢&V6÷fW'•WÆöEVæF–æsÖ–×÷'FVE&÷w2ç6öÖR‡&÷sÓçG&ç67F–öå7–æ2æ†5VæF–ær‡&÷ræ–B’—ÇÇ&W6W'fVDFVÆWFW2ç6öÖR†–CÓçG&ç67F–öå7–æ2æ†5VæF–ær†–B’“°¢–b‡&V6÷fW'•WÆöEVæF–ær—F‡&÷ræWrW'&÷"‚u6öÖR&V6÷fW&VBG&ç67F–öç2÷"&W6W'fVBFVÆWF–öç2&R7F–ÆÂVæF–ærâr“°¢×Ò“°¢–b‡&W7VÇBç7FGW3ÓÓÒv–×÷'FVBr—¶F–Æöræ6Æ÷6R‚“·6†÷uFö7B†6÷’ç7V66W72‡&W7VÇBæ–×÷'FVD6÷VçB’—Ð¢Ö6F6‚†W'&÷"—·7FGW4Æ–æRçFW‡D6öçFVçC×&V6÷fW'•WÆöEVæF–æsö6÷’çVæF–æs¦6÷’æW'&÷#¶–×÷'D'WGFöâæF—6&ÆVCÖfÇ6S¶6æ6VÂæF—6&ÆVCÖfÇ6WÐ¢Ò“°¢7F–öç2æVæB†6æ6VÂÆ–×÷'D'WGFöâ“¶F–ÆöræVæD6†–ÆB†7F–öç2“¶Fö7VÖVçBæ&öG’æVæD6†–ÆB†F–Æör“°¢F–ÆöræFDWfVçDÆ—7FVæW"‚v6Æ÷6RrÂ‚“ÓæF–Æörç&VÖ÷fR‚’Ç¶öæ6S§G'VWÒ“°¢–b‡G—VöbF–Æörç6†÷tÖöFÃÓÓÒvgVæ7F–öâr–F–Æörç6†÷tÖöFÂ‚“¶VÇ6W¶F–Æörç6WDGG&–'WFR‚v÷VârÂrr“¶F–Æörç6WDGG&–'WFR‚w&öÆRrÂvF–Æörr—Ð¢Ð¢7–æ2gVæ7F–öâÆöD6Æ÷VB‡W6W"—°¢–b‡v–æF÷ræ×DÆö6¶VEW6W$–Bbgv–æF÷ræ×DÆö6¶VEW6W$–BÓ×W6W"æ–B—¶vFU7FGW2çFW‡D6öçFVçCÒ}yz’yÍyyíz¢yz¢yMy}zyy]yòzzzyz‚yíy}y]yz‚yyíy½zyz‚yMymyBâyzMzz‚yÍyy}y]z‚zyyíy]z’yy}zyy]yòyy}z‚âs¶v—B6Æ–VçBæWF‚ç6–vä÷WB‚“·&WGW&çÐ¢–b‡v–æF÷ræ×DÆö6¶VEW6W$–CÓÓ×W6W"æ–B—v–æF÷ræ×DÆö6¶VEW6W$–CÖçVÆÃ°¢–b‡v–æF÷ræ×DÆöF–æuW6W#ÓÓ×W6W"æ–B—&WGW&ã°¢6öç7BvVæW&F–öãÒ²¶6Æ÷VDÆöDvVæW&F–öã°¢v–æF÷ræ×DÆöF–æuW6W#×W6W"æ–C·v–æF÷ræ×D6Æ÷VE7–æ4Væ&ÆVCÖfÇ6S·6WE6–væVD–â‡W6W"“°¢òòWfW'’66÷VçB†2—G2÷vâÆö6Â66†RâF†R6Æ÷VB—2WF†÷&—FF—fS²æWfW"WÆö@¢òòF†R&Wf–÷W2'&÷w6W"W6W"w2Æö6Â&÷w2–çFòæWvÇ’6VÆV7FVB66÷VçBà¢´U“ÒvÖöæW—G&6U÷G&ç67F–öç5÷c÷W6W%òr·W6W"æ–C°¢G'—°¢6öç7B¶FF§&VÖ÷FRÆW'&÷'ÓÖv—B6Æ–VçBæg&öÒ‚wG&ç67F–öç2r’ç6VÆV7B‚v–BÆFW67&—F–öâÆ6FVv÷'’ÆFFRÇG—RÆÖ÷VçBr’æW‚wW6W%ö–BrÇW6W"æ–B“°¢–b†W'&÷"—F‡&÷rW'&÷#°¢–b†vVæW&F–öâÓÖ6Æ÷VDÆöDvVæW&F–öçÇÇv–æF÷ræ×EW6W#òæ–BÓ×W6W"æ–B—&WGW&ã°¢G&ç67F–öå7–æ3×v–æF÷räÖöæW—G&6UG&ç67F–öå7–æ2æ7&VFR‡¶6Æ–VçBÇW6W$–C§W6W"æ–BÇ7F÷&vS¦Æö6Å7F÷&vWÒ“°¢v–æF÷ræ×EW'6öæÅG&ç67F–öå7–æ3×G&ç67F–öå7–æ3°¢v–æF÷räÖöæW—G&6TÆVv7•G&ç67F–öå&V6÷fW'’ç&W6W'fUVæF–ætFVÆWF–öç2‡·7F÷&vS¦Æö6Å7F÷&vRÇW6W$–C§W6W"æ–BÇfÆ–FFUG&ç67F–öç3§v–æF÷räÖöæW—G&6T&6·WçfÆ–FFUG&ç67F–öç7Ò“°¢G&ç67F–öç3×G&ç67F–öå7–æ2æ–æ—F–Æ—¦R‡&VÖ÷FWÇÅµÒ“°¢6öç7B6WGF–æw4ÆöFVCÖv—BÆöDf–ææ6–Å6WGF–æw2‡W6W"ÆvVæW&F–öâ“°¢–b‚6WGF–æw4ÆöFVGÇÆvVæW&F–öâÓÖ6Æ÷VDÆöDvVæW&F–öçÇÇv–æF÷ræ×EW6W#òæ–BÓ×W6W"æ–B—&WGW&ã°¢66†T7W'&VçB‚“·v–æF÷ræ×D6Æ÷VE7–æ4Væ&ÆVC×G'VS°¢7FGW2çFW‡D6öçFVçCÒ}yíy}y]yz‚y½kâr·W6W"æVÖ–Â²r+rr·G&ç67F–öç2æÆVæwF‚²rz­zy]z-y]z¢zyz-zyRyíyMz-zyòs°¢vFU7FGW2çFW‡D6öçFVçCÒrs·6†÷t‚“·&VæFW%G&ç67F–öå7–æ46öæfÆ–7G2‚“°¢–b‡G&ç67F–öå7–æ2æ†5VæF–ær‚’—7–æ4ÆÂ‚’æ6F6‚‚‚“Óç·Ò’æf–æÆÇ’‚‚“Óç6†÷tÆVv7•G&ç67F–öå&V6÷fW'’‡W6W"ÆvVæW&F–öâ’“°¢VÇ6R6†÷tÆVv7•G&ç67F–öå&V6÷fW'’‡W6W"ÆvVæW&F–öâ“°¢–b‡öÆÄ†æFÆR–6ÆV$–çFW'fÂ‡öÆÄ†æFÆR“°¢öÆÄ†æFÆS×6WD–çFW'fÂ‚‚“Óç¶–b‚Fö7VÖVçBæ†–FFVâ—7–æ4ÆÂ‚’æ6F6‚‚‚“Óç·Ò—ÒÃS“°¢Ö6F6‚†R—¶–b†vVæW&F–öãÓÓÖ6Æ÷VDÆöDvVæW&F–öâbgv–æF÷ræ×EW6W#òæ–CÓÓ×W6W"æ–B—·v–æF÷ræ×D6Æ÷VE7–æ4Væ&ÆVCÖfÇ6S·7FGW2çFW‡D6öçFVçCÒ}yMz­y}yzz¢Âyy¢yz-yzz¢yMz-zyòzy½zyÍyC¢r¶RæÖW76vS·6†÷tvFR‚}yMyMz­y}yzy]z¢yMzmyÍyy}yBÂyy¢yz-yzz¢yMzz­y]zyyÒzy½zyÍyC¢r¶RæÖW76vR“·×Ð¢f–æÆÇ—¶–b‡v–æF÷ræ×DÆöF–æuW6W#ÓÓ×W6W"æ–B—v–æF÷ræ×DÆöF–æuW6W#ÖçVÆÃ·Ð¢Ð¢gVæ7F–öâfÆ–DvFTVÖ–Â‚—°¢vFTVÖ–ÂçfÇVSÖvFTVÖ–ÂçfÇVRçG&–Ò‚“°¢–b‚vFTVÖ–ÂçfÇVWÇÂvFTVÖ–Âæ6†V6µfÆ–F—G’‚’—¶vFTVÖ–Âç&W÷'EfÆ–F—G’‚“¶vFU7FGW2çFW‡D6öçFVçCÒ}yMymyòy½z­y]yz¢yyyíyyyÂz­z}yzyBÂyÍyízyÂæÖTW†×ÆRæ6öÒâs·&WGW&âfÇ6WÐ¢&WGW&âG'VS°¢Ð¢gVæ7F–öâWF„ÖW76vR†W'&÷"Æ7F–öâ—°¢6öç7BÖW76vSÕ7G&–ær†W'&÷#òæÖW76vWÇÂrr“°¢–b‚÷&FRãöÆ–Ö—GÇFöòÖç’&WVW7G7ÆVÖ–Â&FRÆ–Ö—Bö’çFW7B†ÖW76vR’—&WGW&â}zzyÍy}yRyy]z­z‚yíy=y’yz}zy]z¢yymyíyòz}zmz‚âyMyíz­yòy½yíyBy=z}y]z¢yÍzMzy’zyzyy]yòzy]zz2ÂyyRyMzz­yíz’yyMz­y}yzy]z¢z-yÒvöövÆRâs°¢–b‚ö–çfÆ–BVÖ–ÇÆVÖ–ÂFG&W72—2–çfÆ–Bö’çFW7B†ÖW76vR’—&WGW&â}y½z­y]yz¢yMyyyíyyyÂyÍyyMz­z}yyÍyBâyy=y]zrzyyyòzy]y]y}yyÒy]zyz’y½z­y]yz¢yíyÍyyBy½yíyRæÖTW†×ÆRæ6öÒâs°¢–b‚öÇ&VG’&Vv—7FW&VGÇW6W"Ç&VG’&Vv—7FW&VBö’çFW7B†ÖW76vR’—&WGW&â}y½yz‚z}yyyÒy}zyy]yòz-yÒyMyyyíyyyÂyMymyBâzzyByÍyMz­y}yz‚yyíz}y]yÒyÍyMyzzyÒâs°¢–b‚÷&÷f–FW"—2æ÷BVæ&ÆVGÇVç7W÷'FVB&÷f–FW"ö’çFW7B†ÖW76vR’—&WGW&âtvöövÆR6–vâÖ–âz-y=yyyòyÍyyMy]zMz-yÂyzMzy]yz}y‚7W&6Râzy=zzz¢yMzMz-yÍz¢vöövÆR&÷f–FW"y]yMy-y=zz¢ôWF‚7&VFVçF–Ç2âs°¢&WGW&â†7F–öãÓÓÒw6–vçWsò}yMyMzzyíyBzy½zyÍyC¢s¢}yMyMz­y}yzy]z¢zy½zyÍyC¢r’¶ÖW76vS°¢Ð¢vFTf÷&ÒæFDWfVçDÆ—7FVæW"‚w7V&Ö—BrÆ7–æ2SÓç¶Rç&WfVçDFVfVÇB‚“¶–b‚fÆ–DvFTVÖ–Â‚’—&WGW&ã¶6öç7B'FãÒB‚r6vFTÆöv–âr“¶'FâæF—6&ÆVC×G'VS¶vFU7FGW2çFW‡D6öçFVçCÒ}yíz­y}yzŽ(
-bs·G'—¶6öç7B¶FFÆW'&÷'ÓÖv—B6Æ–VçBæWF‚ç6–vä–åv—F…77v÷&B‡¶VÖ–Ã¦vFTVÖ–ÂçfÇVRÇ77v÷&C¦vFU77v÷&BçfÇVWÒ“¶–b†W'&÷"—F‡&÷rW'&÷#¶–b†FFçW6W"–v—BÆöD6Æ÷VB†FFçW6W"—Ö6F6‚†W'"—¶vFU7FGW2çFW‡D6öçFVçCÖWF„ÖW76vR†W'"ÂvÆöv–âr—Öf–æÆÇ—¶'FâæF—6&ÆVCÖfÇ6W×Ò“°¢B‚r6vFU76¶W’r“òæFDWfVçDÆ—7FVæW"‚v6Æ–6²rÆ7–æ2WfVçCÓç¶6öç7B'WGFöãÖWfVçBæ7W'&VçEF&vWC¶'WGFöâæF—6&ÆVC×G'VS¶vFU7FGW2çFW‡D6öçFVçCÒ}yíyíz­yyòyÍyyyíy]z¢yyíy½zyzŽ(
-bs·G'—¶6öç7B¶FFÆW'&÷'ÓÖv—Bv–æF÷räÖöæW—G&6U76¶W—2ç6–vä–â†6Æ–VçB“¶–b†W'&÷"—F‡&÷rW'&÷#¶–b†FFòçW6W"–v—BÆöD6Æ÷VB†FFçW6W"—Ö6F6‚†W'&÷"—¶6öç7B6öFSÖW'&÷#òæ6öFWÇÆW'&÷#òæW'&÷%ö6öFS¶vFU7FGW2çFW‡D6öçFVçCÖ6öFSÓÓÒw76¶W•öF—6&ÆVBsò}yMz­y}yzy]z¢yyízMz­yry-yzyBz-y=yyyòyÍyyMy]zMz-yÍyByzyzy]z¢âyzMzz‚yÍyMz­y}yz‚z-yÒyyyíyyyÂÂvöövÆRyyRÆRâs¦W'&÷#òææÖSÓÓÒtæ÷DÆÆ÷vVDW'&÷"sò}yMyyyíy]z¢yy]yyÂyyRzyÍyyMy]zyÍyÒâyzMzz‚yÍzzy]z¢zy]yyyRyÍyMz­y}yz‚z-yÒyyyíyyyÂy]zyzyíyByyRvöövÆRâs¢}yÍyzyz­yòyÍyMz­y}yz‚z-yÒyízMz­yryMy-yzyBy½zy-z"âyzMzz‚yÍyMzz­yíz’yyyyíyyyÂÂvöövÆRyyRÆRâwÖf–æÆÇ—¶'WGFöâæF—6&ÆVCÖfÇ6W×Ò“°¢B‚r6vFUW6Tæ÷F†W$66÷VçBr“òæFDWfVçDÆ—7FVæW"‚v6Æ–6²rÆ7–æ2WfVçCÓç¶6öç7B'WGFöãÖWfVçBæ7W'&VçEF&vWC¶'WGFöâæF—6&ÆVC×G'VS·G'—¶6öç7B¶W'&÷'ÓÖv—B6Æ–VçBæWF‚ç6–vä÷WB‚“¶–b†W'&÷"—F‡&÷rW'&÷#·v–æF÷ræ×DÆö6¶VEW6W$–CÖçVÆÃ·6WE6–væVD–â†çVÆÂ“·6†÷tvFR‚}yMz­zz­z}z¢âyMz­y}yz‚yÍy}zyy]yòyy}z‚yyyízmz-y]z¢yyyíyyyÂÂvöövÆRyyRÆRâr—Ö6F6‡¶vFU7FGW2çFW‡D6öçFVçCÒ}yÍyzyz­yòyÍyMz­zz­zry½zy-z"âzzyBzy]yâwÖf–æÆÇ—¶'WGFöâæF—6&ÆVCÖfÇ6W×Ò“°¢vFU6–vçWæFDWfVçDÆ—7FVæW"‚v6Æ–6²rÆ7–æ2‚“Óç¶–b‚fÆ–DvFTVÖ–Â‚’—&WGW&ã¶–b†vFU77v÷&BçfÇVRæÆVæwFƒÃ‚—¶vFU77v÷&Bç6WD7W7FöÕfÆ–F—G’‚}yMzyzyíyBy}yyyz¢yÍy½yÍy]yÂyÍzMy}y]z¢‚z­y]y]yyÒâr“¶vFU77v÷&Bç&W÷'EfÆ–F—G’‚“¶vFU77v÷&Bç6WD7W7FöÕfÆ–F—G’‚rr“¶vFU7FGW2çFW‡D6öçFVçCÒ}yMymyòzyzyíyBzyÂyÍzMy}y]z¢‚z­y]y]yyÒâs·&WGW&çÖ6öç7B'FãÒB‚r6vFU6–vçWr“¶'FâæF—6&ÆVC×G'VS¶vFU7FGW2çFW‡D6öçFVçCÒ}yy]zmz‚y}zyy]yþ(
-bs·G'—¶6öç7B¶FFÆW'&÷'ÓÖv—B6Æ–VçBæWF‚ç6–våW‡¶VÖ–Ã¦vFTVÖ–ÂçfÇVRÇ77v÷&C¦vFU77v÷&BçfÇVRÆ÷F–öç3§¶VÖ–Å&VF—&V7EFó¢v‡GG3¢ò÷6öÆ÷G§f’Ö6öÖÖ—G2æv—F‡V"æ–òôÖöæW—G&6RÒòw×Ò“¶–b†W'&÷"—F‡&÷rW'&÷#¶–b†FFç6W76–öâbfFFçW6W"–v—BÆöD6Æ÷VB†FFçW6W"“¶VÇ6RvFU7FGW2çFW‡D6öçFVçCÒ}zzyÍyryyyíyyyÂyyyíy]z¢yyÒzyz­yòyÍyzmy]z‚y}zyy]yòâyy=y]zryz¢z­yyz¢yMy=y]yz‚yÍzMzy’zyzyy]yòzy]zz2âwÖ6F6‚†W'"—¶vFU7FGW2çFW‡D6öçFVçCÖWF„ÖW76vR†W'"Âw6–vçWr—Öf–æÆÇ—¶'FâæF—6&ÆVCÖfÇ6W×Ò“°¢7–æ2gVæ7F–öâ7F'E6ö6–Å6–vä–â†'WGFöâÇ&÷f–FW"ÆÆ&VÂ—°¢–b‚'WGFöâ—&WGW&ã°¢'WGFöâæF—6&ÆVC×G'VS¶vFU7FGW2çFW‡D6öçFVçCÒ}yíz-yyz‚yÍyMz­y}yzy]z¢z-yÒr²‡&÷f–FW#ÓÓÒvÆRsòtÆRs¢tvöövÆRr’²~(
-bs°¢G'—¶6öç7B¶W'&÷'ÓÖv—B6Æ–VçBæWF‚ç6–vä–åv—F„ôWF‚‡·&÷f–FW"Æ÷F–öç3§·&VF—&V7EFó¢v‡GG3¢ò÷6öÆ÷G§f’Ö6öÖÖ—G2æv—F‡V"æ–òôÖöæW—G&6RÒòw×Ò“¶–b†W'&÷"—F‡&÷rW'&÷'Ð¢6F6‚†W'"—¶vFU7FGW2çFW‡D6öçFVçCÖWF„ÖW76vR†W'"ÂvÆöv–âr“¶'WGFöâæF—6&ÆVCÖfÇ6WÐ¢Ð¢6öç7BvöövÆT'WGFöãÒB‚r6vFTvöövÆRr’ÆÆT'WGFöãÒB‚r6vFTÆRr“°¢vöövÆT'WGFöãòæFDWfVçDÆ—7FVæW"‚v6Æ–6²rÂ‚“Óç7F'E6ö6–Å6–vä–â†vöövÆT'WGFöâÂvvöövÆRrÂtvöövÆRr’“°¢ÆT'WGFöãòæFDWfVçDÆ—7FVæW"‚v6Æ–6²rÂ‚“Óç7F'E6ö6–Å6–vä–â†ÆT'WGFöâÂvÆRrÂtÆRr’“°¢f÷&ÒæFDWfVçDÆ—7FVæW"‚w7V&Ö—BrÆ7–æ2SÓç¶Rç&WfVçDFVfVÇB‚“·7V&Ö—BæF—6&ÆVC×G'VS·G'—¶6öç7B¶FFÆW'&÷'ÓÖv—B6Æ–VçBæWF‚ç6–vä–åv—F…77v÷&B‡¶VÖ–Ã¦VÖ–ÂçfÇVRçG&–Ò‚’Ç77v÷&C§77v÷&BçfÇVWÒ“¶–b†W'&÷"—F‡&÷rW'&÷#¶–b†FFçW6W"–v—BÆöD6Æ÷VB†FFçW6W"—Ö6F6‚†W'"—·7FGW2çFW‡D6öçFVçCÒ}zy-yyz¢yMz­y}yzy]z£¢r¶W'"æÖW76vWÖf–æÆÇ—·7V&Ö—BæF—6&ÆVCÖfÇ6W×Ò“°¢6–vçWæFDWfVçDÆ—7FVæW"‚v6Æ–6²rÆ7–æ2‚“Óç¶–b‚VÖ–ÂçfÇVRçG&–Ò‚—ÇÇ77v÷&BçfÇVRæÆVæwFƒÃ‚—·7FGW2çFW‡D6öçFVçCÒ}yMymyòyyyíyyyÂy]zyzyíyBzyÂyÍzMy}y]z¢‚z­y]y]yyÒâs·&WGW&ç×6–vçWæF—6&ÆVC×G'VS·G'—¶6öç7B¶FFÆW'&÷'ÓÖv—B6Æ–VçBæWF‚ç6–våW‡¶VÖ–Ã¦VÖ–ÂçfÇVRçG&–Ò‚’Ç77v÷&C§77v÷&BçfÇVRÆ÷F–öç3§¶VÖ–Å&VF—&V7EFó¢v‡GG3¢ò÷6öÆ÷G§f’Ö6öÖÖ—G2æv—F‡V"æ–òôÖöæW—G&6RÒòw×Ò“¶–b†W'&÷"—F‡&÷rW'&÷#¶–b†FFç6W76–öâbfFFçW6W"–v—BÆöD6Æ÷VB†FFçW6W"“¶VÇ6R7FGW2çFW‡D6öçFVçCÒ}zzyÍyryyÍyy¢yyyíyyyÂyÍyyyíy]z¢âzMz­yryy]z­yRy]yyby}ymy]z‚yÍyz­z‚y]yMz­y}yz‚âwÖ6F6‚†W'"—·7FGW2çFW‡D6öçFVçCÒ}zy-yyz¢yMzzyíyC¢r¶W'"æÖW76vWÖf–æÆÇ—·6–vçWæF—6&ÆVCÖfÇ6W×Ò“°¢Æöv÷WBæFDWfVçDÆ—7FVæW"‚v6Æ–6²rÆ7–æ2‚“Óç¶6Æ÷VDÆöDvVæW&F–öâ²³·v–æF÷ræ×D6Æ÷VE7–æ4Væ&ÆVCÖfÇ6S¶–b‡öÆÄ†æFÆR–6ÆV$–çFW'fÂ‡öÆÄ†æFÆR“¶6öç7B¶W'&÷'ÓÖv—B6Æ–VçBæWF‚ç6–vä÷WB‚“¶–b†W'&÷"—·7FGW2çFW‡D6öçFVçCÒ}zy-yyyByyMz­zz­z}y]z£¢r¶W'&÷"æÖW76vS·&WGW&ç×G&ç67F–öå7–æ3ÖçVÆÃ·v–æF÷ræ×EW'6öæÅG&ç67F–öå7–æ3ÖçVÆÃ·6WE6–væVD–â†çVÆÂ“·6†÷uFö7B‚}yMz­zz­z}z¢yíyMy}zyy]yòr—Ò“°¢6Æ–VçBæWF‚æöäWF…7FFT6†ævR‚†WfVçBÇ6W76–öâ“Óç°¢òòFVfW"föÆÆ÷r×W7W&6R&WVW7G2VçF–ÂF†RWF‚6ÆÆ&6²†2&VÆV6VB—G2–çFW&æÂÆö6²à¢–b†WfVçCÓÓÒu4”täTEô”ârbg6W76–öãòçW6W"bgv–æF÷ræ×EW6W#òæ–BÓ×6W76–öâçW6W"æ–B—°¢6WEF–ÖV÷WB‚‚“ÓæÆöD6Æ÷VB‡6W76–öâçW6W"’Ã“°¢Ð¢–b†WfVçCÓÓÒu4”täTEôõUBrbfWF„–æ—F–Æ—¦VB—°¢òò6öæf—&ÒF†R6W76–öâ—27F–ÆÂ'6VçB&Vf÷&R7v—F6†–ærF†RT’Fò6–væVBÖ÷WBà¢6WEF–ÖV÷WB†7–æ2‚“Óç°¢6öç7B¶FFÓÖv—B6Æ–VçBæWF‚ævWE6W76–öâ‚’æ6F6‚‚‚“Óâ‡¶FF§·6W76–öã¦çVÆÇ×Ò’“°¢–b†FFòç6W76–öãòçW6W"—&WGW&ã°¢6Æ÷VDÆöDvVæW&F–öâ²³°¢v–æF÷ræ×D6Æ÷VE7–æ4Væ&ÆVCÖfÇ6S°¢–b‡öÆÄ†æFÆR—¶6ÆV$–çFW'fÂ‡öÆÄ†æFÆR“·öÆÄ†æFÆSÖçVÆÃ·Ð¢G&ç67F–öå7–æ3ÖçVÆÃ·v–æF÷ræ×EW'6öæÅG&ç67F–öå7–æ3ÖçVÆÃ°¢v–æF÷ræ×EW6W#ÖçVÆÃ·v–æF÷ræ×DÆöF–æuW6W#ÖçVÆÃ·6WE6–væVD–â†çVÆÂ“°¢ÒÃ“°¢Ð¢Ò“°¢†7–æ2‚“Óç°¢òò7W&6R¥2†æFÆW2F†R´4R6öFRW†6†ævRGW&–ær6Æ–VçB–æ—F–Æ—¦F–öâà¢òòv—F–æröâvWE6W76–öâ‚’Vç7W&W2F†R6ÆÆ&6²†26ö×ÆWFVB&Vf÷&R6Æ÷VBÆöF–ærà¢6öç7B6ÆÆ&6´W'&÷#ÖæWrU$Å6V&6…&×2†Æö6F–öâç6V&6‚’ævWB‚vW'&÷%öFW67&—F–öâr—ÇÆæWrU$Å6V&6…&×2†Æö6F–öâç6V&6‚’ævWB‚vW'&÷"r“°¢–b†6ÆÆ&6´W'&÷"—°¢v–æF÷ræ†—7F÷'’ç&WÆ6U7FFR‡·ÒÆFö7VÖVçBçF—FÆRÆÆö6F–öâçF†æÖR¶Æö6F–öâæ†6‚“°¢WF„–æ—F–Æ—¦VC×G'VS·6WE6–væVD–â†çVÆÂ“°¢vFU7FGW2çFW‡D6öçFVçCÒtvöövÆR6–vâÖ–âf–ÆVC¢r¶6ÆÆ&6´W'&÷#·&WGW&ã°¢Ð¢6öç7B¶FFÆW'&÷'ÓÖv—B6Æ–VçBæWF‚ævWE6W76–öâ‚“°¢WF„–æ—F–Æ—¦VC×G'VS°¢–b†W'&÷"—°¢7FGW2çFW‡D6öçFVçCÒ}yÍyzyz­yòyÍyy=y]zryMz­y}yzy]z£¢r¶W'&÷"æÖW76vS°¢vFU7FGW2çFW‡D6öçFVçCÒ}yÍyzyz­yòyÍyyíz¢yz¢yMyMz­y}yzy]z¢y½zy-z"âyy=y]zry}yyy]z‚y]zzyByÍzz-zyòâs·&WGW&ã°¢Ð¢–b†FFç6W76–öãòçW6W"—°¢–b‡v–æF÷räÖöæW—G&6U76¶W—3òæ—5VæÆö6µ&WV—&VB†FFç6W76–öâçW6W"æ–B’—°¢6öç7BÆö6¶VEW6W$–CÖFFç6W76–öâçW6W"æ–C°¢v–æF÷ræ×DÆö6¶VEW6W$–CÖÆö6¶VEW6W$–C°¢G'—°¢òò†–FFVâ6–vâÖ–â67&VVâ—2æ÷B6V7W&—G’&÷VæF'’v†–ÆRfÆ–B7W&6P¢òò6W76–öâ&VÖ–ç2–â'&÷w6W"7F÷&vRâ&Wfö¶RF†—2'&÷w6W"6W76–öâ6òWfW'¢òò&÷FV7FVB&WVW7B&WV—&W2g&W6‚76¶W’÷"7&VFVçF–Â6–vâÖ–âà¢v—Bv–æF÷räÖöæW—G&6U76¶W—2æÆö6µ6W76–öâ†6Æ–VçBÆÆö6¶VEW6W$–B“°¢Ö6F6‚†Æö6´W'&÷"—°¢6WE6–væVD–â†çVÆÂ“°¢6†÷tvFR‚}yÍyyMzmyÍy}zyRyÍzz-y]yÂyz¢yMyMzMz-yÍyByMyíz}y]yíyz¢yzmy]zyByyy]y}yBâyy=y]zryz¢yMy}yyy]z‚y]zzyByÍzz-zyòyÍzMzy’zMz­yy}z¢yMy}zyy]yòâr“°¢vFU7FGW2çFW‡D6öçFVçCÒ}zz-yyÍz¢yMy}zyy]yòzy½zyÍyC¢rµ7G&–ær†Æö6´W'&÷#òæÖW76vWÇÂ}zy-yyz¢yyyíy]z¢r“°¢&WGW&ã°¢Ð¢6WE6–væVD–â†çVÆÂ“°¢6†÷tvFR‚}yz’yÍyyíz¢yz¢ymyMy]z­y¢y½y=y’yÍzMz­y]yryz¢yMy}zyy]yòâyzMzz‚yÍyMzz­yíz’yyízMz­yryMy-yzyByyRyÍyMz­y}yz‚zy]yyyyyíyyyÂy]yzyzyíyByyRyÔvöövÆRâr“°¢&WGW&ã°¢Ð¢–b†æWrU$Å6V&6…&×2†Æö6F–öâç6V&6‚’æ†2‚w&W6WB×77v÷&Br’—°¢v—BÆöD6Æ÷VB†FFç6W76–öâçW6W"“·v–æF÷ræF—7F6„WfVçB†æWrWfVçB‚v×C§77v÷&B×&V6÷fW'’r’“·&WGW&ã°¢Ð¢v—BÆöD6Æ÷VB†FFç6W76–öâçW6W"“°¢ÖVÇ6R6WE6–væVD–â†çVÆÂ“°¢Ò’‚’æ6F6‚†W'#Óç°¢WF„–æ—F–Æ—¦VC×G'VS·6WE6–væVD–â†çVÆÂ“°¢vFU7FGW2çFW‡D6öçFVçCÒtvöövÆR6–vâÖ–â6ÆÆ&6²W'&÷#¢r²†W'#òæÖW76vWÇÂuVæ¶æ÷vâW'&÷"r“°¢Ò“³°§Ò’‚“°
+ a.href=url;a.download='moneytrace-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);showToast('×§×•×‘×¥ ×”×’×™×‘×•×™ ×”×•×¨×“ ×œ×ž×›×©×™×¨');
+});
+$('#backupInput').addEventListener('change',async e=>{
+ if(!requireAuthenticatedAccess()){e.target.value='';return}
+ const file=e.target.files[0];if(!file)return;
+ try{
+  const english=window.MoneytraceLanguage?.getLanguage()==='en';
+  if(file.size>10*1024*1024)throw new Error(english?'Backup file is too large (10 MB maximum).':'×§×•×‘×¥ ×”×’×™×‘×•×™ ×’×“×•×œ ×ž×“×™ (×ž×§×¡×™×ž×•× 10MB).');
+  const parsed=window.MoneytraceBackup.parse(await file.text(),window.mtUser?.id||'local');
+  const preview=window.MoneytraceBackup.preview(parsed,localStorage),counts=preview.counts;
+  const sections=[];
+  if(counts.personalTransactions)sections.push(english?`${counts.personalTransactions} personal transactions`:`${counts.personalTransactions} ×ª× ×•×¢×•×ª ××™×©×™×•×ª`);
+  if(counts.settings)sections.push(english?`${counts.settings} financial and app settings`:`${counts.settings} ×”×’×“×¨×•×ª ×¤×™× × ×¡×™×•×ª ×•××¤×œ×™×§×¦×™×”`);
+  if(counts.businessRecords)sections.push(english?`${counts.businessRecords} Business Mode sections`:`${counts.businessRecords} ×—×œ×§×™ ×¡×‘×™×‘×ª ×¢×¡×§`);
+  if(counts.other)sections.push(english?`${counts.other} other items`:`${counts.other} ×¤×¨×™×˜×™× × ×•×¡×¤×™×`);
+  const overwrite=preview.overwrites.length?(english?`\n\nExisting on-device values in these sections will be replaced only if you confirm (${preview.overwrites.length} items).`:`\n\n×”× ×ª×•× ×™× ×”×§×™×™×ž×™× ×‘×ž×›×©×™×¨ ×‘×ž×§×˜×¢×™× ××œ×” ×™×•×—×œ×¤×• ×¨×§ ×œ××—×¨ ××™×©×•×¨×š (${preview.overwrites.length} ×¤×¨×™×˜×™×).`):(english?'\n\nNo existing on-device values were found in the included sections.':'\n\n×œ× × ×ž×¦××• ×¤×¨×™×˜×™× ×§×™×™×ž×™× ×‘×ž×›×©×™×¨ ×‘×ž×§×˜×¢×™× ×©×‘×§×•×‘×¥.');
+  const previewText=english?`Backup preview (${parsed.sourceFormat}, version ${parsed.sourceVersion??'unspecified'}):\n${sections.join('\n')||'No data sections found.'}${overwrite}\n\nContinue with restore?`:`×ª×¦×•×’×” ×ž×§×“×™×ž×” ×©×œ ×”×’×™×‘×•×™ (${parsed.sourceFormat}, ×’×¨×¡×” ${parsed.sourceVersion??'×œ× ×¦×•×™× ×”'}):\n${sections.join('\n')||'×œ× × ×ž×¦××• × ×ª×•× ×™× ×œ×©×—×–×•×¨.'}${overwrite}\n\n×œ×”×ž×©×™×š ×‘×©×—×–×•×¨?`;
+  if(!confirm(previewText))return;
+  const restoredTransactions=parsed.storage[`moneytrace_transactions_v1_user_${window.mtUser?.id||'local'}`]??parsed.storage.moneytrace_transactions_v1;
+  window.MoneytraceBackup.apply(parsed,localStorage);
+  if(restoredTransactions!==undefined){transactions=window.MoneytraceBackup.validateTransactions(restoredTransactions);save();render()}
+  window.dispatchEvent(new CustomEvent('mt:financial-settings-loaded',{detail:{userId:window.mtUser?.id||null}}));
+  window.dispatchEvent(new CustomEvent('mt:backup-restored'));
+  showToast(english?'Backup restored. Business data was restored locally and will use the existing cloud conflict checks.':'×”×’×™×‘×•×™ ×©×•×—×–×¨. × ×ª×•× ×™ ×”×¢×¡×§ ×©×•×—×–×¨×• ×ž×§×•×ž×™×ª ×•×™×™×‘×“×§×• ×ž×•×œ ×ž× ×’× ×•×Ÿ ×ž× ×™×¢×ª ×”×”×ª× ×’×©×•×™×•×ª ×”×§×™×™× ×‘×¢× ×Ÿ.');
+ }catch(err){showToast(err.message||'×œ× × ×™×ª×Ÿ ×œ×©×—×–×¨ ××ª ×§×•×‘×¥ ×”×’×™×‘×•×™')}
+ finally{e.target.value=''}
+});
+
+
+// Supabase authentication and account-isolated cloud sync (v2).
+(function initCloud(){
+ const status=$('#cloudStatus'),form=$('#authForm'),email=$('#authEmail'),password=$('#authPassword');
+ const gate=$('#loginGate'),gateForm=$('#loginGateForm'),gateEmail=$('#gateEmail'),gatePassword=$('#gatePassword'),gateStatus=$('#gateStatus'),gateSignup=$('#gateSignup'),mainApp=$('#mainApp'),mobileNav=$('#mainMobileNav');
+ const gateSocialActions=$('#gateSocialActions'),gateDivider=$('#gateSocialDivider'),gateFootnote=$('#gateFootnote'),gateTitle=gate.querySelector('h2'),gateIntro=gateTitle?.nextElementSibling;
+ function showGate(message){gate.style.display='flex';mainApp.style.display='none';mobileNav.style.display='none';gateForm.hidden=false;if(gateSocialActions)gateSocialActions.hidden=false;if(gateDivider)gateDivider.hidden=false;if(gateFootnote)gateFootnote.hidden=false;const passkeyButton=$('#gatePasskey');if(passkeyButton)passkeyButton.hidden=!window.MoneytracePasskeys?.isSupported();const useAnother=$('#gateUseAnotherAccount');if(useAnother)useAnother.hidden=!window.mtLockedUserId;if(gateTitle)gateTitle.textContent=window.mtLockedUserId?'××™×ž×•×ª ×œ×¤×ª×™×—×ª MONEYTRACE':'×‘×¨×•×š ×”×‘×';if(gateIntro)gateIntro.textContent=window.mtLockedUserId?'××ž×ª ××ª ×–×”×•×ª×š ×‘××ž×¦×¢×•×ª ×ž×¤×ª×— ×”×’×™×©×” ××• ×”×ª×—×‘×¨ ×©×•×‘ ×‘×“×¨×š ×”×¨×’×™×œ×”.':'×”×ª×—×‘×¨ ××• ×¦×•×¨ ×—×©×‘×•×Ÿ ×›×“×™ ×œ×”×™×›× ×¡ ×œ×ž×¨×›×– ×”×¤×™× × ×¡×™ ×”××™×©×™ ×©×œ×š.';if(message)gateStatus.textContent=message}
+ function showGateLoading(message='×ž×©×œ×™× ××ª ×”×”×ª×—×‘×¨×•×ªâ€¦'){gate.style.display='flex';mainApp.style.display='none';mobileNav.style.display='none';gateForm.hidden=true;if(gateSocialActions)gateSocialActions.hidden=true;if(gateDivider)gateDivider.hidden=true;if(gateFootnote)gateFootnote.hidden=true;if(gateTitle)gateTitle.textContent='×¨×§ ×¨×’×¢â€¦';if(gateIntro)gateIntro.textContent='×× ×—× ×• ×ž××ž×ª×™× ××ª ×”×—×©×‘×•×Ÿ ×•×˜×•×¢× ×™× ××ª ×”× ×ª×•× ×™× ×©×œ×š.';gateStatus.textContent=message}
+ function showApp(){if(!window.mtUser?.id||!window.mtCloudSyncEnabled){showGate('×™×© ×œ×”×ª×—×‘×¨ ×œ×—×©×‘×•×Ÿ ×›×“×™ ×œ×”×™×›× ×¡ ×œÖ¾MONEYTRACE.');return}gate.style.display='none';mainApp.style.display='';mobileNav.style.display=''}
+ // Never flash the sign-in form while Supabase is restoring an existing OAuth session.
+ showGateLoading('×‘×•×“×§ ×”×ª×—×‘×¨×•×ªâ€¦');
+ if(!window.supabase||!window.MONEYTRACE_SUPABASE_URL||!window.MONEYTRACE_SUPABASE_PUBLISHABLE_KEY){status.textContent='×©×™×¨×•×ª ×”×¢× ×Ÿ ×œ× × ×˜×¢×Ÿ. ×‘×“×•×§ ×—×™×‘×•×¨ ×œ××™× ×˜×¨× ×˜.';showGate('×œ× × ×™×ª×Ÿ ×œ×˜×¢×•×Ÿ ××ª ×©×™×¨×•×ª ×”×”×ª×—×‘×¨×•×ª. ×‘×“×•×§ ××™× ×˜×¨× ×˜ ×•×¨×¢× ×Ÿ ××ª ×”×“×£.');return}
+ // Persist the Supabase session so OAuth callbacks and installed PWAs can resume
+ // after the browser returns from Google. Sign-out clears the stored session.
+ const client=window.supabase.createClient(window.MONEYTRACE_SUPABASE_URL,window.MONEYTRACE_SUPABASE_PUBLISHABLE_KEY,{
+  auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce',storage:window.localStorage,experimental:{passkey:true}}
+ });
+ window.mtSupabase=client;window.mtUser=null;window.mtCloudSyncEnabled=false;
+ const logout=$('#authLogout'),submit=$('#authSubmit'),signup=$('#authSignup');
+ let pollHandle=null, authInitialized=false, cloudLoadGeneration=0, transactionSync=null;
+ function setSignedIn(user){window.mtUser=user;window.mtCloudSyncEnabled=false;window.dispatchEvent(new Event("mt:user-ready"));const logged=!!user;status.textContent=logged?'×ž×—×•×‘×¨ ×œ×—×©×‘×•×Ÿ. ×˜×•×¢×Ÿ × ×ª×•× ×™×â€¦':'×¢×“×™×™×Ÿ ×œ× ×ž×—×•×‘×¨ ×œ×—×©×‘×•×Ÿ ×¢× ×Ÿ.';email.disabled=logged;password.disabled=logged;submit.classList.toggle('hidden',logged);signup.classList.toggle('hidden',logged);logout.classList.toggle('hidden',!logged);if(!logged)showGate('×”×ª×—×‘×¨ ××• ×¦×•×¨ ×—×©×‘×•×Ÿ ×›×“×™ ×œ×”×™×›× ×¡ ×œÖ¾MONEYTRACE.');}
+ function cacheCurrent(){localStorage.setItem(KEY,JSON.stringify(transactions));isDemo=false;render()}
+ const preferenceKeys=['moneytrace_budgets_v1','moneytrace_goals_v1','moneytrace_savings_pool_v1','moneytrace_savings_ledger_v1','moneytrace_savings_destination_v1','moneytrace_last_processed_week_v1','mt_month_limit','mt_bank_balance','mt_challenge_goal'];
+ let settingsSyncTimer=null,applyingRemoteSettings=false,settingsSyncing=false;
+ function readPreferenceSnapshot(){const settings={};for(const key of preferenceKeys){const value=localStorage.getItem(key);if(value!==null)settings[key]=value}return settings}
+ async function syncFinancialSettings(){
+  if(!window.mtUser||!window.mtCloudSyncEnabled||applyingRemoteSettings)return;
+  if(settingsSyncing){settingsSyncTimer=setTimeout(syncFinancialSettings,1200);return}
+  settingsSyncing=true;
+  try{const {error}=await client.from('user_financial_settings').upsert({user_id:window.mtUser.id,settings:readPreferenceSnapshot(),updated_at:new Date().toISOString()},{onConflict:'user_id'});if(error)throw error;status.textContent='×ž×—×•×‘×¨ ×›Ö¾'+window.mtUser.email+' Â· ×”× ×ª×•× ×™× ×ž×¡×•× ×›×¨× ×™×';}
+  catch(e){status.textContent='×”× ×ª×•× ×™× × ×©×ž×¨×• ×‘×ž×›×©×™×¨; ×¡× ×›×¨×•×Ÿ ×”×”×’×“×¨×•×ª × ×›×©×œ: '+e.message}
+  finally{settingsSyncing=false}
+ }
+ async function loadFinancialSettings(user,generation){
+  const isCurrent=()=>generation===cloudLoadGeneration&&window.mtUser?.id===user.id;
+  if(!isCurrent())return false;
+  const ownerKey='moneytrace_financial_settings_owner_v1';
+  // Store only a one-way fingerprint locally, never the raw account identifier.
+  const ownerDigest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(user.id));
+  const ownerFingerprint=Array.from(new Uint8Array(ownerDigest),b=>b.toString(16).padStart(2,'0')).join('');
+  if(!isCurrent())return false;
+  const previousOwner=localStorage.getItem(ownerKey);
+  const {data,error}=await client.from('user_financial_settings').select('settings').eq('user_id',user.id).maybeSingle();
+  if(error)throw error;
+  if(!isCurrent())return false;
+  applyingRemoteSettings=true;
+  try{
+   const settings=data?.settings;
+   if(settings&&typeof settings==='object'&&!Array.isArray(settings)){
+    for(const key of preferenceKeys){if(Object.prototype.hasOwnProperty.call(settings,key))localStorage.setItem(key,String(settings[key]));else localStorage.removeItem(key)}
+   }else{
+    // Never copy settings left by a different signed-in account into a new account.
+    const initial=previousOwner===null||previousOwner===ownerFingerprint?readPreferenceSnapshot():{};
+    if(previousOwner!==null&&previousOwner!==ownerFingerprint){for(const key of preferenceKeys)localStorage.removeItem(key)}
+    const {error:saveError}=await client.from('user_financial_settings').upsert({user_id:user.id,settings:initial,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+    if(saveError)throw saveError;
+   }
+   if(!isCurrent())return false;
+   localStorage.setItem(ownerKey,ownerFingerprint);
+   window.dispatchEvent(new CustomEvent('mt:financial-settings-loaded',{detail:{userId:user.id}}));
+   return true;
+  }finally{applyingRemoteSettings=false}
+ }
+ const originalStorageSetItem=Storage.prototype.setItem;
+ Storage.prototype.setItem=function(key,value){const result=originalStorageSetItem.call(this,key,value);if(this===localStorage&&preferenceKeys.includes(String(key))&&window.mtCloudSyncEnabled&&!applyingRemoteSettings){clearTimeout(settingsSyncTimer);settingsSyncTimer=setTimeout(()=>syncFinancialSettings(),700)}return result};
+ function renderTransactionSyncConflicts(){
+  const host=$('#transactionSyncConflicts');if(!host)return;
+  host.replaceChildren();
+  const conflicts=transactionSync?.getConflicts()||[];
+  if(!conflicts.length)return;
+  const heading=document.createElement('p');heading.textContent='× ×ž×¦××• ×©×™× ×•×™×™× ×ž×§×‘×™×œ×™×. ×©×ª×™ ×”×’×¨×¡××•×ª × ×©×ž×¨×•; ×‘×—×¨ ××™×–×• ×’×¨×¡×” ×œ×”×©××™×¨ ×œ×›×œ ×ª× ×•×¢×”.';host.appendChild(heading);
+  for(const conflict of conflicts){
+   const card=document.createElement('section');card.className='transaction-sync-conflict';
+   const title=document.createElement('b');title.dataset.mtUserContent='';title.textContent=conflict.row?.description||conflict.remote?.description||'×ª× ×•×¢×” ×©× ×ž×—×§×”';card.appendChild(title);
+   const actions=document.createElement('div');actions.className='business-actions';
+   for(const [choice,label] of [['local','×”×©××¨ ××ª ×”×’×¨×¡×” ×‘×ž×›×©×™×¨'],['cloud','×”×©×ª×ž×© ×‘×’×¨×¡×” ×©×‘×¢× ×Ÿ']]){
+    const button=document.createElement('button');button.type='button';button.className='secondary';button.dataset.syncConflictId=conflict.id;button.dataset.syncConflictChoice=choice;button.textContent=label;actions.appendChild(button);
+   }
+   card.appendChild(actions);host.appendChild(card);
+  }
+ }
+ $('#transactionSyncConflicts')?.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-sync-conflict-id]');if(!button||!transactionSync)return;
+  const userId=window.mtUser?.id,sync=transactionSync;
+  try{
+   const result=sync.resolveConflict(button.dataset.syncConflictId,button.dataset.syncConflictChoice);
+   transactions=result.transactions;cacheCurrent();renderTransactionSyncConflicts();
+   if(button.dataset.syncConflictChoice==='local')await syncAll();
+  }catch(error){if(window.mtUser?.id===userId)status.textContent='×œ× × ×™×ª×Ÿ ×œ×”×©×œ×™× ××ª ×‘×—×™×¨×ª ×’×¨×¡×ª ×”×ª× ×•×¢×”. ×”×©×™× ×•×™×™× × ×©×ž×¨×• ×‘×ž×›×©×™×¨.'}
+ });
+ async function syncAll(){
+  const userId=window.mtUser?.id,sync=transactionSync;
+  if(!userId||!window.mtCloudSyncEnabled||!sync)return;
+  try{
+   const result=await sync.sync();
+   if(window.mtUser?.id!==userId||transactionSync!==sync||!window.mtCloudSyncEnabled)return;
+   transactions=result.transactions;cacheCurrent();renderTransactionSyncConflicts();
+   if(result.conflicts.length)status.textContent='× ×“×¨×©×ª ×‘×—×™×¨×” ×‘×™×Ÿ ×’×¨×¡××•×ª ×©×œ ×ª× ×•×¢×•×ª. ×¤×ª×— ××ª ×—×™×‘×•×¨ ×”×—×©×‘×•×Ÿ ×›×“×™ ×œ×¤×ª×•×¨.';
+   else if(result.hasPending)status.textContent='×”×©×™× ×•×™×™× × ×©×ž×¨×• ×‘×ž×›×©×™×¨; ×”×¡× ×›×¨×•×Ÿ ×™× ×¡×” ×©×•×‘ ×›×©×”×—×™×‘×•×¨ ×™×—×–×•×¨.';
+   else status.textContent='×ž×—×•×‘×¨ ×›Ö¾'+window.mtUser.email+' Â· ×”×¡× ×›×¨×•×Ÿ ×¤×¢×™×œ';
+  }catch(error){
+   if(window.mtUser?.id===userId&&transactionSync===sync){
+    transactions=sync.getTransactions();cacheCurrent();renderTransactionSyncConflicts();
+    status.textContent='×”×©×™× ×•×™×™× × ×©×ž×¨×• ×‘×ž×›×©×™×¨; ×”×¡× ×›×¨×•×Ÿ ×ž×ž×ª×™×Ÿ ×œ×—×™×‘×•×¨.';
+   }
+   throw error;
+  }
+ }
+ window.syncAll=syncAll;
+ const legacyRecoveryMessages={
+  he:{title:'× ×ž×¦××• ×ª× ×•×¢×•×ª ×ž×§×•×ž×™×•×ª',summary:(count,income,expenses)=>`× ×ž×¦××• ${count} ×ª× ×•×¢×•×ª ×ž×”×ž×›×©×™×¨ ×”×–×”. ×”×›× ×¡×•×ª: ${money(income)} Â· ×”×•×¦××•×ª: ${money(expenses)}.`,note:'×‘×“×•×§ ××ª ×”×ª×¦×•×’×” ×”×ž×§×“×™×ž×” ×•×‘×—×¨ ×× ×œ×™×™×‘× ×œ×—×©×‘×•×Ÿ ×”×ž×—×•×‘×¨. ×”×¢×•×ª×§ ×”×ž×§×•×¨×™ ×‘×ž×›×©×™×¨ ×œ× ×™×™×ž×—×§. ×ª× ×•×¢×•×ª ×¢× ×ž×–×”×” ×ž×ª× ×’×© ×™×™×©×ž×¨×• ×‘× ×¤×¨×“; ×ž×—×™×§×•×ª ×ž×§×•×ž×™×•×ª ×ž×ž×ª×™× ×•×ª ×™×™×©××¨×• ×ž×—×•×§×•×ª.',import:'×™×™×‘× ×œ×—×©×‘×•×Ÿ',later:'×œ× ×¢×›×©×™×•',more:n=>`×•×¢×•×“ ${n} ×ª× ×•×¢×•×ª`,invalid:'× ×ž×¦××• × ×ª×•× ×™× ×ž×§×•×ž×™×™×, ××š ×”× ×¤×’×•×ž×™× ××• ×œ× × ×ª×ž×›×™×. ×œ× ×©×™× ×™× ×• ××•×ª×. ×©×ž×•×¨ ×¢×•×ª×§ ×’×™×‘×•×™ ×•×¤× ×” ×œ×ª×ž×™×›×” ×œ×¤× ×™ × ×™×¡×™×•×Ÿ ×©×—×–×•×¨.',busy:'×ž×™×™×‘× ×•×ž×¡× ×›×¨×Ÿ ×ª× ×•×¢×•×ªâ€¦',success:n=>`×™×•×‘××• ${n} ×ª× ×•×¢×•×ª ×œ×—×©×‘×•×Ÿ. ×”×¢×•×ª×§ ×”×ž×§×•×¨×™ × ×©××¨ ×‘×ž×›×©×™×¨.`,pending:'×”×™×™×‘×•× × ×©×ž×¨ ×‘×ž×›×©×™×¨ ××š ×¢×“×™×™×Ÿ ×œ× ××•×©×¨ ×‘×¢× ×Ÿ. ×”×¢×•×ª×§ ×”×ž×§×•×¨×™ × ×©×ž×¨; ×‘×“×•×§ ××ª ×”×—×™×‘×•×¨ ×•× ×¡×” ×©×•×‘.',error:'×œ× × ×™×ª×Ÿ ×œ×”×©×œ×™× ××ª ×”×™×™×‘×•×. ×”×¢×•×ª×§ ×”×ž×§×•×ž×™ ×•×”×©×™× ×•×™×™× ×”×ž×ž×ª×™× ×™× × ×©×ž×¨×•; × ×¡×” ×©×•×‘ ×œ××—×¨ ×‘×“×™×§×ª ×”×—×™×‘×•×¨.'},
+  en:{title:'Local transactions found',summary:(count,income,expenses)=>`${count} transactions were found on this device. Income: ${money(income)} Â· expenses: ${money(expenses)}.`,note:'Review the preview and choose whether to import into the signed-in account. The original device copy will not be deleted. Conflicting IDs are kept as separate transactions; pending local deletions stay deleted.',import:'Import to account',later:'Not now',more:n=>`and ${n} more transactions`,invalid:'Local transaction data was found, but it is malformed or unsupported. Nothing was changed. Save a backup copy and contact support before attempting recovery.',busy:'Importing and syncing transactionsâ€¦',success:n=>`${n} transactions imported into your account. The original copy remains on this device.`,pending:'The import is saved on this device but is not yet confirmed in the cloud. The original copy is preserved; check the connection and try again.',error:'The import could not be completed. The local copy and pending edits were preserved; check the connection and retry.'}
+ };
+ function showLegacyTransactionRecovery(user,generation){
+  if(!window.mtCloudSyncEnabled||window.mtUser?.id!==user.id||generation!==cloudLoadGeneration||!window.MoneytraceLegacyTransactionRecovery)return;
+  const recovery=window.MoneytraceLegacyTransactionRecovery;
+  const preview=recovery.inspect({storage:localStorage,userId:user.id,validateTransactions:window.MoneytraceBackup.validateTransactions});
+  const language=window.MoneytraceLanguage?.getLanguage()==='en'?'en':'he',copy=legacyRecoveryMessages[language];
+  if(preview.status==='not-found'||preview.status==='already-imported'||preview.status==='empty')return;
+  if(preview.status==='invalid'){showToast(copy.invalid);return}
+  const dialog=document.createElement('dialog');dialog.className='legacy-recovery-dialog';dialog.setAttribute('aria-labelledby','legacyRecoveryTitle');
+  const heading=document.createElement('h2');heading.id='legacyRecoveryTitle';heading.textContent=copy.title;dialog.appendChild(heading);
+  const income=preview.rows.filter(row=>row.type==='income').reduce((sum,row)=>sum+row.amount,0),expenses=preview.rows.filter(row=>row.type==='expense').reduce((sum,row)=>sum+row.amount,0);
+  const summary=document.createElement('p');summary.textContent=copy.summary(preview.rows.length,income,expenses);dialog.appendChild(summary);
+  const list=document.createElement('ul');list.className='legacy-recovery-preview';
+  for(const row of preview.rows.slice(0,10)){const item=document.createElement('li');item.textContent=`${row.date} Â· ${row.description} Â· ${money(row.amount)}`;list.appendChild(item)}
+  if(preview.rows.length>10){const more=document.createElement('li');more.textContent=copy.more(preview.rows.length-10);list.appendChild(more)}
+  dialog.appendChild(list);
+  const note=document.createElement('p');note.className='legacy-recovery-note';note.textContent=copy.note;dialog.appendChild(note);
+  const statusLine=document.createElement('p');statusLine.className='legacy-recovery-status';statusLine.setAttribute('aria-live','polite');dialog.appendChild(statusLine);
+  const actions=document.createElement('div');actions.className='legacy-recovery-actions';
+  const cancel=document.createElement('button');cancel.type='button';cancel.className='secondary';cancel.textContent=copy.later;cancel.addEventListener('click',()=>dialog.close());
+  const importButton=document.createElement('button');importButton.type='button';importButton.className='primary';importButton.textContent=copy.import;
+  importButton.addEventListener('click',async()=>{
+   if(!window.mtCloudSyncEnabled||window.mtUser?.id!==user.id||transactionSync===null){statusLine.textContent=copy.error;return}
+   importButton.disabled=true;cancel.disabled=true;statusLine.textContent=copy.busy;let recoveryUploadPending=false;
+   try{
+    const result=await recovery.importIntoAccount({storage:localStorage,userId:user.id,legacyRows:preview.rows,sourceRaw:preview.sourceRaw,currentRows:transactions,pendingOperations:transactionSync.getPendingOperations(),validateTransactions:window.MoneytraceBackup.validateTransactions,saveAndSync:async(mergedRows,importedRows,preservedDeletes)=>{
+     if(!window.mtCloudSyncEnabled||window.mtUser?.id!==user.id||generation!==cloudLoadGeneration)throw new Error('The signed-in account changed before recovery completed.');
+     transactions=mergedRows;transactionSync.captureChanges(transactions);localStorage.setItem(KEY,JSON.stringify(transactions));window.mtLocalTransactionsChangedAt=Date.now();cacheCurrent();
+     try{await syncAll()}catch{}
+     if(!window.mtCloudSyncEnabled||window.mtUser?.id!==user.id||generation!==cloudLoadGeneration)throw new Error('The signed-in account changed before recovery completed.');
+     recoveryUploadPending=importedRows.some(row=>transactionSync.hasPending(row.id))||preservedDeletes.some(id=>transactionSync.hasPending(id));
+     if(recoveryUploadPending)throw new Error('Some recovered transactions or preserved deletions are still pending.');
+    }});
+    if(result.status==='imported'){dialog.close();showToast(copy.success(result.importedCount))}
+   }catch(error){statusLine.textContent=recoveryUploadPending?copy.pending:copy.error;importButton.disabled=false;cancel.disabled=false}
+  });
+  actions.append(cancel,importButton);dialog.appendChild(actions);document.body.appendChild(dialog);
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  if(typeof dialog.showModal==='function')dialog.showModal();else{dialog.setAttribute('open','');dialog.setAttribute('role','dialog')}
+ }
+ async function loadCloud(user){
+  if(window.mtLockedUserId&&window.mtLockedUserId!==user.id){gateStatus.textContent='×™×© ×œ××ž×ª ××ª ×”×—×©×‘×•×Ÿ ×©× ×©××¨ ×ž×—×•×‘×¨ ×‘×ž×›×©×™×¨ ×”×–×”. ××¤×©×¨ ×œ×‘×—×•×¨ ×©×™×ž×•×© ×‘×—×©×‘×•×Ÿ ××—×¨.';await client.auth.signOut();return}
+  if(window.mtLockedUserId===user.id)window.mtLockedUserId=null;
+  if(window.mtLoadingUser===user.id)return;
+  const generation=++cloudLoadGeneration;
+  window.mtLoadingUser=user.id;window.mtCloudSyncEnabled=false;setSignedIn(user);
+  // Every account has its own local cache. The cloud is authoritative; never upload
+  // the previous browser user's local rows into a newly selected account.
+  KEY='moneytrace_transactions_v1_user_'+user.id;
+  try{
+   const {data:remote,error}=await client.from('transactions').select('id,description,category,date,type,amount').eq('user_id',user.id);
+   if(error)throw error;
+   if(generation!==cloudLoadGeneration||window.mtUser?.id!==user.id)return;
+   transactionSync=window.MoneytraceTransactionSync.create({client,userId:user.id,storage:localStorage});
+   window.mtPersonalTransactionSync=transactionSync;
+   window.MoneytraceLegacyTransactionRecovery.preservePendingDeletions({storage:localStorage,userId:user.id,validateTransactions:window.MoneytraceBackup.validateTransactions});
+   transactions=transactionSync.initialize(remote||[]);
+   const settingsLoaded=await loadFinancialSettings(user,generation);
+   if(!settingsLoaded||generation!==cloudLoadGeneration||window.mtUser?.id!==user.id)return;
+   cacheCurrent();window.mtCloudSyncEnabled=true;
+   status.textContent='×ž×—×•×‘×¨ ×›Ö¾'+user.email+' Â· '+transactions.length+' ×ª× ×•×¢×•×ª × ×˜×¢× ×• ×ž×”×¢× ×Ÿ';
+   gateStatus.textContent='';showApp();renderTransactionSyncConflicts();
+   if(transactionSync.hasPending())syncAll().catch(()=>{}).finally(()=>showLegacyTransactionRecovery(user,generation));
+   else showLegacyTransactionRecovery(user,generation);
+   if(pollHandle)clearInterval(pollHandle);
+   pollHandle=setInterval(()=>{if(!document.hidden)syncAll().catch(()=>{})},15000);
+  }catch(e){if(generation===cloudLoadGeneration&&window.mtUser?.id===user.id){window.mtCloudSyncEnabled=false;status.textContent='×”×ª×—×‘×¨×ª, ××š ×˜×¢×™× ×ª ×”×¢× ×Ÿ × ×›×©×œ×”: '+e.message;showGate('×”×”×ª×—×‘×¨×•×ª ×”×¦×œ×™×—×”, ××š ×˜×¢×™× ×ª ×”× ×ª×•× ×™× × ×›×©×œ×”: '+e.message);}}
+  finally{if(window.mtLoadingUser===user.id)window.mtLoadingUser=null;}
+ }
+ function validGateEmail(){
+  gateEmail.value=gateEmail.value.trim();
+  if(!gateEmail.value||!gateEmail.checkValidity()){gateEmail.reportValidity();gateStatus.textContent='×”×–×Ÿ ×›×ª×•×‘×ª ××™×ž×™×™×œ ×ª×§×™× ×”, ×œ×ž×©×œ name@example.com.';return false}
+  return true;
+ }
+ function authMessage(error,action){
+  const message=String(error?.message||'');
+  if(/rate.?limit|too many requests|email rate limit/i.test(message))return '× ×©×œ×—×• ×™×•×ª×¨ ×ž×“×™ ×‘×§×©×•×ª ×‘×–×ž×Ÿ ×§×¦×¨. ×”×ž×ª×Ÿ ×›×ž×” ×“×§×•×ª ×œ×¤× ×™ × ×™×¡×™×•×Ÿ × ×•×¡×£, ××• ×”×©×ª×ž×© ×‘×”×ª×—×‘×¨×•×ª ×¢× Google.';
+  if(/invalid email|email address is invalid/i.test(message))return '×›×ª×•×‘×ª ×”××™×ž×™×™×œ ×œ× ×”×ª×§×‘×œ×”. ×‘×“×•×§ ×©××™×Ÿ ×¨×•×•×—×™× ×•×©×™×© ×›×ª×•×‘×ª ×ž×œ××” ×›×ž×• name@example.com.';
+  if(/already registered|user already registered/i.test(message))return '×›×‘×¨ ×§×™×™× ×—×©×‘×•×Ÿ ×¢× ×”××™×ž×™×™×œ ×”×–×”. × ×¡×” ×œ×”×ª×—×‘×¨ ×‘×ž×§×•× ×œ×”×™×¨×©×.';
+  if(/provider is not enabled|unsupported provider/i.test(message))return 'Google sign-in ×¢×“×™×™×Ÿ ×œ× ×”×•×¤×¢×œ ×‘×¤×¨×•×™×§×˜ Supabase. × ×“×¨×©×ª ×”×¤×¢×œ×ª Google Provider ×•×”×’×“×¨×ª OAuth credentials.';
+  return (action==='signup'?'×”×”×¨×©×ž×” × ×›×©×œ×”: ':'×”×”×ª×—×‘×¨×•×ª × ×›×©×œ×”: ')+message;
+ }
+ gateForm.addEventListener('submit',async e=>{e.preventDefault();if(!validGateEmail())return;const btn=$('#gateLogin');btn.disabled=true;gateStatus.textContent='×ž×ª×—×‘×¨â€¦';try{const {data,error}=await client.auth.signInWithPassword({email:gateEmail.value,password:gatePassword.value});if(error)throw error;if(data.user)await loadCloud(data.user)}catch(err){gateStatus.textContent=authMessage(err,'login')}finally{btn.disabled=false}});
+ $('#gatePasskey')?.addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;gateStatus.textContent='×ž×ž×ª×™×Ÿ ×œ××™×ž×•×ª ×‘×ž×›×©×™×¨â€¦';try{const {data,error}=await window.MoneytracePasskeys.signIn(client);if(error)throw error;if(data?.user)await loadCloud(data.user)}catch(error){const code=error?.code||error?.error_code;gateStatus.textContent=code==='passkey_disabled'?'×”×ª×—×‘×¨×•×ª ×‘×ž×¤×ª×— ×’×™×©×” ×¢×“×™×™×Ÿ ×œ× ×”×•×¤×¢×œ×” ×‘×©×™×¨×•×ª. ××¤×©×¨ ×œ×”×ª×—×‘×¨ ×¢× ××™×ž×™×™×œ, Google ××• Apple.':error?.name==='NotAllowedError'?'×”××™×ž×•×ª ×‘×•×˜×œ ××• ×©×œ× ×”×•×©×œ×. ××¤×©×¨ ×œ× ×¡×•×ª ×©×•×‘ ××• ×œ×”×ª×—×‘×¨ ×¢× ××™×ž×™×™×œ ×•×¡×™×¡×ž×” ××• Google.':'×œ× × ×™×ª×Ÿ ×œ×”×ª×—×‘×¨ ×¢× ×ž×¤×ª×— ×”×’×™×©×” ×›×¨×’×¢. ××¤×©×¨ ×œ×”×©×ª×ž×© ×‘××™×ž×™×™×œ, Google ××• Apple.'}finally{button.disabled=false}});
+ $('#gateUseAnotherAccount')?.addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;try{const {error}=await client.auth.signOut();if(error)throw error;window.mtLockedUserId=null;setSignedIn(null);showGate('×”×ª× ×ª×§×ª. ×”×ª×—×‘×¨ ×œ×—×©×‘×•×Ÿ ××—×¨ ×‘××ž×¦×¢×•×ª ××™×ž×™×™×œ, Google ××• Apple.')}catch{gateStatus.textContent='×œ× × ×™×ª×Ÿ ×œ×”×ª× ×ª×§ ×›×¨×’×¢. × ×¡×” ×©×•×‘.'}finally{button.disabled=false}});
+ gateSignup.addEventListener('click',async()=>{if(!validGateEmail())return;if(gatePassword.value.length<8){gatePassword.setCustomValidity('×”×¡×™×¡×ž×” ×—×™×™×‘×ª ×œ×›×œ×•×œ ×œ×¤×—×•×ª 8 ×ª×•×•×™×.');gatePassword.reportValidity();gatePassword.setCustomValidity('');gateStatus.textContent='×”×–×Ÿ ×¡×™×¡×ž×” ×©×œ ×œ×¤×—×•×ª 8 ×ª×•×•×™×.';return}const btn=$('#gateSignup');btn.disabled=true;gateStatus.textContent='×™×•×¦×¨ ×—×©×‘×•×Ÿâ€¦';try{const {data,error}=await client.auth.signUp({email:gateEmail.value,password:gatePassword.value,options:{emailRedirectTo:'https://solotzvi-commits.github.io/Moneytrace-/'}});if(error)throw error;if(data.session&&data.user)await loadCloud(data.user);else gateStatus.textContent='× ×©×œ×— ××™×ž×™×™×œ ××™×ž×•×ª ×× × ×™×ª×Ÿ ×œ×™×¦×•×¨ ×—×©×‘×•×Ÿ. ×‘×“×•×§ ××ª ×ª×™×‘×ª ×”×“×•××¨ ×œ×¤× ×™ × ×™×¡×™×•×Ÿ × ×•×¡×£.'}catch(err){gateStatus.textContent=authMessage(err,'signup')}finally{btn.disabled=false}});
+ async function startSocialSignIn(button,provider,label){
+  if(!button)return;
+  button.disabled=true;gateStatus.textContent='×ž×¢×‘×™×¨ ×œ×”×ª×—×‘×¨×•×ª ×¢× '+(provider==='apple'?'Apple':'Google')+'â€¦';
+  try{const {error}=await client.auth.signInWithOAuth({provider,options:{redirectTo:'https://solotzvi-commits.github.io/Moneytrace-/'}});if(error)throw error}
+  catch(err){gateStatus.textContent=authMessage(err,'login');button.disabled=false}
+ }
+ const googleButton=$('#gateGoogle'),appleButton=$('#gateApple');
+ googleButton?.addEventListener('click',()=>startSocialSignIn(googleButton,'google','Google'));
+ appleButton?.addEventListener('click',()=>startSocialSignIn(appleButton,'apple','Apple'));
+ form.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;try{const {data,error}=await client.auth.signInWithPassword({email:email.value.trim(),password:password.value});if(error)throw error;if(data.user)await loadCloud(data.user)}catch(err){status.textContent='×©×’×™××ª ×”×ª×—×‘×¨×•×ª: '+err.message}finally{submit.disabled=false}});
+ signup.addEventListener('click',async()=>{if(!email.value.trim()||password.value.length<8){status.textContent='×”×–×Ÿ ××™×ž×™×™×œ ×•×¡×™×¡×ž×” ×©×œ ×œ×¤×—×•×ª 8 ×ª×•×•×™×.';return}signup.disabled=true;try{const {data,error}=await client.auth.signUp({email:email.value.trim(),password:password.value,options:{emailRedirectTo:'https://solotzvi-commits.github.io/Moneytrace-/'}});if(error)throw error;if(data.session&&data.user)await loadCloud(data.user);else status.textContent='× ×©×œ×— ××œ×™×š ××™×ž×™×™×œ ×œ××™×ž×•×ª. ×¤×ª×— ××•×ª×• ×•××– ×—×–×•×¨ ×œ××ª×¨ ×•×”×ª×—×‘×¨.'}catch(err){status.textContent='×©×’×™××ª ×”×¨×©×ž×”: '+err.message}finally{signup.disabled=false}});
+ logout.addEventListener('click',async()=>{cloudLoadGeneration++;window.mtCloudSyncEnabled=false;if(pollHandle)clearInterval(pollHandle);const {error}=await client.auth.signOut();if(error){status.textContent='×©×’×™××” ×‘×”×ª× ×ª×§×•×ª: '+error.message;return}transactionSync=null;window.mtPersonalTransactionSync=null;setSignedIn(null);showToast('×”×ª× ×ª×§×ª ×ž×”×—×©×‘×•×Ÿ')});
+ client.auth.onAuthStateChange((event,session)=>{
+  // Defer follow-up Supabase requests until the auth callback has released its internal lock.
+  if(event==='SIGNED_IN'&&session?.user&&window.mtUser?.id!==session.user.id){
+   setTimeout(()=>loadCloud(session.user),0);
+  }
+  if(event==='SIGNED_OUT'&&authInitialized){
+   // Confirm the session is still absent before switching the UI to signed-out.
+   setTimeout(async()=>{
+    const {data}=await client.auth.getSession().catch(()=>({data:{session:null}}));
+    if(data?.session?.user)return;
+    cloudLoadGeneration++;
+    window.mtCloudSyncEnabled=false;
+    if(pollHandle){clearInterval(pollHandle);pollHandle=null;}
+    transactionSync=null;window.mtPersonalTransactionSync=null;
+    window.mtUser=null;window.mtLoadingUser=null;setSignedIn(null);
+   },0);
+  }
+ });
+ (async()=>{
+  // Supabase JS handles the PKCE code exchange during client initialization.
+  // Waiting on getSession() ensures the callback has completed before cloud loading.
+  const callbackError=new URLSearchParams(location.search).get('error_description')||new URLSearchParams(location.search).get('error');
+  if(callbackError){
+   window.history.replaceState({},document.title,location.pathname+location.hash);
+   authInitialized=true;setSignedIn(null);
+   gateStatus.textContent='Google sign-in failed: '+callbackError;return;
+  }
+  const {data,error}=await client.auth.getSession();
+  authInitialized=true;
+  if(error){
+   status.textContent='×œ× × ×™×ª×Ÿ ×œ×‘×“×•×§ ×”×ª×—×‘×¨×•×ª: '+error.message;
+   gateStatus.textContent='×œ× × ×™×ª×Ÿ ×œ××ž×ª ××ª ×”×”×ª×—×‘×¨×•×ª ×›×¨×’×¢. ×‘×“×•×§ ×—×™×‘×•×¨ ×•× ×¡×” ×œ×¨×¢× ×Ÿ.';return;
+  }
+  if(data.session?.user){
+   if(window.MoneytracePasskeys?.isUnlockRequired(data.session.user.id)){
+    const lockedUserId=data.session.user.id;
+    window.mtLockedUserId=lockedUserId;
+    try{
+     // A hidden sign-in screen is not a security boundary while a valid Supabase
+     // session remains in browser storage. Revoke this browser session so every
+     // protected request requires a fresh passkey or credential sign-in.
+     await window.MoneytracePasskeys.lockSession(client,lockedUserId);
+    }catch(lockError){
+     setSignedIn(null);
+     showGate('×œ× ×”×¦×œ×—× ×• ×œ× ×¢×•×œ ××ª ×”×”×¤×¢×œ×” ×”×ž×§×•×ž×™×ª ×‘×¦×•×¨×” ×‘×˜×•×—×”. ×‘×“×•×§ ××ª ×”×—×™×‘×•×¨ ×•× ×¡×” ×œ×¨×¢× ×Ÿ ×œ×¤× ×™ ×¤×ª×™×—×ª ×”×—×©×‘×•×Ÿ.');
+     gateStatus.textContent='× ×¢×™×œ×ª ×”×—×©×‘×•×Ÿ × ×›×©×œ×”: '+String(lockError?.message||'×©×’×™××ª ××™×ž×•×ª');
+     return;
+    }
+    setSignedIn(null);
+    showGate('×™×© ×œ××ž×ª ××ª ×–×”×•×ª×š ×›×“×™ ×œ×¤×ª×•×— ××ª ×”×—×©×‘×•×Ÿ. ××¤×©×¨ ×œ×”×©×ª×ž×© ×‘×ž×¤×ª×— ×”×’×™×©×” ××• ×œ×”×ª×—×‘×¨ ×©×•×‘ ×‘××™×ž×™×™×œ ×•×‘×¡×™×¡×ž×” ××• ×‘-Google.');
+    return;
+   }
+   if(new URLSearchParams(location.search).has('reset-password')){
+    await loadCloud(data.session.user);window.dispatchEvent(new Event('mt:password-recovery'));return;
+   }
+   await loadCloud(data.session.user);
+  }else setSignedIn(null);
+ })().catch(err=>{
+  authInitialized=true;setSignedIn(null);
+  gateStatus.textContent='Google sign-in callback error: '+(err?.message||'Unknown error');
+ });;
+})();
