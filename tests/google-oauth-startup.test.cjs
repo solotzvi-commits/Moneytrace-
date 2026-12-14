@@ -9,7 +9,7 @@ test('restored OAuth session does not briefly expose the sign-in form', () => {
   assert.match(app, /gateForm\.hidden=true/);
   assert.match(app, /if\(gateSocialActions\)gateSocialActions\.hidden=true/);
   assert.match(app, /function showGate\(message\)\{[^}]*gateForm\.hidden=false/);
-  assert.match(app, /function showApp\(\)\{gate\.style\.display='none'/);
+  assert.match(app, /function showApp\(\)\{if\(!window\.mtUser\?\.id\|\|!window\.mtCloudSyncEnabled\)/);
 });
 
 test('an unauthenticated visitor still gets the normal sign-in options', () => {

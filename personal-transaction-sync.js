@@ -174,7 +174,8 @@
    persist();
    return{transactions:mergedRows(),conflicts:getConflicts(),hasPending:Object.keys(pending).length>0};
   }
-  return Object.freeze({initialize,captureChanges,sync,getConflicts,resolveConflict,getTransactions:mergedRows,hasPending:()=>Object.keys(pending).length>0});
+  function getPendingOperations(){return Object.fromEntries(Object.entries(pending).map(([id,op])=>[id,{kind:op.kind,row:normalize(op.row),base:normalize(op.base),conflict:op.conflict?{remote:normalize(op.conflict.remote)}:undefined}]));}
+  return Object.freeze({initialize,captureChanges,sync,getConflicts,resolveConflict,getTransactions:mergedRows,hasPending:id=>id===undefined?Object.keys(pending).length>0:!!pending[String(id)],getPendingOperations});
  }
  return Object.freeze({create,normalize,same});
 });
