@@ -6,8 +6,8 @@ const source=fs.readFileSync(require.resolve('../business-mode.js'),'utf8');
 const config=fs.readFileSync(require.resolve('../supabase-config.js'),'utf8');
 const loader=fs.readFileSync(require.resolve('../js/runtime/feature-loader.js'),'utf8');
 
-test('shared Business Mode remains explicitly disabled by default',()=>{
- assert.match(config,/MONEYTRACE_SHARED_BUSINESS_WORKSPACES_ENABLED=false/);
+test('shared Business Mode is enabled through its authenticated access gate',()=>{
+ assert.match(config,/MONEYTRACE_SHARED_BUSINESS_WORKSPACES_ENABLED=true/);
  assert.match(source,/const sharedWorkspacesEnabled=\(\)=>window\.MONEYTRACE_SHARED_BUSINESS_WORKSPACES_ENABLED===true/);
  assert.match(source,/if\(sharedWorkspacesEnabled\(\)\)return hydrateSharedWorkspace\(\)/);
 });
