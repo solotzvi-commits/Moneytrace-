@@ -29,6 +29,13 @@ test('team UI delegates permission enforcement and invitation operations to the 
   assert.match(businessMode, /sharedWorkspaceSession.createInvitation\(/);
 });
 
+test('successful invite acceptance removes the one-time bearer token from the browser URL', () => {
+  assert.match(businessMode, /function clearTeamInvitationTokenFromUrl\(\)/);
+  assert.match(businessMode, /url\.searchParams\.delete\('mt_invite'\)/);
+  assert.match(businessMode, /window\.history\.replaceState\(window\.history\.state/);
+  assert.match(businessMode, /acceptInvitation\(token\);clearTeamInvitationTokenFromUrl\(\)/);
+});
+
 test('invitation adapter validates token UUID and does not expose tokens in invitation listings', async () => {
   const calls = [];
   const api = adapter.create({ rpc: async (name, args) => {

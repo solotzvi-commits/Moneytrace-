@@ -158,13 +158,14 @@
    if(!writerRoles.has(state.activeBusiness.role))throw Object.assign(new Error('This role has read-only access to the business workspace.'),{code:'42501'});
    if(state.conflict)throw Object.assign(new Error('Resolve the business workspace conflict before saving.'),{code:'40001'});
    const id=state.activeBusinessId,next=clone(snapshot),existing=readPending(id);
+   const queuedBaseRevision=state.revision;
    persistSnapshot(id,next);
    persistPending(id,next,existing?.baseRevision??state.revision);
    queue=queue.catch(()=>{}).then(async()=>{
     const latest=readPending(id);
     // A newer edit superseded this queued snapshot before its request began.
-    if(!latest||!sameSnapshot(latest.snapshot,next))return state.activeBusinessId===id?state.revision:baseRevision;
-    if(state.activeBusinessId!==id)return baseRevision;
+    if(!latest||!sameSnapshot(latest.snapshot,next))return state.activeBusinessId===id?state.revision:queuedBaseRevision;
+    if(state.activeBusinessId!==id)return queuedBaseRevision;
     const baseRevision=state.revision;
     const savedRevision=await api.saveWorkspace(id,next,baseRevision);
     const pendingAfter=readPending(id);

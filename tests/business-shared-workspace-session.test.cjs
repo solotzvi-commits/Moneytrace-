@@ -275,3 +275,25 @@ test('queued snapshots superseded before the first request starts resolve with n
  assert.equal(api.rows.get(A).payload.profile.name,'Second edit');
  assert.equal(session.state.revision,2);
 });
+
+test('a queued save skipped after switching businesses returns its queued revision and preserves the pending snapshot',async()=>{
+ const api=apiMock(),storage=storageMock();
+ api.businesses.push(membership(A),membership(B));
+ api.rows.set(A,{payload:{profile:{name:'A'},data:{entries:[]}},revision:4});
+ api.rows.set(B,{payload:{profile:{name:'B'},data:{entries:[]}},revision:9});
+ const session=create({api,storage,userId:'user-a',blankSnapshot:blank});
+ await session.initialize();
+ const pending=session.save({profile:{name:'Queued A edit'},data:{entries:[]}});
+ // selectBusiness changes the active ID synchronously before the queued save callback runs.
+ await session.selectBusiness(B);
+ const acknowledgement=await pending;
+ assert.equal(acknowledgement,4);
+ assert.equal(session.state.activeBusinessId,B);
+ assert.equal(session.state.revision,9);
+ assert.equal(api.rows.get(A).revision,4);
+ assert.equal(api.calls.some(call=>call[0]==='save'&&call[1]===A),false);
+ assert.deepEqual(
+  JSON.parse(storage.getItem(session.pendingKey(A))).snapshot,
+  {profile:{name:'Queued A edit'},data:{entries:[]}}
+ );
+});
