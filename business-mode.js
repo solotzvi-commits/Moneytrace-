@@ -837,11 +837,7 @@ function teamDate(value){if(!value)return '—';const date=new Date(value);retur
 function teamRoleLabel(role){return ({owner:'בעלים',admin:'מנהל',accountant:'רואה חשבון',bookkeeper:'מנהל חשבונות',viewer:'צפייה בלבד'})[role]||role||'—'}
 const BUSINESS_INVITE_EMAIL_PENDING_KEY='moneytrace_pending_invitation_email_v1';
 const GOOGLE_MAIL_ACCESS_TOKEN_KEY='moneytrace_google_mail_access_token_v1';
-function invitationAuthRedirectUrl(){
- const url=new URL(window.location.href);
- url.search=url.searchParams.has('mt_invite')?'?mt_invite='+encodeURIComponent(url.searchParams.get('mt_invite')):'';
- url.hash='';return url.toString();
-}
+function invitationAuthRedirectUrl(){return 'https://solotzvi-commits.github.io/Moneytrace-/'}
 async function requestGoogleMailPermission(invitationId){
  const userId=String(window.mtUser?.id||'');
  if(!userId||!window.mtSupabase)throw new Error('יש להתחבר לחשבון בעל העסק לפני שליחת הזמנה.');
