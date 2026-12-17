@@ -350,6 +350,12 @@ $('#backupInput').addEventListener('change',async e=>{
   if(!gateEmail.value||!gateEmail.checkValidity()){gateEmail.reportValidity();gateStatus.textContent='הזן כתובת אימייל תקינה, למשל name@example.com.';return false}
   return true;
  }
+ function authRedirectUrl(){
+  const url=new URL(window.location.href);
+  url.search=url.searchParams.has('mt_invite')?'?mt_invite='+encodeURIComponent(url.searchParams.get('mt_invite')):'';
+  url.hash='';
+  return url.toString();
+ }
  function authMessage(error,action){
   const message=String(error?.message||'');
   if(/rate.?limit|too many requests|email rate limit/i.test(message))return 'נשלחו יותר מדי בקשות בזמן קצר. המתן כמה דקות לפני ניסיון נוסף, או השתמש בהתחברות עם Google.';
@@ -361,11 +367,11 @@ $('#backupInput').addEventListener('change',async e=>{
  gateForm.addEventListener('submit',async e=>{e.preventDefault();if(!validGateEmail())return;const btn=$('#gateLogin');btn.disabled=true;gateStatus.textContent='מתחבר…';try{const {data,error}=await client.auth.signInWithPassword({email:gateEmail.value,password:gatePassword.value});if(error)throw error;if(data.user)await loadCloud(data.user)}catch(err){gateStatus.textContent=authMessage(err,'login')}finally{btn.disabled=false}});
  $('#gatePasskey')?.addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;gateStatus.textContent='ממתין לאימות במכשיר…';try{const {data,error}=await window.MoneytracePasskeys.signIn(client);if(error)throw error;if(data?.user)await loadCloud(data.user)}catch(error){const code=error?.code||error?.error_code;gateStatus.textContent=code==='passkey_disabled'?'התחברות במפתח גישה עדיין לא הופעלה בשירות. אפשר להתחבר עם אימייל, Google או Apple.':error?.name==='NotAllowedError'?'האימות בוטל או שלא הושלם. אפשר לנסות שוב או להתחבר עם אימייל וסיסמה או Google.':'לא ניתן להתחבר עם מפתח הגישה כרגע. אפשר להשתמש באימייל, Google או Apple.'}finally{button.disabled=false}});
  $('#gateUseAnotherAccount')?.addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;try{const {error}=await client.auth.signOut();if(error)throw error;window.mtLockedUserId=null;setSignedIn(null);showGate('התנתקת. התחבר לחשבון אחר באמצעות אימייל, Google או Apple.')}catch{gateStatus.textContent='לא ניתן להתנתק כרגע. נסה שוב.'}finally{button.disabled=false}});
- gateSignup.addEventListener('click',async()=>{if(!validGateEmail())return;if(gatePassword.value.length<8){gatePassword.setCustomValidity('הסיסמה חייבת לכלול לפחות 8 תווים.');gatePassword.reportValidity();gatePassword.setCustomValidity('');gateStatus.textContent='הזן סיסמה של לפחות 8 תווים.';return}const btn=$('#gateSignup');btn.disabled=true;gateStatus.textContent='יוצר חשבון…';try{const {data,error}=await client.auth.signUp({email:gateEmail.value,password:gatePassword.value,options:{emailRedirectTo:'https://solotzvi-commits.github.io/Moneytrace-/'}});if(error)throw error;if(data.session&&data.user)await loadCloud(data.user);else gateStatus.textContent='נשלח אימייל אימות אם ניתן ליצור חשבון. בדוק את תיבת הדואר לפני ניסיון נוסף.'}catch(err){gateStatus.textContent=authMessage(err,'signup')}finally{btn.disabled=false}});
+ gateSignup.addEventListener('click',async()=>{if(!validGateEmail())return;if(gatePassword.value.length<8){gatePassword.setCustomValidity('הסיסמה חייבת לכלול לפחות 8 תווים.');gatePassword.reportValidity();gatePassword.setCustomValidity('');gateStatus.textContent='הזן סיסמה של לפחות 8 תווים.';return}const btn=$('#gateSignup');btn.disabled=true;gateStatus.textContent='יוצר חשבון…';try{const {data,error}=await client.auth.signUp({email:gateEmail.value,password:gatePassword.value,options:{emailRedirectTo:authRedirectUrl()}});if(error)throw error;if(data.session&&data.user)await loadCloud(data.user);else gateStatus.textContent='נשלח אימייל אימות אם ניתן ליצור חשבון. בדוק את תיבת הדואר לפני ניסיון נוסף.'}catch(err){gateStatus.textContent=authMessage(err,'signup')}finally{btn.disabled=false}});
  async function startSocialSignIn(button,provider,label){
   if(!button)return;
   button.disabled=true;gateStatus.textContent='מעביר להתחברות עם '+(provider==='apple'?'Apple':'Google')+'…';
-  try{const {error}=await client.auth.signInWithOAuth({provider,options:{redirectTo:'https://solotzvi-commits.github.io/Moneytrace-/'}});if(error)throw error}
+  try{const {error}=await client.auth.signInWithOAuth({provider,options:{redirectTo:authRedirectUrl()}});if(error)throw error}
   catch(err){gateStatus.textContent=authMessage(err,'login');button.disabled=false}
  }
  const googleButton=$('#gateGoogle'),appleButton=$('#gateApple');
@@ -397,7 +403,7 @@ $('#backupInput').addEventListener('change',async e=>{
   // Waiting on getSession() ensures the callback has completed before cloud loading.
   const callbackError=new URLSearchParams(location.search).get('error_description')||new URLSearchParams(location.search).get('error');
   if(callbackError){
-   window.history.replaceState({},document.title,location.pathname+location.hash);
+   window.history.replaceState({},document.title,authRedirectUrl().replace(window.location.origin,'')+location.hash);
    authInitialized=true;setSignedIn(null);
    gateStatus.textContent='Google sign-in failed: '+callbackError;return;
   }
