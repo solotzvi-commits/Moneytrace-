@@ -51,6 +51,9 @@
     const input=businessInput(name,currency);
     return requiredId(await rpc('mt_create_business',{p_name:input.name,p_currency:input.currency}));
    },
+   async deleteBusiness(businessId){
+    return rpc('mt_delete_business',{p_business_id:requiredId(businessId)});
+   },
    async getOrCreateLegacyBusiness(name,currency='ILS'){
     // One-time bridge for the original user-keyed workspace; the server makes this idempotent per user.
     const input=businessInput(name,currency);
