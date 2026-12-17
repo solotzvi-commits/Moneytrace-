@@ -181,6 +181,13 @@ $('#backupInput').addEventListener('change',async e=>{
  const client=window.supabase.createClient(window.MONEYTRACE_SUPABASE_URL,window.MONEYTRACE_SUPABASE_PUBLISHABLE_KEY,{
   auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce',storage:window.localStorage,experimental:{passkey:true}}
  });
+ client.auth.onAuthStateChange((event,session)=>{
+  if(session?.provider_token&&sessionStorage.getItem('moneytrace_pending_invitation_email_v1'))sessionStorage.setItem('moneytrace_google_mail_access_token_v1',session.provider_token);
+  if(event==='SIGNED_OUT'){
+   sessionStorage.removeItem('moneytrace_google_mail_access_token_v1');
+   sessionStorage.removeItem('moneytrace_pending_invitation_email_v1');
+  }
+ });
  window.mtSupabase=client;window.mtUser=null;window.mtCloudSyncEnabled=false;
  const logout=$('#authLogout'),submit=$('#authSubmit'),signup=$('#authSignup');
  let pollHandle=null, authInitialized=false, cloudLoadGeneration=0, transactionSync=null;
@@ -350,6 +357,12 @@ $('#backupInput').addEventListener('change',async e=>{
   if(!gateEmail.value||!gateEmail.checkValidity()){gateEmail.reportValidity();gateStatus.textContent='הזן כתובת אימייל תקינה, למשל name@example.com.';return false}
   return true;
  }
+ function authRedirectUrl(){
+  const url=new URL('https://solotzvi-commits.github.io/Moneytrace-/');
+  const inviteToken=new URLSearchParams(window.location.search).get('mt_invite')||'';
+  if(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(inviteToken))url.searchParams.set('mt_invite',inviteToken);
+  return url.toString();
+ }
  function authMessage(error,action){
   const message=String(error?.message||'');
   if(/rate.?limit|too many requests|email rate limit/i.test(message))return 'נשלחו יותר מדי בקשות בזמן קצר. המתן כמה דקות לפני ניסיון נוסף, או השתמש בהתחברות עם Google.';
@@ -361,18 +374,18 @@ $('#backupInput').addEventListener('change',async e=>{
  gateForm.addEventListener('submit',async e=>{e.preventDefault();if(!validGateEmail())return;const btn=$('#gateLogin');btn.disabled=true;gateStatus.textContent='מתחבר…';try{const {data,error}=await client.auth.signInWithPassword({email:gateEmail.value,password:gatePassword.value});if(error)throw error;if(data.user)await loadCloud(data.user)}catch(err){gateStatus.textContent=authMessage(err,'login')}finally{btn.disabled=false}});
  $('#gatePasskey')?.addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;gateStatus.textContent='ממתין לאימות במכשיר…';try{const {data,error}=await window.MoneytracePasskeys.signIn(client);if(error)throw error;if(data?.user)await loadCloud(data.user)}catch(error){const code=error?.code||error?.error_code;gateStatus.textContent=code==='passkey_disabled'?'התחברות במפתח גישה עדיין לא הופעלה בשירות. אפשר להתחבר עם אימייל, Google או Apple.':error?.name==='NotAllowedError'?'האימות בוטל או שלא הושלם. אפשר לנסות שוב או להתחבר עם אימייל וסיסמה או Google.':'לא ניתן להתחבר עם מפתח הגישה כרגע. אפשר להשתמש באימייל, Google או Apple.'}finally{button.disabled=false}});
  $('#gateUseAnotherAccount')?.addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;try{const {error}=await client.auth.signOut();if(error)throw error;window.mtLockedUserId=null;setSignedIn(null);showGate('התנתקת. התחבר לחשבון אחר באמצעות אימייל, Google או Apple.')}catch{gateStatus.textContent='לא ניתן להתנתק כרגע. נסה שוב.'}finally{button.disabled=false}});
- gateSignup.addEventListener('click',async()=>{if(!validGateEmail())return;if(gatePassword.value.length<8){gatePassword.setCustomValidity('הסיסמה חייבת לכלול לפחות 8 תווים.');gatePassword.reportValidity();gatePassword.setCustomValidity('');gateStatus.textContent='הזן סיסמה של לפחות 8 תווים.';return}const btn=$('#gateSignup');btn.disabled=true;gateStatus.textContent='יוצר חשבון…';try{const {data,error}=await client.auth.signUp({email:gateEmail.value,password:gatePassword.value,options:{emailRedirectTo:'https://solotzvi-commits.github.io/Moneytrace-/'}});if(error)throw error;if(data.session&&data.user)await loadCloud(data.user);else gateStatus.textContent='נשלח אימייל אימות אם ניתן ליצור חשבון. בדוק את תיבת הדואר לפני ניסיון נוסף.'}catch(err){gateStatus.textContent=authMessage(err,'signup')}finally{btn.disabled=false}});
+ gateSignup.addEventListener('click',async()=>{if(!validGateEmail())return;if(gatePassword.value.length<8){gatePassword.setCustomValidity('הסיסמה חייבת לכלול לפחות 8 תווים.');gatePassword.reportValidity();gatePassword.setCustomValidity('');gateStatus.textContent='הזן סיסמה של לפחות 8 תווים.';return}const btn=$('#gateSignup');btn.disabled=true;gateStatus.textContent='יוצר חשבון…';try{const {data,error}=await client.auth.signUp({email:gateEmail.value,password:gatePassword.value,options:{emailRedirectTo:authRedirectUrl()}});if(error)throw error;if(data.session&&data.user)await loadCloud(data.user);else gateStatus.textContent='נשלח אימייל אימות אם ניתן ליצור חשבון. בדוק את תיבת הדואר לפני ניסיון נוסף.'}catch(err){gateStatus.textContent=authMessage(err,'signup')}finally{btn.disabled=false}});
  async function startSocialSignIn(button,provider,label){
   if(!button)return;
   button.disabled=true;gateStatus.textContent='מעביר להתחברות עם '+(provider==='apple'?'Apple':'Google')+'…';
-  try{const {error}=await client.auth.signInWithOAuth({provider,options:{redirectTo:'https://solotzvi-commits.github.io/Moneytrace-/'}});if(error)throw error}
+  try{const {error}=await client.auth.signInWithOAuth({provider,options:{redirectTo:authRedirectUrl()}});if(error)throw error}
   catch(err){gateStatus.textContent=authMessage(err,'login');button.disabled=false}
  }
  const googleButton=$('#gateGoogle'),appleButton=$('#gateApple');
  googleButton?.addEventListener('click',()=>startSocialSignIn(googleButton,'google','Google'));
  appleButton?.addEventListener('click',()=>startSocialSignIn(appleButton,'apple','Apple'));
  form.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;try{const {data,error}=await client.auth.signInWithPassword({email:email.value.trim(),password:password.value});if(error)throw error;if(data.user)await loadCloud(data.user)}catch(err){status.textContent='שגיאת התחברות: '+err.message}finally{submit.disabled=false}});
- signup.addEventListener('click',async()=>{if(!email.value.trim()||password.value.length<8){status.textContent='הזן אימייל וסיסמה של לפחות 8 תווים.';return}signup.disabled=true;try{const {data,error}=await client.auth.signUp({email:email.value.trim(),password:password.value,options:{emailRedirectTo:'https://solotzvi-commits.github.io/Moneytrace-/'}});if(error)throw error;if(data.session&&data.user)await loadCloud(data.user);else status.textContent='נשלח אליך אימייל לאימות. פתח אותו ואז חזור לאתר והתחבר.'}catch(err){status.textContent='שגיאת הרשמה: '+err.message}finally{signup.disabled=false}});
+ signup.addEventListener('click',async()=>{if(!email.value.trim()||password.value.length<8){status.textContent='הזן אימייל וסיסמה של לפחות 8 תווים.';return}signup.disabled=true;try{const {data,error}=await client.auth.signUp({email:email.value.trim(),password:password.value,options:{emailRedirectTo:authRedirectUrl()}});if(error)throw error;if(data.session&&data.user)await loadCloud(data.user);else status.textContent='נשלח אליך אימייל לאימות. פתח אותו ואז חזור לאתר והתחבר.'}catch(err){status.textContent='שגיאת הרשמה: '+err.message}finally{signup.disabled=false}});
  logout.addEventListener('click',async()=>{cloudLoadGeneration++;window.mtCloudSyncEnabled=false;if(pollHandle)clearInterval(pollHandle);const {error}=await client.auth.signOut();if(error){status.textContent='שגיאה בהתנתקות: '+error.message;return}transactionSync=null;window.mtPersonalTransactionSync=null;setSignedIn(null);showToast('התנתקת מהחשבון')});
  client.auth.onAuthStateChange((event,session)=>{
   // Defer follow-up Supabase requests until the auth callback has released its internal lock.

@@ -395,11 +395,23 @@ async function hydrateSharedWorkspace(){
    const api=window.MTBusinessSharedWorkspaces.create(client);
    const session=window.MTBusinessWorkspaceSession.create({api,storage:localStorage,userId,blankSnapshot:()=>({profile:null,data:blank()})});
    sharedWorkspaceApi=api;sharedWorkspaceSession=session;
+   const invitationUrl=new URL(window.location.href),invitationToken=invitationUrl.searchParams.get('mt_invite');
+   let acceptedInvitationBusinessId=null;
+   if(invitationToken){
+    if(!api.isValidId(invitationToken))throw new Error('קישור ההזמנה אינו תקין.');
+    try{acceptedInvitationBusinessId=await api.acceptInvitation(invitationToken);clearTeamInvitationTokenFromUrl()}
+    catch(error){if(/email does not match|email.*match/i.test(String(error?.message||'')))throw new Error('ההזמנה מיועדת לאימייל אחר. יש להתחבר לחשבון MONEYTRACE עם אותה כתובת שאליה נשלחה ההזמנה.');throw error}
+   }
    await session.initialize({
-    legacySnapshot,
+    legacySnapshot:acceptedInvitationBusinessId?null:legacySnapshot,
     legacyName:legacySnapshot?.profile?.name||'MONEYTRACE Business',
-    importLegacySnapshot:hasWorkspaceData(legacySnapshot)
+    importLegacySnapshot:acceptedInvitationBusinessId?false:hasWorkspaceData(legacySnapshot)
    });
+   if(acceptedInvitationBusinessId){
+    await session.refreshBusinesses();
+    const selected=await session.selectBusiness(String(acceptedInvitationBusinessId));
+    if(selected.status==='stale')throw new Error('ההצטרפות הצליחה, אך טעינת סביבת העסק לא הושלמה. נסה לרענן.');
+   }
    if(generation!==cloudGeneration||window.mtUser?.id!==userId||sharedWorkspaceSession!==session)return;
    const sessionState=session.state;
    const activeSnapshot=sessionState.conflict?(sessionState.pendingSnapshot||sessionState.payload):sessionState.payload;
@@ -408,6 +420,8 @@ async function hydrateSharedWorkspace(){
    cloudReady=!sessionState.conflict;cloudStatus=cloudConflict?'Conflict — unsynced local copy preserved':'Synced to company';
    writeLocalSnapshot();
    scheduleAccountingOutbox();
+   void deliverPendingBusinessInvitationEmail(userId);
+   if(acceptedInvitationBusinessId)toast('הצטרפת בהצלחה לסביבת העסק.');
   }catch(error){
    if(generation===cloudGeneration&&window.mtUser?.id===userId){
     sharedWorkspaceError=String(error?.message||'לא ניתן לטעון את סביבת העסק המשותפת.');
@@ -821,6 +835,46 @@ function moduleSection(key){return ({dashboard:renderDashboard,accounting:render
 
 function teamDate(value){if(!value)return '—';const date=new Date(value);return Number.isNaN(date.getTime())?'—':date.toLocaleDateString('he-IL')}
 function teamRoleLabel(role){return ({owner:'בעלים',admin:'מנהל',accountant:'רואה חשבון',bookkeeper:'מנהל חשבונות',viewer:'צפייה בלבד'})[role]||role||'—'}
+const BUSINESS_INVITE_EMAIL_PENDING_KEY='moneytrace_pending_invitation_email_v1';
+const GOOGLE_MAIL_ACCESS_TOKEN_KEY='moneytrace_google_mail_access_token_v1';
+function invitationAuthRedirectUrl(){return 'https://solotzvi-commits.github.io/Moneytrace-/'}
+async function requestGoogleMailPermission(invitationId){
+ const userId=String(window.mtUser?.id||'');
+ if(!userId||!window.mtSupabase)throw new Error('יש להתחבר לחשבון בעל העסק לפני שליחת הזמנה.');
+ sessionStorage.setItem(BUSINESS_INVITE_EMAIL_PENDING_KEY,JSON.stringify({invitationId:String(invitationId),userId}));
+ const {error}=await window.mtSupabase.auth.signInWithOAuth({provider:'google',options:{scopes:'openid email profile https://www.googleapis.com/auth/gmail.send',redirectTo:invitationAuthRedirectUrl(),queryParams:{prompt:'select_account'}}});
+ if(error){sessionStorage.removeItem(BUSINESS_INVITE_EMAIL_PENDING_KEY);throw error}
+}
+async function sendBusinessInvitationEmail(invitationId){
+ const token=sessionStorage.getItem(GOOGLE_MAIL_ACCESS_TOKEN_KEY);
+ if(!token){await requestGoogleMailPermission(invitationId);return {authorizationRequired:true}}
+ try{
+  await sharedWorkspaceSession.sendInvitationEmail(invitationId,token);
+  sessionStorage.removeItem(BUSINESS_INVITE_EMAIL_PENDING_KEY);
+  return {sent:true};
+ }catch(error){
+  sessionStorage.removeItem(GOOGLE_MAIL_ACCESS_TOKEN_KEY);
+  sessionStorage.removeItem(BUSINESS_INVITE_EMAIL_PENDING_KEY);
+  throw error;
+ }
+}
+async function deliverPendingBusinessInvitationEmail(userId){
+ let pending;
+ try{pending=JSON.parse(sessionStorage.getItem(BUSINESS_INVITE_EMAIL_PENDING_KEY)||'null')}catch{return}
+ if(!pending||pending.userId!==String(userId)||!pending.invitationId)return;
+ if(!sessionStorage.getItem(GOOGLE_MAIL_ACCESS_TOKEN_KEY)){
+  sessionStorage.removeItem(BUSINESS_INVITE_EMAIL_PENDING_KEY);
+  toast('לא ניתן לשלוח בלי אישור Google. ההזמנה נשארה ממתינה.');return;
+ }
+ if(!['owner','admin'].includes(sharedBusinessRole())){
+  sessionStorage.removeItem(BUSINESS_INVITE_EMAIL_PENDING_KEY);
+  toast('לחשבון הזה אין הרשאה לשלוח הזמנות.');return;
+ }
+ try{
+  await sendBusinessInvitationEmail(pending.invitationId);
+  toast('נשלח דוא״ל הזמנה מ־solotzvi@gmail.com.');
+ }catch(error){toast(error.message||'לא ניתן לשלוח את דוא״ל ההזמנה. ההזמנה נשארה ממתינה.')}
+}
 function clearTeamInvitationTokenFromUrl(){
  const url=new URL(window.location.href);
  if(!url.searchParams.has('mt_invite'))return;
@@ -853,7 +907,7 @@ async function refreshTeamManagement(){
   }
   if(invitesNode&&Array.isArray(invitations)){
    const pending=invitations.filter(item=>!item.acceptedAt&&!item.revokedAt&&(!item.expiresAt||new Date(item.expiresAt)>new Date()));
-   invitesNode.innerHTML='<h4>הזמנות ('+pending.length+' ממתינות)</h4>'+(pending.length?'<div class="business-table-wrap"><table><thead><tr><th>אימייל</th><th>תפקיד</th><th>תוקף עד</th><th>פעולה</th></tr></thead><tbody>'+pending.map(item=>'<tr><td>'+esc(item.email)+'</td><td>'+esc(teamRoleLabel(item.role))+'</td><td>'+teamDate(item.expiresAt)+'</td><td><button type="button" class="secondary" data-biz-revoke-invite="'+esc(item.invitationId)+'">ביטול</button></td></tr>').join('')+'</tbody></table></div>':'<p class="business-muted">אין הזמנות ממתינות.</p>');
+   invitesNode.innerHTML='<h4>הזמנות ('+pending.length+' ממתינות)</h4>'+(pending.length?'<div class="business-table-wrap"><table><thead><tr><th>אימייל</th><th>תפקיד</th><th>תוקף עד</th><th>פעולה</th></tr></thead><tbody>'+pending.map(item=>'<tr><td>'+esc(item.email)+'</td><td>'+esc(teamRoleLabel(item.role))+'</td><td>'+teamDate(item.expiresAt)+'</td><td><button type="button" class="secondary" data-biz-send-invite="'+esc(item.invitationId)+'">שליחת דוא״ל</button> <button type="button" class="secondary" data-biz-revoke-invite="'+esc(item.invitationId)+'">ביטול</button></td></tr>').join('')+'</tbody></table></div>':'<p class="business-muted">אין הזמנות ממתינות.</p>');
   }
  }catch(error){
   if(generation!==teamRequestGeneration)return;
@@ -922,8 +976,10 @@ document.addEventListener('submit',async e=>{const f=e.target;
    const invitation=await sharedWorkspaceSession.createInvitation(email,role);
    const inviteUrl=window.MTBusinessSharedWorkspaces.createInvitationUrl(window.location.origin+window.location.pathname,invitation.token);
    const result=$('#bizTeamInviteResult');
-   if(result)result.innerHTML='<div class="business-invite-created"><b>ההזמנה נוצרה</b><p>העתק את הקישור ושלח אותו למוזמן. MONEYTRACE עדיין לא שולח הזמנות בדוא״ל.</p><input aria-label="קישור הזמנה" readonly value="'+esc(inviteUrl)+'" onclick="this.select()"><small>הקישור תקף עד '+teamDate(invitation.expiresAt)+' וניתן להשתמש בו פעם אחת בלבד.</small></div>';
-   f.reset();await refreshTeamManagement();toast('ההזמנה נוצרה. יש לשלוח את הקישור למוזמן.');
+   let emailSent=false,authorizationRequired=false;
+   try{const delivery=await sendBusinessInvitationEmail(invitation.invitationId);emailSent=delivery.sent===true;authorizationRequired=delivery.authorizationRequired===true}catch(error){console.error('MONEYTRACE invitation email failed',error)}
+   if(result)result.innerHTML='<div class="business-invite-created"><b>'+(emailSent?'ההזמנה נשלחה בדוא״ל':authorizationRequired?'נדרש אישור Google לשליחת ההזמנה':'ההזמנה נוצרה, אך הדוא״ל לא נשלח')+'</b><p>'+(emailSent?'שלחנו הודעת הזמנה אל '+esc(email)+'. ההודעה נשלחה מ־solotzvi@gmail.com. בקישור שבהודעה, התחברות עם אותה כתובת תצרף את החשבון אוטומטית לעסק.':authorizationRequired?'אשר/י ל־MONEYTRACE לשלוח הזמנות דרך solotzvi@gmail.com. לאחר החזרה לאפליקציה, הדוא״ל יישלח אוטומטית.':'אפשר לשלוח למוזמן את הקישור המאובטח למטה. אפשר לאשר את שליחת ההזמנות בכניסה ל־Google.')+'</p><input aria-label="קישור הזמנה" readonly value="'+esc(inviteUrl)+'" onclick="this.select()"><small>הקישור תקף עד '+teamDate(invitation.expiresAt)+' וניתן להשתמש בו פעם אחת בלבד.</small></div>';
+   f.reset();await refreshTeamManagement();if(emailSent)toast('נשלחה הזמנה אל '+email);else if(!authorizationRequired)toast('ההזמנה נוצרה, אך שליחת הדוא״ל נכשלה.');
   }catch(error){toast(error.message||'לא ניתן ליצור הזמנה')}
   finally{if(submit)submit.disabled=false}
   return;
@@ -1005,6 +1061,13 @@ document.addEventListener('click',async e=>{
  }
 
  if(e.target.closest('#bizTeamRefresh')){refreshTeamManagement();return}
+ const sendInviteButton=e.target.closest('[data-biz-send-invite]');
+ if(sendInviteButton){
+  if(!sharedWorkspaceSession||!['owner','admin'].includes(sharedBusinessRole())){toast('אין לך הרשאה לשלוח הזמנות.');return}
+  sendInviteButton.disabled=true;
+  try{const delivery=await sendBusinessInvitationEmail(sendInviteButton.dataset.bizSendInvite);if(delivery.sent)toast('נשלח דוא״ל הזמנה מ־solotzvi@gmail.com.')}catch(error){toast(error.message||'לא ניתן לשלוח את דוא״ל ההזמנה.')}finally{sendInviteButton.disabled=false}
+  return;
+ }
  const revokeButton=e.target.closest('[data-biz-revoke-invite]');
  if(revokeButton){
   if(!sharedWorkspaceSession||!['owner','admin'].includes(sharedBusinessRole())){toast('אין לך הרשאה לבטל הזמנות.');return}

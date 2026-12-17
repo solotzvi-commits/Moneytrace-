@@ -18,7 +18,9 @@ test('sign-in screen shows compact Google, Apple, and fingerprint/passkey action
 
 test('Apple sign-in uses Supabase OAuth and the canonical callback',()=>{
  assert.match(app,/startSocialSignIn\(appleButton,'apple','Apple'\)/);
- assert.match(app,/signInWithOAuth\(\{provider,options:\{redirectTo:'https:\/\/solotzvi-commits\.github\.io\/Moneytrace-\/'\}\}\)/);
+ assert.match(app,/function authRedirectUrl\(\)/);
+ assert.match(app,/signInWithOAuth\(\{provider,options:\{redirectTo:authRedirectUrl\(\)\}\}\)/);
+ assert.match(app,/new URL\('https:\/\/solotzvi-commits\.github\.io\/Moneytrace-\/'\)/);
  assert.match(app,/if\(gateSocialActions\)gateSocialActions\.hidden=false/);
  assert.match(app,/if\(gateSocialActions\)gateSocialActions\.hidden=true/);
 });

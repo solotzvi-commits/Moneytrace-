@@ -241,6 +241,7 @@
    listMembers:()=>state.activeBusiness?api.listMembers(state.activeBusinessId):Promise.resolve([]),
    listInvitations:()=>state.activeBusiness?api.listInvitations(state.activeBusinessId):Promise.resolve([]),
    createInvitation:(email,role)=>state.activeBusiness?api.createInvitation(state.activeBusinessId,email,role):Promise.reject(new Error('No business is selected.')),
+   sendInvitationEmail:(invitationId,googleAccessToken)=>api.sendInvitationEmail(invitationId,googleAccessToken),
    revokeInvitation:id=>api.revokeInvitation(id),
    acceptInvitation:token=>api.acceptInvitation(token),
    cacheKey,pendingKey
