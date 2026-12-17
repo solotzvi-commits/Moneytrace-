@@ -865,7 +865,7 @@ function render(){
  }
  const t=TYPES[profile.type]||TYPES.other;
  const available=MODULES.filter(([k])=>active(k));
- if(!available.some(([k])=>k===currentModule))currentModule=available[0]?.[0]||'dashboard';
+ if(currentModule!=='settings'&&!available.some(([k])=>k===currentModule))currentModule=available[0]?.[0]||'dashboard';
  const nav=available.map(([k,n])=>'<button type="button" class="business-tab '+(currentModule===k?'active':'')+'" data-biz-view="'+k+'">'+n+'</button>').join('');
  const editButton=sharedViewer()?'':'<button class="secondary" id="bizEditProfile">⚙ פרטי העסק</button>';
  root.innerHTML=renderSyncStatus()+'<div class="business-hero"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap"><div><span class="business-chip">Business Mode</span><h2>'+userContent(profile.name)+' · '+t.name+'</h2><p>'+t.desc+'. סביבת העסק שלך מופרדת מהמרחב האישי.</p>'+renderSharedWorkspaceSwitcher()+'</div>'+editButton+'</div></div><nav class="business-tabs" aria-label="ניווט עסקי">'+nav+'<button type="button" class="business-tab '+(currentModule==='settings'?'active':'')+'" data-biz-view="settings">⚙ הגדרות</button></nav><div class="business-page">'+(currentModule==='settings'?renderSettings():moduleSection(currentModule))+'</div>';
