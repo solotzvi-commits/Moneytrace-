@@ -153,6 +153,23 @@
    state.revision=revision;storage.removeItem(pendingKey(id));persistSnapshot(id,state.payload);
    return {business,revision};
   }
+  async function deleteActiveBusiness(){
+   const business=state.activeBusiness,id=state.activeBusinessId;
+   if(!business||!id)throw new Error('No business is selected.');
+   if(business.role!=='owner')throw Object.assign(new Error('Only the business owner can delete this business.'),{code:'42501'});
+   if(storage.getItem(pendingKey(id)))throw new Error('Wait until the latest business changes finish syncing, then try again.');
+   await api.deleteBusiness(id);
+   selectionGeneration++;
+   storage.removeItem(cacheKey(id));storage.removeItem(pendingKey(id));
+   if(id===state.legacyBusinessId)storage.setItem(legacyResolvedKey,'1');
+   state.businesses=state.businesses.filter(item=>item.businessId!==id);
+   state.activeBusiness=null;state.activeBusinessId=null;state.payload=clone(blank());
+   state.revision=0;state.conflict=false;state.pendingSnapshot=null;
+   storage.removeItem(selectedKey);
+   await refreshBusinesses();
+   if(state.businesses.length)await selectBusiness(state.businesses[0].businessId);
+   return {deletedBusinessId:id,activeBusiness:state.activeBusiness};
+  }
   async function save(snapshot){
    if(!state.activeBusiness||!state.activeBusinessId)throw new Error('No business is selected.');
    if(!writerRoles.has(state.activeBusiness.role))throw Object.assign(new Error('This role has read-only access to the business workspace.'),{code:'42501'});
@@ -220,7 +237,7 @@
    throw new TypeError('Conflict choice must be cloud or local.');
   }
   return Object.freeze({
-   state,initialize,refreshBusinesses,selectBusiness,createBusiness,save,resolveConflict,
+   state,initialize,refreshBusinesses,selectBusiness,createBusiness,deleteActiveBusiness,save,resolveConflict,
    listMembers:()=>state.activeBusiness?api.listMembers(state.activeBusinessId):Promise.resolve([]),
    listInvitations:()=>state.activeBusiness?api.listInvitations(state.activeBusinessId):Promise.resolve([]),
    createInvitation:(email,role)=>state.activeBusiness?api.createInvitation(state.activeBusinessId,email,role):Promise.reject(new Error('No business is selected.')),

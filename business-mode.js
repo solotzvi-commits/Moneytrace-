@@ -848,7 +848,7 @@ async function refreshTeamManagement(){
  }
 }
 
-function renderSettings(){return `<section class="business-section"><h3>התאמת סביבת העסק</h3><p>בחר אילו כלים להציג. אפשר להפעיל או לכבות מודולים בכל עת.</p><div class="business-settings">${MODULES.map(([k,n])=>`<label><input type="checkbox" data-biz-module="${k}" ${active(k)?'checked':''}>${n}</label>`).join('')}</div><div class="business-actions" style="margin-top:14px"><button id="bizEditProfile">שינוי סוג העסק / פרטים</button><button id="bizReset">איפוס סביבת העסק</button></div><small class="business-muted">הנתונים העסקיים נשמרים בנפרד מהתנועות האישיות. מצב הסנכרון מוצג בראש סביבת העסק; שינויים שלא אושרו על ידי הענן נשארים מסומנים במכשיר.</small></section>`+(sharedWorkspaceModeActive?renderTeamManagement():'')}
+function renderSettings(){const business=sharedWorkspaceSession?.state?.activeBusiness;const canDelete=sharedWorkspaceModeActive&&business?.role==='owner';return `<section class="business-section"><h3>התאמת סביבת העסק</h3><p>בחר אילו כלים להציג. אפשר להפעיל או לכבות מודולים בכל עת.</p><div class="business-settings">${MODULES.map(([k,n])=>`<label><input type="checkbox" data-biz-module="${k}" ${active(k)?'checked':''}>${n}</label>`).join('')}</div><div class="business-actions" style="margin-top:14px"><button id="bizEditProfile">שינוי סוג העסק / פרטים</button><button id="bizReset">איפוס סביבת העסק</button></div><small class="business-muted">הנתונים העסקיים נשמרים בנפרד מהתנועות האישיות. מצב הסנכרון מוצג בראש סביבת העסק; שינויים שלא אושרו על ידי הענן נשארים מסומנים במכשיר.</small>${canDelete?`<section class="business-section business-danger-zone"><h3>מחיקת העסק</h3><p>המחיקה לצמיתות תסיר את סביבת העסק ואת הנתונים העסקיים בענן, כולל היומן והחשבונות, ותבטל את הגישה לכל חברי הצוות וההזמנות. נתונים אישיים לא יימחקו. לחברים ייתכן שכבר יש עותק מקומי במכשירים שלהם.</p><button type="button" class="danger" id="bizDeleteBusiness">מחיקת העסק לצמיתות</button><div id="bizDeleteConfirm" hidden><label for="bizDeleteNameConfirm">כדי לאשר, כתוב/כתבי את שם העסק: <strong>${esc(business.name)}</strong></label><input id="bizDeleteNameConfirm" type="text" autocomplete="off"><button type="button" class="danger" id="bizDeleteBusinessConfirm" disabled>כן, למחוק את העסק</button><button type="button" class="secondary" id="bizCancelDeleteBusiness">ביטול</button></div></section>`:''}</section>`+(sharedWorkspaceModeActive?renderTeamManagement():'')}
 function render(){
  const root=$('#businessRoot');if(!root)return;
  if(sharedWorkspaceModeActive&&sharedWorkspaceError){
@@ -967,7 +967,28 @@ if(f.id==='bizSpecial'){e.preventDefault();const v=Object.fromEntries(new FormDa
 if(f.id==='bizVat'){e.preventDefault();profile.vat=+new FormData(f).get('vat');save();render();toast('שיעור המע״מ עודכן')}
 if(f.id==='bizAsk'){e.preventDefault();const q=new FormData(f).get('question'),t=monthTotals(),open=data.invoices.filter(x=>x.status!=='paid'),low=data.products.filter(x=>x.stock<=x.reorder);const ans=`${profile.name}: החודש תועדו הכנסות של ${money(t.inc)}, הוצאות של ${money(t.out)} ורווח תפעולי של ${money(t.net)}. יש ${open.length} דרישות תשלום פתוחות ו-${low.length} פריטים במלאי שדורשים בדיקה. השאלה שלך: "${q}". כדי לקבל המלצה מדויקת יותר, הוסף תנועות, לקוחות ומוצרים מלאים.`;f.querySelector('#bizAnswer').textContent=ans}
 });
-document.addEventListener('click',e=>{
+document.addEventListener('input',e=>{if(e.target.id!=='bizDeleteNameConfirm')return;const name=sharedWorkspaceSession?.state?.activeBusiness?.name||'';const button=$('#bizDeleteBusinessConfirm');if(button)button.disabled=e.target.value.trim()!==name});
+document.addEventListener('click',async e=>{
+ if(e.target.closest('#bizDeleteBusiness')){const section=$('#bizDeleteConfirm');if(section){section.hidden=false;$('#bizDeleteNameConfirm')?.focus()}return}
+ if(e.target.closest('#bizCancelDeleteBusiness')){const section=$('#bizDeleteConfirm');if(section)section.hidden=true;const input=$('#bizDeleteNameConfirm');if(input)input.value='';const button=$('#bizDeleteBusinessConfirm');if(button)button.disabled=true;return}
+ if(e.target.closest('#bizDeleteBusinessConfirm')){
+  const session=sharedWorkspaceSession,business=session?.state?.activeBusiness,input=$('#bizDeleteNameConfirm');
+  if(!business||business.role!=='owner'||input?.value.trim()!==business.name){toast('יש להזין את שם העסק במדויק כדי לאשר.');return}
+  if(!cloudReady||session.state.conflict){toast('יש להמתין לסנכרון העסק ולפתור כל בעיית סנכרון לפני המחיקה.');return}
+  const button=$('#bizDeleteBusinessConfirm');if(button){button.disabled=true;button.textContent='מוחק…'}
+  try{
+   await session.deleteActiveBusiness();
+   const state=session.state;sharedWorkspaceError=null;cloudReady=true;cloudConflict=state.conflict;cloudRevision=state.revision;cloudStatus=state.activeBusiness?'Synced to company':'No business selected';
+   relationalLedgerLoadGeneration++;relationalAccountingState={status:'idle',userId:window.mtUser?.id,businessId:null,accounts:[],activeAccounts:[],accountByCode:{},journal:[],error:null};
+   if(state.activeBusiness){applySharedWorkspaceSnapshot(state.conflict?(state.pendingSnapshot||state.payload):state.payload);currentModule=active('settings')?'settings':'dashboard';}
+   else{profile=null;data=blank();currentModule='dashboard'}
+   render();toast('העסק נמחק לצמיתות וכל הגישה אליו בענן בוטלה.');
+  }catch(error){
+   if(!session?.state?.activeBusiness){profile=null;data=blank();cloudReady=false;sharedWorkspaceError='יש לרענן כדי לטעון מחדש את סביבת העסק.';render();}
+   else{toast(error.message||'לא ניתן למחוק את העסק. הנתונים נשארו ללא שינוי.');if(button){button.disabled=false;button.textContent='כן, למחוק את העסק'}}
+  }
+  return;
+ }
 
  if(e.target.closest('#bizTeamRefresh')){refreshTeamManagement();return}
  const revokeButton=e.target.closest('[data-biz-revoke-invite]');
