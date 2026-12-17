@@ -16,7 +16,8 @@ test('shared Business Mode renders team controls only when shared workspaces are
 test('team invitation UI exposes role-limited creation, one-time link and token acceptance', () => {
   assert.match(businessMode, /sharedBusinessRole\(\)==='owner'\?\['admin','accountant','bookkeeper','viewer'\]/);
   assert.match(businessMode, /createInvitationUrl\(window\.location\.origin\+window\.location\.pathname,invitation\.token\)/);
-  assert.match(businessMode, /MONEYTRACE עדיין לא שולח הזמנות בדוא״ל/);
+  assert.match(businessMode, /sendInvitationEmail\(invitation\.invitationId\)/);
+  assert.match(businessMode, /ההזמנה נשלחה בדוא״ל/);
   assert.match(businessMode, /acceptInvitation\(token\)/);
   assert.match(businessMode, /get\("mt_invite"\)/);
   assert.match(businessMode, /f.id!=='bizTeamAcceptForm'/);
