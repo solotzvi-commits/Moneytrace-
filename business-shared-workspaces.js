@@ -124,6 +124,12 @@
     const token=requiredId(row.invite_token);
     return {invitationId:requiredId(row.invitation_id),token,expiresAt:row.expires_at||null};
    },
+   async sendInvitationEmail(invitationId){
+    const id=requiredId(invitationId);
+    const result=await client.functions.invoke('send-business-invitation',{body:{invitation_id:id}});
+    if(result?.error){const error=new Error(result.error.message||'Invitation email could not be sent.');error.name='BusinessInvitationEmailError';throw error;}
+    return result?.data||null;
+   },
    async acceptInvitation(token){
     return rpc('mt_accept_business_invitation',{p_invite_token:requiredId(token)});
    },
