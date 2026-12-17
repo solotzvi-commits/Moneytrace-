@@ -181,6 +181,13 @@ $('#backupInput').addEventListener('change',async e=>{
  const client=window.supabase.createClient(window.MONEYTRACE_SUPABASE_URL,window.MONEYTRACE_SUPABASE_PUBLISHABLE_KEY,{
   auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce',storage:window.localStorage,experimental:{passkey:true}}
  });
+ client.auth.onAuthStateChange((event,session)=>{
+  if(session?.provider_token&&sessionStorage.getItem('moneytrace_pending_invitation_email_v1'))sessionStorage.setItem('moneytrace_google_mail_access_token_v1',session.provider_token);
+  if(event==='SIGNED_OUT'){
+   sessionStorage.removeItem('moneytrace_google_mail_access_token_v1');
+   sessionStorage.removeItem('moneytrace_pending_invitation_email_v1');
+  }
+ });
  window.mtSupabase=client;window.mtUser=null;window.mtCloudSyncEnabled=false;
  const logout=$('#authLogout'),submit=$('#authSubmit'),signup=$('#authSignup');
  let pollHandle=null, authInitialized=false, cloudLoadGeneration=0, transactionSync=null;
@@ -381,11 +388,6 @@ $('#backupInput').addEventListener('change',async e=>{
  signup.addEventListener('click',async()=>{if(!email.value.trim()||password.value.length<8){status.textContent='הזן אימייל וסיסמה של לפחות 8 תווים.';return}signup.disabled=true;try{const {data,error}=await client.auth.signUp({email:email.value.trim(),password:password.value,options:{emailRedirectTo:authRedirectUrl()}});if(error)throw error;if(data.session&&data.user)await loadCloud(data.user);else status.textContent='נשלח אליך אימייל לאימות. פתח אותו ואז חזור לאתר והתחבר.'}catch(err){status.textContent='שגיאת הרשמה: '+err.message}finally{signup.disabled=false}});
  logout.addEventListener('click',async()=>{cloudLoadGeneration++;window.mtCloudSyncEnabled=false;if(pollHandle)clearInterval(pollHandle);const {error}=await client.auth.signOut();if(error){status.textContent='שגיאה בהתנתקות: '+error.message;return}transactionSync=null;window.mtPersonalTransactionSync=null;setSignedIn(null);showToast('התנתקת מהחשבון')});
  client.auth.onAuthStateChange((event,session)=>{
-  if(session?.provider_token&&sessionStorage.getItem('moneytrace_pending_invitation_email_v1'))sessionStorage.setItem('moneytrace_google_mail_access_token_v1',session.provider_token);
-  if(event==='SIGNED_OUT'){
-   sessionStorage.removeItem('moneytrace_google_mail_access_token_v1');
-   sessionStorage.removeItem('moneytrace_pending_invitation_email_v1');
-  }
   // Defer follow-up Supabase requests until the auth callback has released its internal lock.
   if(event==='SIGNED_IN'&&session?.user&&window.mtUser?.id!==session.user.id){
    setTimeout(()=>loadCloud(session.user),0);
