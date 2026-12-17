@@ -531,29 +531,43 @@ async function switchSharedBusiness(id){
   }
  }
 }
-async function createSharedBusiness(){
- const session=sharedWorkspaceSession;
- if(!session)return;
- const name=String(prompt('מה שם העסק החדש?')||'').trim();
- if(!name)return;
- if(name.length>160){toast('שם העסק ארוך מדי. אפשר להשתמש בעד 160 תווים.');return}
- const type=profile&&TYPES[profile.type]?profile.type:'other';
- const initialProfile=defaultProfile({name,type,vat:profile?.vat??18});
+async function submitSharedBusinessCreation(values,form){
+ const session=sharedWorkspaceSession,userId=window.mtUser?.id;
+ if(!session||!userId||userId!==sharedWorkspaceUserId){toast('יש להתחבר מחדש לפני יצירת סביבת עסק.');return}
+ const name=String(values.name||'').trim(),type=TYPES[values.type]?values.type:'other',vat=Number(values.vat??profile?.vat??18);
+ if(name.length<1||name.length>160){toast('יש להזין שם עסק באורך של 1 עד 160 תווים.');return}
+ const initialProfile=defaultProfile({name,type,vat:Number.isFinite(vat)?vat:18});
  const snapshot={profile:initialProfile,data:blank()};
+ const submit=form?.querySelector('button[type="submit"]');if(submit)submit.disabled=true;
+ $('#bizSharedBusinessDialog')?.remove();
+ cloudReady=false;cloudStatus='Creating business workspace…';render();
  try{
-  cloudReady=false;cloudStatus='Creating business workspace…';render();
   const result=await session.createBusiness(name,'ILS',snapshot);
-  if(sharedWorkspaceSession!==session||window.mtUser?.id!==sharedWorkspaceUserId)return;
+  if(sharedWorkspaceSession!==session||window.mtUser?.id!==userId)return;
+  if(result.business?.role!=='owner')throw new Error('העסק נוצר אך לא התקבלה הרשאת בעלים. יש לרענן לפני יצירת הזמנות.');
   applySharedWorkspaceSnapshot(session.state.payload);
   cloudRevision=result.revision;cloudReady=true;cloudConflict=false;cloudStatus='Synced to company';
-  sharedWorkspaceError=null;currentModule='dashboard';render();toast('סביבת העסק החדשה נוצרה');
+  sharedWorkspaceError=null;currentModule='dashboard';render();toast('סביבת העסק נוצרה בענן');
  }catch(error){
-  if(sharedWorkspaceSession===session){
+  if(sharedWorkspaceSession===session&&window.mtUser?.id===userId){
    applySharedWorkspaceSnapshot(session.state.payload);
    cloudReady=false;cloudConflict=session.state.conflict;cloudStatus=cloudConflict?'Conflict — unsynced local copy preserved':'Sync paused — local changes preserved';
    render();toast(error.message||'לא ניתן ליצור סביבת עסק חדשה');
   }
- }
+ }finally{if(submit)submit.disabled=false}
+}
+function createSharedBusiness(){
+ const session=sharedWorkspaceSession,root=$('#businessRoot');
+ if(!session||!root)return;
+ $('#bizSharedBusinessDialog')?.remove();
+ const typeOptions=Object.entries(TYPES).map(([key,item])=>'<option value="'+esc(key)+'" '+(profile?.type===key?'selected':'')+'>'+esc(item.name)+'</option>').join('');
+ const dialog=document.createElement('section');
+ dialog.className='business-section';
+ dialog.id='bizSharedBusinessDialog';
+ dialog.innerHTML='<h3>יצירת סביבת עסק בענן</h3><p>העסק יישמר בחשבון שלך ותהיה לך הרשאת בעלים.</p><form id="bizSharedCreateForm" class="business-form"><label>שם העסק<input name="name" required maxlength="160" autocomplete="organization" value="'+esc(profile?.name||'')+'"></label><label>סוג העסק<select name="type">'+typeOptions+'</select></label><label>שיעור מע״מ לצורך הערכה בלבד (%)<input name="vat" type="number" min="0" max="100" value="'+esc(profile?.vat??18)+'"></label><div class="business-actions"><button class="primary" type="submit">יצירת סביבת עסק</button><button class="secondary" type="button" id="bizCancelCreateWorkspace">ביטול</button></div></form>';
+ root.prepend(dialog);
+ dialog.scrollIntoView({behavior:'smooth',block:'center'});
+ dialog.querySelector('[name="name"]')?.focus();
 }
 async function retryCloudSync(){cloudStatus='Connecting to cloud…';render();await hydrateCloud();render()}
 async function keepLocalVersion(){
@@ -932,7 +946,7 @@ document.addEventListener('submit',async e=>{const f=e.target;
   finally{if(submit)submit.disabled=false}
   return;
  }
-if(sharedViewer()&&f.id!=='bizAsk'){if(f.id!=='bizTeamAcceptForm'){e.preventDefault();toast('לחשבון הזה יש הרשאת צפייה בלבד.');return}}if(f.id==='bizSetup'){e.preventDefault();const old=profile;profile=defaultProfile(Object.fromEntries(new FormData(f)));if(old&&old.type===profile.type)profile.modules=old.modules;save();render();toast('סביבת העסק נשמרה');return}if(!profile)return;
+if(sharedViewer()&&f.id!=='bizAsk'){if(f.id!=='bizTeamAcceptForm'){e.preventDefault();toast('לחשבון הזה יש הרשאת צפייה בלבד.');return}}if(f.id==='bizSharedCreateForm'){e.preventDefault();await submitSharedBusinessCreation(Object.fromEntries(new FormData(f)),f);return}if(f.id==='bizSetup'){e.preventDefault();const values=Object.fromEntries(new FormData(f));if(sharedWorkspaceModeActive&&sharedWorkspaceSession){await submitSharedBusinessCreation(values,f);return}const old=profile;profile=defaultProfile(values);if(old&&old.type===profile.type)profile.modules=old.modules;save();render();toast('סביבת העסק נשמרה');return}if(!profile)return;
 if(f.id==='bizJournal'){e.preventDefault();if(['importing','finalizing'].includes(data.accountingLegacyImport?.status)||data.accountingLegacyImport?.status==='completed'&&!legacyAccountingImportCloudAcknowledged){toast('יש להשלים את ייבוא היומן הקיים לפני רישום פקודה חדשה.');return}const submitButton=f.querySelector('button[type="submit"]');if(submitButton?.disabled)return;if(submitButton)submitButton.disabled=true;try{
  const v=Object.fromEntries(new FormData(f)),amount=Number(v.amount);
  const entry={date:v.date,memo:String(v.memo||'').trim(),createdAt:new Date().toISOString(),lines:[{account:v.debitAccount,debit:amount,credit:0},{account:v.creditAccount,debit:0,credit:amount}]};
@@ -999,7 +1013,7 @@ document.addEventListener('click',async e=>{
   sharedWorkspaceSession.revokeInvitation(revokeButton.dataset.bizRevokeInvite).then(()=>{toast('ההזמנה בוטלה.');refreshTeamManagement()}).catch(error=>{revokeButton.disabled=false;toast(error.message||'לא ניתן לבטל את ההזמנה')});
   return;
  }
- if(e.target.closest('#bizCreateWorkspace')){createSharedBusiness();return}
+ if(e.target.closest('#bizCreateWorkspace')){createSharedBusiness();return}if(e.target.closest('#bizCancelCreateWorkspace')){$('#bizSharedBusinessDialog')?.remove();return}
  if(sharedViewer()&&e.target.closest('#bizStartLegacyImport,#bizRetryLegacyImport,#bizFinalizeLegacyImport,#bizRetryLedger,#bizRefreshLedger,#bizRetryAccountingQueue,#bizKeepLocalVersion')){toast('לחשבון הזה יש הרשאת צפייה בלבד.');return}
  if(e.target.closest('#bizStartLegacyImport')){try{startLegacyAccountingImport()}catch(error){toast(error.message||'לא ניתן להתחיל ייבוא')}return}
  if(e.target.closest('#bizRetryLegacyImport')){retryLegacyAccountingImport();toast('נשלח ניסיון סנכרון מחדש לרשומות הממתינות.');return}
