@@ -358,9 +358,9 @@ $('#backupInput').addEventListener('change',async e=>{
   return true;
  }
  function authRedirectUrl(){
-  const url=new URL(window.location.href);
-  url.search=url.searchParams.has('mt_invite')?'?mt_invite='+encodeURIComponent(url.searchParams.get('mt_invite')):'';
-  url.hash='';
+  const url=new URL('https://solotzvi-commits.github.io/Moneytrace-/');
+  const inviteToken=new URLSearchParams(window.location.search).get('mt_invite')||'';
+  if(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(inviteToken))url.searchParams.set('mt_invite',inviteToken);
   return url.toString();
  }
  function authMessage(error,action){
@@ -410,7 +410,7 @@ $('#backupInput').addEventListener('change',async e=>{
   // Waiting on getSession() ensures the callback has completed before cloud loading.
   const callbackError=new URLSearchParams(location.search).get('error_description')||new URLSearchParams(location.search).get('error');
   if(callbackError){
-   window.history.replaceState({},document.title,authRedirectUrl().replace(window.location.origin,'')+location.hash);
+   window.history.replaceState({},document.title,location.pathname+location.hash);
    authInitialized=true;setSignedIn(null);
    gateStatus.textContent='Google sign-in failed: '+callbackError;return;
   }
