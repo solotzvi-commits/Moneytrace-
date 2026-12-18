@@ -37,9 +37,9 @@ $('#quickAdd').onclick=openModal;$('#addTransaction').onclick=openModal;$('#clos
 document.addEventListener('click',e=>{const b=e.target.closest('.delete-row');if(b){const id=b.dataset.id;transactions=transactions.filter(x=>String(x.id)!==id);save();render();showToast('התנועה נמחקה')}});
 ['searchTransactions','typeFilter','categoryFilter'].forEach(id=>$('#'+id).addEventListener('input',()=>{$('#transactionRows').innerHTML=filtered().map(x=>rowHtml(x,true)).join('');$('#emptyTransactions').classList.toggle('hidden',filtered().length>0)}));
 $('#savingAmount').addEventListener('input',calcSaving);$('#savingPercent').addEventListener('input',calcSaving);function calcSaving(){const a=Number($('#savingAmount').value)||0,p=Number($('#savingPercent').value)||0;$('#savingPercentLabel').textContent=p+'%';$('#savingResult').textContent=money(a*p/100*12)}
-$('#csvInput').addEventListener('change',async e=>{if(!requireAuthenticatedAccess()){e.target.value='';return}const file=e.target.files[0];if(!file)return;try{const text=await file.text();const rows=parseCSV(text);if(!rows.length)throw Error(rows.invalidDateCount?`לא יובאו תנועות: נמצאו ${rows.invalidDateCount} תאריכים לא תקינים.`:'לא נמצאו שורות תקינות');showImportReview(rows,'CSV',rows.invalidDateCount||0)}catch(err){showToast(err.message||'שגיאה בקריאת הקובץ')}e.target.value=''});$('#connectCsv').onclick=()=>{if(requireAuthenticatedAccess())$('#csvInput').click()};
+$('#csvInput').addEventListener('change',async e=>{if(!requireAuthenticatedAccess()){e.target.value='';return}const file=e.target.files[0];if(!file)return;try{const result=window.MoneytraceStatementImport.parseCsvStatement(await file.arrayBuffer(),{existingTransactions:transactions,categories:cats,createId:newTransactionId});const rows=result.transactions;rows.skipped=result.skipped;rows.invalidDateCount=result.invalidDateCount;if(!rows.length)throw Error(rows.invalidDateCount?`לא יובאו תנועות: נמצאו ${rows.invalidDateCount} תאריכים לא תקינים.`:'לא נמצאו שורות תקינות');showImportReview(rows,'CSV',rows.invalidDateCount||0)}catch(err){showToast(err.message||'שגיאה בקריאת הקובץ')}e.target.value=''});$('#connectCsv').onclick=()=>{if(requireAuthenticatedAccess())$('#csvInput').click()};
 
-function parseCSV(text){const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(x=>x.trim());if(lines.length<2)throw Error('הקובץ ריק או חסרות בו שורות');const delim=(lines[0].match(/;/g)||[]).length>(lines[0].match(/,/g)||[]).length?';':',';const parseLine=line=>{const out=[];let cur='',quoted=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'&&line[i+1]==='"'&&quoted){cur+='"';i++}else if(c==='"')quoted=!quoted;else if(c===delim&&!quoted){out.push(cur.trim());cur=''}else cur+=c}out.push(cur.trim());return out};const heads=parseLine(lines[0]).map(x=>x.toLowerCase());const find=names=>heads.findIndex(h=>names.some(n=>h.includes(n)));const iDesc=find(['תיאור','שם בית עסק','בית עסק','description','merchant','details','name']);const iDate=find(['תאריך','date','תאריך עסקה']);const iAmount=find(['סכום','amount','חיוב','זכות']);const iType=find(['סוג','type','debit/credit']);const iCat=find(['קטגוריה','category']);if(iDesc<0||iDate<0||iAmount<0)throw Error('נדרשות עמודות תיאור, תאריך וסכום (אפשר גם באנגלית)');let invalidDateCount=0;const rows=lines.slice(1).map(line=>{const c=parseLine(line),raw=(c[iAmount]||'').replace(/[₪,\s]/g,''),amount=Number(raw);if(!Number.isFinite(amount)||!c[iDesc]||!c[iDate])return null;const date=parseDate(c[iDate]);if(!date){invalidDateCount++;return null}const type=(c[iType]||'').toLowerCase(),isIncome=/הכנסה|זכות|credit|income/.test(type)||amount<0,desc=c[iDesc];return{id:newTransactionId(),description:desc,category:iCat>=0&&c[iCat]?c[iCat]:guessCategory(desc),date,type:isIncome?'income':'expense',amount:Math.abs(amount)}}).filter(Boolean);rows.invalidDateCount=invalidDateCount;return rows}
+function parseCSV(text){const result=window.MoneytraceStatementImport.parseCsvStatement(text,{existingTransactions:transactions,categories:cats,createId:newTransactionId});const rows=result.transactions;rows.skipped=result.skipped;rows.invalidDateCount=result.invalidDateCount;return rows}
 
 function showImportReview(rows,source,invalidDateCount){
  if(!requireAuthenticatedAccess())return;
@@ -56,7 +56,8 @@ function showImportReview(rows,source,invalidDateCount){
  const updateButton=()=>{const count=selected.filter(item=>item.checked).length;apply.textContent=selectedCountText(count);apply.disabled=count===0;};
  const duplicateText=review.duplicateCount===1?(english?'1 possible duplicate':'חשד אחד לכפילות'):(english?(review.duplicateCount+' possible duplicates'):(review.duplicateCount+' חשדות לכפילות'));
  const newText=english?(review.newCount+' new'):(review.newCount+' חדשות');
- summary.textContent=(english?'Found ':'נמצאו ')+review.totalCount+(english?' transactions: ':' תנועות: ')+newText+', '+duplicateText+'. '+(english?'Possible duplicates are unchecked by default.':'תנועות החשודות ככפולות אינן מסומנות כברירת מחדל.')+(invalidDateCount?(english?' Skipped invalid dates: '+invalidDateCount+'.':' דולגו '+invalidDateCount+' שורות עם תאריך לא תקין.'):'');
+ const skipped=rows.skipped||{};const skippedParts=[];if(invalidDateCount)skippedParts.push(english?invalidDateCount+' invalid dates':invalidDateCount+' תאריכים לא תקינים');if(skipped.invalidAmount)skippedParts.push(english?skipped.invalidAmount+' invalid amounts':skipped.invalidAmount+' סכומים לא תקינים');if(skipped.footer)skippedParts.push(english?skipped.footer+' total/footer rows':skipped.footer+' שורות סיכום');
+ summary.textContent=(english?'Found ':'נמצאו ')+review.totalCount+(english?' transactions: ':' תנועות: ')+newText+', '+duplicateText+'. '+(english?'Possible duplicates are unchecked by default.':'תנועות החשודות ככפולות אינן מסומנות כברירת מחדל.')+(skippedParts.length?(english?' Skipped: ':' דולגו: ')+skippedParts.join(', ')+'.':'');
  $('#importReviewTitle').textContent=english?('Review '+source+' import'):'בדיקת ייבוא '+source;
  review.items.forEach(item=>{
   const row=document.createElement('div');row.className='import-review-row'+(item.isDuplicate?' is-duplicate':'');
@@ -89,7 +90,7 @@ function showImportReview(rows,source,invalidDateCount){
 }
 
 function parseDate(s){return window.MoneytraceDates.parseImportedDate(s)}
-function guessCategory(s){const x=s.toLowerCase();if(/netflix|spotify|disney|apple|youtube|מנוי/.test(x))return'מנויים';if(/דלק|פז|סונול|yellow|רב קו/.test(x))return'תחבורה';if(/שופרסל|רמי לוי|ויקטורי|סופר|מכולת/.test(x))return'אוכל';if(/מסעד|קפה|wolt|תן ביס/.test(x))return'בילויים';return'אחר'}
+function guessCategory(s){return window.MoneytraceStatementImport.guessCategory(s,{existingTransactions:transactions,categories:cats})}
 
 /* PDF statement import: text is extracted locally in the browser, not uploaded. */
 $('#pdfInput')?.addEventListener('change',async e=>{
@@ -97,32 +98,18 @@ $('#pdfInput')?.addEventListener('change',async e=>{
  const file=e.target.files[0];if(!file)return;
  try{
   if(!window.pdfjsLib){if(!window.mtLoadPdf)throw new Error('רכיב קריאת PDF אינו זמין.');await window.mtLoadPdf();}
-  const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;let lines=[];
+  const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;const items=[];
   for(let p=1;p<=pdf.numPages;p++){
    const page=await pdf.getPage(p),content=await page.getTextContent();
-   const items=content.items.filter(x=>x.str&&x.str.trim()).map(x=>({s:x.str.trim(),y:Math.round(x.transform[5])}));
-   const groups=new Map();items.forEach(x=>{const k=x.y;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x.s)});
-   [...groups.entries()].sort((a,b)=>b[0]-a[0]).forEach(([,parts])=>lines.push(parts.join(' ')));
+   content.items.filter(x=>x.str&&x.str.trim()).forEach(x=>items.push({str:x.str.trim(),x:x.transform[4],y:x.transform[5],width:x.width||0,page:p}));
   }
-  const parsed=parseBankPdfLines(lines);
+  const result=window.MoneytraceStatementImport.parsePdfItems(items,{existingTransactions:transactions,categories:cats,createId:newTransactionId});
+  const parsed=result.transactions;parsed.skipped=result.skipped;parsed.invalidDateCount=result.invalidDateCount;
   if(!parsed.length)throw new Error('לא זוהו תנועות בקובץ. ייתכן שזה PDF סרוק או פורמט שונה. אפשר לנסות CSV.');
-  showImportReview(parsed,'PDF',0);
+  showImportReview(parsed,'PDF',parsed.invalidDateCount||0);
  }catch(err){showToast(err.message||'לא ניתן לקרוא את קובץ ה-PDF')}finally{e.target.value=''}
 });
-function parseBankPdfLines(lines){
- const out=[];
- for(const line of lines){
-  const dm=line.match(/(?:^|\s)(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})(?:\s|$)/);if(!dm)continue;
-  let [,d,m,y]=dm;if(y.length===2)y='20'+y;const date=parseDate(d+'/'+m+'/'+y);if(!date)continue;
-  const tail=line.replace(dm[0],' ').trim(),amounts=[...tail.matchAll(/-?\d{1,3}(?:,\d{3})*(?:\.\d{2})/g)];if(!amounts.length)continue;
-  const last=amounts[amounts.length-1],amount=Math.abs(Number(last[0].replace(/,/g,'')));if(!Number.isFinite(amount)||amount<=0)continue;
-  const description=tail.replace(last[0],' ').replace(/\s+/g,' ').trim();if(description.length<2)continue;
- 
-  const isIncome=/זיכוי|הפקדה|משכורת|העברה נכנסת/i.test(description);
-  out.push({id:newTransactionId(),description:description.slice(0,100),category:guessCategory(description),date,type:isIncome?'income':'expense',amount});
- }
- return out;
-}
+function parseBankPdfLines(lines){const result=window.MoneytraceStatementImport.parsePdfLines(lines,{existingTransactions:transactions,categories:cats,createId:newTransactionId});const rows=result.transactions;rows.skipped=result.skipped;rows.invalidDateCount=result.invalidDateCount;return rows}
 
 $('#downloadCsv').onclick=()=>{const rows=[['תיאור','קטגוריה','תאריך','סוג','סכום'],...transactions.map(t=>[t.description,t.category,t.date,t.type,t.amount])];const csv=window.MoneytraceCsv.encode(rows);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='moneytrace-transactions.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('#providerInfo').onclick=()=>showToast('שלב הבא: בדיקת ספק Open Banking מורשה והסכם אינטגרציה');
