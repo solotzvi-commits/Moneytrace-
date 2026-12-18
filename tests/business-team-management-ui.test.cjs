@@ -51,3 +51,14 @@ test('invitation adapter validates token UUID and does not expose tokens in invi
   await assert.rejects(api.acceptInvitation('not-a-token'), /valid business or invitation ID/);
   assert.equal(calls.at(-1).name, 'mt_accept_business_invitation');
 });
+
+test('member management controls are role-gated and delegate to the session API', () => {
+  assert.match(businessMode, /function canManageTeamMember\(actorRole,member,actorId\)/);
+  assert.match(businessMode, /member\.role==='owner'\|\|String\(member\.userId\)===String\(actorId\|\|''\)/);
+  assert.match(businessMode, /actorRole==='admin'&&member\.role!=='admin'/);
+  assert.match(businessMode, /data-biz-remove-member/);
+  assert.match(businessMode, /data-biz-member-role/);
+  assert.match(businessMode, /sharedWorkspaceSession\.removeMember\(/);
+  assert.match(businessMode, /sharedWorkspaceSession\.setMemberRole\(/);
+  assert.match(businessMode, /הסרה מהעסק/);
+});

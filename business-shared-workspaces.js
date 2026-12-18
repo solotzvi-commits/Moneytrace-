@@ -137,6 +137,20 @@
    },
    async revokeInvitation(invitationId){
     return rpc('mt_revoke_business_invitation',{p_invitation_id:requiredId(invitationId)});
+   },
+   async removeMember(businessId,userId){
+    return rpc('mt_remove_business_member',{
+     p_business_id:requiredId(businessId),
+     p_user_id:requiredId(userId)
+    });
+   },
+   async setMemberRole(businessId,userId,role){
+    if(!ROLES.has(role)||role==='owner')throw new TypeError('A valid non-owner role is required.');
+    return rpc('mt_set_business_member_role',{
+     p_business_id:requiredId(businessId),
+     p_user_id:requiredId(userId),
+     p_role:role
+    });
    }
   });
  }
