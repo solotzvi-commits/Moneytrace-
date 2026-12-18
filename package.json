@@ -11,12 +11,15 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@capacitor/core": "^7.4.3"
+    "@capacitor/core": "^8.7.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "^7.4.3",
-    "@capacitor/android": "^7.4.3",
-    "@capacitor/ios": "^7.4.3",
-    "@capacitor/assets": "^3.0.5"
+    "@capacitor/cli": "^8.7.1",
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/ios": "^8.7.1",
+    "@capacitor/assets": "^4.0.0"
+  },
+  "engines": {
+    "node": ">=22.0.0"
   }
 }

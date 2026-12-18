@@ -43,7 +43,7 @@ python3 -m http.server 8080
 
 ## מעטפת Android/iOS
 
-נוספו `capacitor.config.json` ו־`package.json` להכנת מעטפת Capacitor. יש לפעול לפי `APP_STORE_RELEASE_GUIDE_HE.md` ו־`MOBILE_PUBLISH_FROM_PHONE_HE.md`.
+נוספו `capacitor.config.json`, `package.json` ו־`package-lock.json` להכנת מעטפת Capacitor 8 (נדרש Node.js 22 ומעלה; התקנה עם `npm ci`). יש לפעול לפי `APP_STORE_RELEASE_GUIDE_HE.md` ו־`MOBILE_PUBLISH_FROM_PHONE_HE.md`.
 
 ## בדיקות אוטומטיות
 
