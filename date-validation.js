@@ -13,11 +13,14 @@
   return date.getUTCFullYear()===year&&date.getUTCMonth()===month-1&&date.getUTCDate()===day;
  }
  function parseImportedDate(value){
-  const text=String(value??'').trim();
+  // Accept an optional trailing time (statement cells often carry one) and
+  // 2-digit years (31/12/26 -> 2026-12-31); calendar validity stays strict.
+  const text=String(value??'').trim().replace(/[ T]\d{1,2}:\d{2}(?::\d{2})?$/,'');
   if(isValidIsoDate(text))return text;
-  let match=text.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+  let match=text.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})$/);
   if(match){
-   const iso=`${match[3]}-${match[2].padStart(2,'0')}-${match[1].padStart(2,'0')}`;
+   const year=match[3].length===2?'20'+match[3]:match[3];
+   const iso=`${year}-${match[2].padStart(2,'0')}-${match[1].padStart(2,'0')}`;
    return isValidIsoDate(iso)?iso:null;
   }
   match=text.match(/^(\d{4})[./-](\d{1,2})[./-](\d{1,2})$/);
