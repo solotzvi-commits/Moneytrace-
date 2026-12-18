@@ -44,7 +44,7 @@ test('member and invitation lists never surface invitation bearer tokens',async(
  const api=shared.create(memberMock.client);
  assert.equal((await api.listMembers(BUSINESS_A))[0].role,'bookkeeper');
  const invitations=await api.listInvitations(BUSINESS_A);
- assert.deepEqual(invitations,[{invitationId:INVITE,email:'new@example.com',role:'viewer',createdAt:null,expiresAt:'2026-01-08',acceptedAt:null,revokedAt:null}]);
+ assert.deepEqual(invitations,[{invitationId:INVITE,email:'new@example.com',role:'viewer',createdAt:null,expiresAt:'2026-01-08',acceptedAt:null,revokedAt:null,emailSentCount:0,lastEmailSentAt:null}]);
  assert.equal('token' in invitations[0],false);
 });
 
@@ -125,4 +125,28 @@ test('member removal and role change call the member management RPCs',async()=>{
  await assert.rejects(api.setMemberRole(BUSINESS_A,BUSINESS_B,'owner'),/non-owner role/);
  await assert.rejects(api.removeMember(BUSINESS_A,'not-a-uuid'),/valid business or invitation ID/);
  assert.equal(mock.calls.length,2);
+});
+
+test('invitation email rate limiting surfaces code and retry delay from the function response',async()=>{
+ const client={rpc:async()=>({data:null}),functions:{invoke:async()=>({data:null,error:{
+  message:'Edge Function returned a non-2xx status code',
+  context:{clone:()=>({json:async()=>({error:'Too many invitation emails were sent. Please try again later.',code:'invitation_rate_limited',retry_after_seconds:3600,sends_remaining:0})})}
+ }})}};
+ await assert.rejects(shared.create(client).sendInvitationEmail(INVITE,'google-token'),error=>{
+  assert.equal(error.name,'BusinessInvitationEmailError');
+  assert.equal(error.code,'invitation_rate_limited');
+  assert.equal(error.retryAfterSeconds,3600);
+  assert.match(error.message,/Too many invitation emails/);
+  return true;
+ });
+});
+
+test('invitation email send passes the Google token header and returns the result',async()=>{
+ let seen=null;
+ const client={rpc:async()=>({data:null}),functions:{invoke:async(name,options)=>{seen={name,options};return {data:{sent:true},error:null}}}};
+ const result=await shared.create(client).sendInvitationEmail(INVITE,'google-token');
+ assert.deepEqual(result,{sent:true});
+ assert.equal(seen.name,'send-business-invitation');
+ assert.deepEqual(seen.options.body,{invitation_id:INVITE});
+ assert.equal(seen.options.headers['x-google-access-token'],'google-token');
 });
