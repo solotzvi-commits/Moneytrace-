@@ -1,7 +1,7 @@
 -- Invitation email send rate limiting and sent-tracking (review finding S4).
 --
 -- Depends on 20261130200000_shared_business_workspaces.sql (invitations,
--- membership) and 20261217120000_business_invitation_email.sql (the
+-- membership) and 20261217131235_business_invitation_email.sql (the
 -- edge-function delivery RPC). Like those migrations, this file must not be
 -- applied to the hosted project until the live schema and migration history
 -- have been reconciled (review item S1). The change is additive: new columns
