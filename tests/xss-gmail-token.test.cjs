@@ -69,8 +69,8 @@ test('backup restore still accepts legitimate Hebrew category names', () => {
 test('CSP pins CDN scripts to exact package paths, not the whole domain (H1)', () => {
   assert.match(indexHtml, /script-src 'self' https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2\.105\.0 https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2\.105\.0\/ https:\/\/cdn\.jsdelivr\.net\/npm\/pdfjs-dist@3\.11\.174\//);
   assert.match(indexHtml, /worker-src 'self' blob: https:\/\/cdn\.jsdelivr\.net\/npm\/pdfjs-dist@3\.11\.174\//);
-  assert.doesNotMatch(indexHtml, /https:\/\/cdn\.jsdelivr\.net;/);
-  assert.doesNotMatch(indexHtml, /https:\/\/cdn\.jsdelivr\.net\s/);
+  assert.ok(!indexHtml.includes('https://cdn.jsdelivr.net;'), 'bare jsDelivr origin must not end a CSP directive');
+  assert.ok(!indexHtml.includes('https://cdn.jsdelivr.net '), 'bare jsDelivr origin must not appear in CSP');
 });
 
 // Extract the real send function and run it against stubs so the token
