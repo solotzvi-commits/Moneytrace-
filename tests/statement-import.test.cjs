@@ -205,7 +205,7 @@ test('app wiring uses the statement import module and keeps PDF.js lazy',()=>{
  assert.match(app,/MoneytraceStatementImport\.parseCsvStatement/);
  assert.match(app,/MoneytraceStatementImport\.parsePdfItems/);
  assert.match(app,/arrayBuffer\(\)/);
- assert.match(index,/<script src="statement-import\.js"><\/script>\s*<script src="app\.js"><\/script>/);
+ assert.match(index,/<script src="statement-import\.js"><\/script>\s*<script src="device-data-wipe\.js"><\/script>\s*<script src="app\.js"><\/script>/);
  assert.match(worker,/'\.\/statement-import\.js'/);
  assert.match(app,/mtLoadPdf/);
 });

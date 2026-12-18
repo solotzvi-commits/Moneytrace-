@@ -176,9 +176,9 @@ $('#backupInput').addEventListener('change',async e=>{
   }
  });
  window.mtSupabase=client;window.mtUser=null;window.mtCloudSyncEnabled=false;
- const logout=$('#authLogout'),submit=$('#authSubmit'),signup=$('#authSignup');
+ const logout=$('#authLogout'),logoutClearDevice=$('#authLogoutClearDevice'),submit=$('#authSubmit'),signup=$('#authSignup');
  let pollHandle=null, authInitialized=false, cloudLoadGeneration=0, transactionSync=null;
- function setSignedIn(user){window.mtUser=user;window.mtCloudSyncEnabled=false;window.dispatchEvent(new Event("mt:user-ready"));const logged=!!user;status.textContent=logged?'מחובר לחשבון. טוען נתונים…':'עדיין לא מחובר לחשבון ענן.';email.disabled=logged;password.disabled=logged;submit.classList.toggle('hidden',logged);signup.classList.toggle('hidden',logged);logout.classList.toggle('hidden',!logged);if(!logged)showGate('התחבר או צור חשבון כדי להיכנס ל־MONEYTRACE.');}
+ function setSignedIn(user){window.mtUser=user;window.mtCloudSyncEnabled=false;window.dispatchEvent(new Event("mt:user-ready"));const logged=!!user;status.textContent=logged?'מחובר לחשבון. טוען נתונים…':'עדיין לא מחובר לחשבון ענן.';email.disabled=logged;password.disabled=logged;submit.classList.toggle('hidden',logged);signup.classList.toggle('hidden',logged);logout.classList.toggle('hidden',!logged);logoutClearDevice?.classList.toggle('hidden',!logged);if(!logged)showGate('התחבר או צור חשבון כדי להיכנס ל־MONEYTRACE.');}
  function cacheCurrent(){localStorage.setItem(KEY,JSON.stringify(transactions));isDemo=false;render()}
  const preferenceKeys=['moneytrace_budgets_v1','moneytrace_goals_v1','moneytrace_savings_pool_v1','moneytrace_savings_ledger_v1','moneytrace_savings_destination_v1','moneytrace_last_processed_week_v1','mt_month_limit','mt_bank_balance','mt_challenge_goal'];
  let settingsSyncTimer=null,applyingRemoteSettings=false,settingsSyncing=false;
@@ -374,6 +374,49 @@ $('#backupInput').addEventListener('change',async e=>{
  form.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;try{const {data,error}=await client.auth.signInWithPassword({email:email.value.trim(),password:password.value});if(error)throw error;if(data.user)await loadCloud(data.user)}catch(err){status.textContent='שגיאת התחברות: '+err.message}finally{submit.disabled=false}});
  signup.addEventListener('click',async()=>{if(!email.value.trim()||password.value.length<8){status.textContent='הזן אימייל וסיסמה של לפחות 8 תווים.';return}signup.disabled=true;try{const {data,error}=await client.auth.signUp({email:email.value.trim(),password:password.value,options:{emailRedirectTo:authRedirectUrl()}});if(error)throw error;if(data.session&&data.user)await loadCloud(data.user);else status.textContent='נשלח אליך אימייל לאימות. פתח אותו ואז חזור לאתר והתחבר.'}catch(err){status.textContent='שגיאת הרשמה: '+err.message}finally{signup.disabled=false}});
  logout.addEventListener('click',async()=>{cloudLoadGeneration++;window.mtCloudSyncEnabled=false;if(pollHandle)clearInterval(pollHandle);const {error}=await client.auth.signOut();if(error){status.textContent='שגיאה בהתנתקות: '+error.message;return}transactionSync=null;window.mtPersonalTransactionSync=null;setSignedIn(null);showToast('התנתקת מהחשבון')});
+ /* H3: separate "sign out and clear this device". Normal logout above keeps
+    the local cache; this erases the local copy only. Account/cloud data is
+    untouched, so signing in on any device downloads everything again. */
+ logoutClearDevice?.addEventListener('click',async()=>{
+  const api=window.MoneytraceDeviceWipe;
+  if(!api){status.textContent='רכיב מחיקת הנתונים מהמכשיר אינו זמין כרגע.';return}
+  if(logoutClearDevice.disabled)return;
+  logoutClearDevice.disabled=true;
+  try{
+   /* Best-effort flush first so the unsynced warning is rarely needed.
+      Business pending state has no flush API here; it is detected below. */
+   if(transactionSync?.hasPending())await syncAll().catch(()=>{});
+   await syncFinancialSettings().catch(()=>{});
+   const hasPending=api.detectPendingKeys(localStorage).length>0||Boolean(transactionSync?.hasPending());
+   if(!confirm(api.confirmationText(hasPending)))return;
+   const wasSyncEnabled=window.mtCloudSyncEnabled;
+   cloudLoadGeneration++;window.mtCloudSyncEnabled=false;
+   if(pollHandle){clearInterval(pollHandle);pollHandle=null;}
+   if(settingsSyncTimer){clearTimeout(settingsSyncTimer);settingsSyncTimer=null;}
+   /* Local-scope sign-out (already used by passkey lock): clears this
+      device's session without revoking other devices, works offline. */
+   const {error}=await client.auth.signOut({scope:'local'});
+   if(error){
+    const {data}=await client.auth.getSession().catch(()=>({data:{session:null}}));
+    if(data?.session?.user){
+     window.mtCloudSyncEnabled=wasSyncEnabled;
+     status.textContent='שגיאה בהתנתקות: '+error.message;
+     return;
+    }
+    /* Session is gone despite the error; completing the local wipe is safe. */
+   }
+   await api.wipeDeviceData({localStorage,sessionStorage,caches:window.caches,indexedDB:window.indexedDB});
+   transactions=[];transactionSync=null;window.mtPersonalTransactionSync=null;
+   window.mtLockedUserId=null;window.mtLoadingUser=null;window.mtUser=null;
+   /* Reload into a clean signed-out state; language preference is kept,
+      and nothing re-creates wiped keys before user sign-in. */
+   location.reload();
+  }catch(error){
+   status.textContent='לא ניתן להשלים את ההתנתקות ומחיקת הנתונים מהמכשיר: '+(error?.message||error);
+  }finally{
+   logoutClearDevice.disabled=false;
+  }
+ });
  client.auth.onAuthStateChange((event,session)=>{
   // Defer follow-up Supabase requests until the auth callback has released its internal lock.
   if(event==='SIGNED_IN'&&session?.user&&window.mtUser?.id!==session.user.id){
