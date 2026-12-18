@@ -6,13 +6,13 @@
 **עדיין לא מוכן לפרסום ציבורי בחנויות:** אין שרת משתמשים, סנכרון בין מכשירים, חיבור Open Banking חי, גיבוי, מערכת הסכמה/ביטול הסכמה, בדיקות אבטחה חיצוניות או מדיניות פרטיות מאושרת.
 
 ## דרישות פיתוח
-- Node.js LTS ו-npm
-- Android: Android Studio, Android SDK ו-JDK תואם
-- iOS: מחשב Mac עם Xcode עדכני וחשבון Apple Developer להפצה
+- Node.js 22 ומעלה ו-npm (דרישת Capacitor 8; החבילות מקובעות ב־`package-lock.json`)
+- Android: Android Studio Otter (2025.2.1) ומעלה, Android SDK ו-JDK 21 (Capacitor 8: minSdk 24, compile/target SDK 36)
+- iOS: מחשב Mac עם Xcode 26 ומעלה (Capacitor 8: יעד פריסה iOS 15.0, פרויקטי iOS חדשים נוצרים ב־Swift Package Manager) וחשבון Apple Developer להפצה
 
 ## התקנה ובניית פרויקטים מקומיים
 1. פתח טרמינל בתיקיית הפרויקט.
-2. הרץ `npm install`.
+2. הרץ `npm ci` להתקנה מדויקת לפי `package-lock.json` (Capacitor 8.7.1).
 3. הרץ `npx cap add android` כדי ליצור פרויקט Android.
 4. הרץ `npx cap add ios` על Mac כדי ליצור פרויקט iOS.
 5. הרץ `npx cap sync`.
