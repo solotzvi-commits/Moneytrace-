@@ -109,7 +109,9 @@
      createdAt:row.created_at||null,
      expiresAt:row.expires_at||null,
      acceptedAt:row.accepted_at||null,
-     revokedAt:row.revoked_at||null
+     revokedAt:row.revoked_at||null,
+     emailSentCount:Number(row.email_sent_count)||0,
+     lastEmailSentAt:row.last_email_sent_at||null
     }));
    },
    async createInvitation(businessId,email,role){
@@ -129,7 +131,17 @@
     const token=String(googleAccessToken||'').trim();
     if(!token)throw new TypeError('Google email authorization is required.');
     const result=await client.functions.invoke('send-business-invitation',{body:{invitation_id:id},headers:{'x-google-access-token':token}});
-    if(result?.error){const error=new Error(result.error.message||'Invitation email could not be sent.');error.name='BusinessInvitationEmailError';throw error;}
+    if(result?.error){
+     // functions.invoke wraps non-2xx responses; the JSON body (including
+     // the rate-limit code and retry delay) is on error.context.
+     let payload=null;
+     try{payload=await result.error.context?.clone?.().json()}catch{payload=null}
+     const error=new Error(payload?.error||result.error.message||'Invitation email could not be sent.');
+     error.name='BusinessInvitationEmailError';
+     if(payload?.code){error.code=payload.code;}
+     if(Number(payload?.retry_after_seconds)>0)error.retryAfterSeconds=Number(payload.retry_after_seconds);
+     throw error;
+    }
     return result?.data||null;
    },
    async acceptInvitation(token){

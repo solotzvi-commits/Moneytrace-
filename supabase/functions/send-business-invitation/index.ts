@@ -14,10 +14,15 @@ const corsHeadersFor = (origin: string | null) => ({
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Vary': 'Origin',
 })
-const json = (body: Record<string, unknown>, status = 200, origin: string | null = null) =>
+const json = (
+  body: Record<string, unknown>,
+  status = 200,
+  origin: string | null = null,
+  extraHeaders: Record<string, string> = {},
+) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeadersFor(origin), 'Content-Type': 'application/json' },
+    headers: { ...corsHeadersFor(origin), 'Content-Type': 'application/json', ...extraHeaders },
   })
 const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -74,6 +79,32 @@ Deno.serve(async (request: Request) => {
   const googleUser = await googleResponse.json()
   if (String(googleUser.email || '').toLowerCase() !== APP_SENDER_EMAIL || googleUser.verified_email !== true) {
     return json({ error: `Connect the Google account ${APP_SENDER_EMAIL} to send this invitation.` }, 403, origin)
+  }
+
+  // Rate limit (S4): atomically claim a send slot before touching Gmail.
+  // Claiming after Google sender verification means a bad/expired Google
+  // token does not burn quota; a claimed attempt counts even if Gmail then
+  // fails, so the limit cannot be bypassed by forcing send failures.
+  const { data: claimRows, error: claimError } = await supabase
+    .rpc('mt_claim_business_invitation_email_send', { p_invitation_id: body.invitation_id })
+  if (claimError) {
+    console.error('Invitation send claim failed', claimError.code)
+    return json({ error: 'This invitation is no longer available or you cannot send it.' }, 403, origin)
+  }
+  const claim = Array.isArray(claimRows) ? claimRows[0] : claimRows
+  if (!claim?.claimed) {
+    const retryAfter = Math.max(1, Number(claim?.retry_after_seconds) || 60)
+    return json(
+      {
+        error: 'Too many invitation emails were sent. Please try again later.',
+        code: 'invitation_rate_limited',
+        retry_after_seconds: retryAfter,
+        sends_remaining: Number(claim?.sends_remaining) || 0,
+      },
+      429,
+      origin,
+      { 'Retry-After': String(retryAfter) },
+    )
   }
 
   const link = new URL(APP_URL)

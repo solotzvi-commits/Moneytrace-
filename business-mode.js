@@ -856,6 +856,14 @@ async function requestGoogleMailPermission(invitationId){
  const {error}=await window.mtSupabase.auth.signInWithOAuth({provider:'google',options:{scopes:'openid email profile https://www.googleapis.com/auth/gmail.send',redirectTo:invitationAuthRedirectUrl(),queryParams:{prompt:'select_account'}}});
  if(error){sessionStorage.removeItem(BUSINESS_INVITE_EMAIL_PENDING_KEY);throw error}
 }
+function invitationEmailErrorMessage(error){
+ if(error?.code==='invitation_rate_limited'){
+  const seconds=Math.max(1,Number(error.retryAfterSeconds)||60);
+  const wait=seconds<90?'דקה':seconds<3600?Math.ceil(seconds/60)+' דקות':Math.ceil(seconds/3600)+' שעות';
+  return 'נשלחו יותר מדי הזמנות. נסה שוב בעוד '+wait+'.';
+ }
+ return error?.message||'לא ניתן לשלוח את דוא״ל ההזמנה.';
+}
 async function sendBusinessInvitationEmail(invitationId){
  const token=sessionStorage.getItem(GOOGLE_MAIL_ACCESS_TOKEN_KEY);
  if(!token){await requestGoogleMailPermission(invitationId);return {authorizationRequired:true}}
@@ -930,7 +938,7 @@ async function refreshTeamManagement(){
   }
   if(invitesNode&&Array.isArray(invitations)){
    const pending=invitations.filter(item=>!item.acceptedAt&&!item.revokedAt&&(!item.expiresAt||new Date(item.expiresAt)>new Date()));
-   invitesNode.innerHTML='<h4>הזמנות ('+pending.length+' ממתינות)</h4>'+(pending.length?'<div class="business-table-wrap"><table><thead><tr><th>אימייל</th><th>תפקיד</th><th>תוקף עד</th><th>פעולה</th></tr></thead><tbody>'+pending.map(item=>'<tr><td>'+esc(item.email)+'</td><td>'+esc(teamRoleLabel(item.role))+'</td><td>'+teamDate(item.expiresAt)+'</td><td><button type="button" class="secondary" data-biz-send-invite="'+esc(item.invitationId)+'">שליחת דוא״ל</button> <button type="button" class="secondary" data-biz-revoke-invite="'+esc(item.invitationId)+'">ביטול</button></td></tr>').join('')+'</tbody></table></div>':'<p class="business-muted">אין הזמנות ממתינות.</p>');
+   invitesNode.innerHTML='<h4>הזמנות ('+pending.length+' ממתינות)</h4>'+(pending.length?'<div class="business-table-wrap"><table><thead><tr><th>אימייל</th><th>תפקיד</th><th>תוקף עד</th><th>נשלח</th><th>פעולה</th></tr></thead><tbody>'+pending.map(item=>'<tr><td>'+esc(item.email)+'</td><td>'+esc(teamRoleLabel(item.role))+'</td><td>'+teamDate(item.expiresAt)+'</td><td>'+(item.emailSentCount?esc(item.emailSentCount+(item.lastEmailSentAt?' · '+teamDate(item.lastEmailSentAt):'')):'—')+'</td><td><button type="button" class="secondary" data-biz-send-invite="'+esc(item.invitationId)+'">שליחת דוא״ל</button> <button type="button" class="secondary" data-biz-revoke-invite="'+esc(item.invitationId)+'">ביטול</button></td></tr>').join('')+'</tbody></table></div>':'<p class="business-muted">אין הזמנות ממתינות.</p>');
   }
  }catch(error){
   if(generation!==teamRequestGeneration)return;
@@ -1088,7 +1096,7 @@ document.addEventListener('click',async e=>{
  if(sendInviteButton){
   if(!sharedWorkspaceSession||!['owner','admin'].includes(sharedBusinessRole())){toast('אין לך הרשאה לשלוח הזמנות.');return}
   sendInviteButton.disabled=true;
-  try{const delivery=await sendBusinessInvitationEmail(sendInviteButton.dataset.bizSendInvite);if(delivery.sent)toast('נשלח דוא״ל הזמנה מ־solotzvi@gmail.com.')}catch(error){toast(error.message||'לא ניתן לשלוח את דוא״ל ההזמנה.')}finally{sendInviteButton.disabled=false}
+  try{const delivery=await sendBusinessInvitationEmail(sendInviteButton.dataset.bizSendInvite);if(delivery.sent)toast('נשלח דוא״ל הזמנה מ־solotzvi@gmail.com.')}catch(error){toast(invitationEmailErrorMessage(error))}finally{sendInviteButton.disabled=false}
   return;
  }
  const revokeButton=e.target.closest('[data-biz-revoke-invite]');
