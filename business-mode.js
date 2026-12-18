@@ -835,6 +835,17 @@ function moduleSection(key){return ({dashboard:renderDashboard,accounting:render
 
 function teamDate(value){if(!value)return '—';const date=new Date(value);return Number.isNaN(date.getTime())?'—':date.toLocaleDateString('he-IL')}
 function teamRoleLabel(role){return ({owner:'בעלים',admin:'מנהל',accountant:'רואה חשבון',bookkeeper:'מנהל חשבונות',viewer:'צפייה בלבד'})[role]||role||'—'}
+// Mirrors the server rules for mt_remove_business_member /
+// mt_set_business_member_role; the server remains the authority.
+function canManageTeamMember(actorRole,member,actorId){
+ if(!member||member.role==='owner'||String(member.userId)===String(actorId||''))return false;
+ if(actorRole==='owner')return true;
+ return actorRole==='admin'&&member.role!=='admin';
+}
+function teamMemberRoleOptions(actorRole){
+ const roles=[['accountant','רואה חשבון'],['bookkeeper','מנהל חשבונות'],['viewer','צפייה בלבד']];
+ return actorRole==='owner'?[['admin','מנהל'],...roles]:roles;
+}
 const BUSINESS_INVITE_EMAIL_PENDING_KEY='moneytrace_pending_invitation_email_v1';
 const GOOGLE_MAIL_ACCESS_TOKEN_KEY='moneytrace_google_mail_access_token_v1';
 function invitationAuthRedirectUrl(){return 'https://solotzvi-commits.github.io/Moneytrace-/'}
@@ -909,7 +920,13 @@ async function refreshTeamManagement(){
   const [members,invitations]=await Promise.all(requests);
   if(generation!==teamRequestGeneration||session!==sharedWorkspaceSession)return;
   if(membersNode&&Array.isArray(members)){
-   membersNode.innerHTML='<h4>חברי העסק ('+members.length+')</h4>'+(members.length?'<div class="business-table-wrap"><table><thead><tr><th>אימייל</th><th>תפקיד</th><th>הצטרפות</th></tr></thead><tbody>'+members.map(member=>'<tr><td>'+esc(member.email||'משתמש ללא אימייל')+'</td><td>'+esc(teamRoleLabel(member.role))+'</td><td>'+teamDate(member.joinedAt)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="business-muted">עדיין אין חברי צוות נוספים.</p>');
+   const canManageMembers=['owner','admin'].includes(role),actorId=window.mtUser?.id;
+   membersNode.innerHTML='<h4>חברי העסק ('+members.length+')</h4>'+(members.length?'<div class="business-table-wrap"><table><thead><tr><th>אימייל</th><th>תפקיד</th><th>הצטרפות</th>'+(canManageMembers?'<th>פעולה</th>':'')+'</tr></thead><tbody>'+members.map(member=>{
+    const manageable=canManageMembers&&canManageTeamMember(role,member,actorId);
+    const roleCell=manageable?'<select data-biz-member-role="'+esc(member.userId)+'" aria-label="שינוי תפקיד">'+teamMemberRoleOptions(role).map(([value,label])=>'<option value="'+value+'"'+(member.role===value?' selected':'')+'>'+label+'</option>').join('')+'</select>':esc(teamRoleLabel(member.role));
+    const actionCell=canManageMembers?'<td>'+(manageable?'<button type="button" class="secondary" data-biz-remove-member="'+esc(member.userId)+'" data-biz-member-email="'+esc(member.email||'')+'">הסרה מהעסק</button>':'')+'</td>':'';
+    return '<tr><td>'+esc(member.email||'משתמש ללא אימייל')+'</td><td>'+roleCell+'</td><td>'+teamDate(member.joinedAt)+'</td>'+actionCell+'</tr>';
+   }).join('')+'</tbody></table></div>':'<p class="business-muted">עדיין אין חברי צוות נוספים.</p>');
   }
   if(invitesNode&&Array.isArray(invitations)){
    const pending=invitations.filter(item=>!item.acceptedAt&&!item.revokedAt&&(!item.expiresAt||new Date(item.expiresAt)>new Date()));
@@ -1082,6 +1099,15 @@ document.addEventListener('click',async e=>{
   sharedWorkspaceSession.revokeInvitation(revokeButton.dataset.bizRevokeInvite).then(()=>{toast('ההזמנה בוטלה.');refreshTeamManagement()}).catch(error=>{revokeButton.disabled=false;toast(error.message||'לא ניתן לבטל את ההזמנה')});
   return;
  }
+ const removeMemberButton=e.target.closest('[data-biz-remove-member]');
+ if(removeMemberButton){
+  if(!sharedWorkspaceSession||!['owner','admin'].includes(sharedBusinessRole())){toast('אין לך הרשאה להסיר חברי צוות.');return}
+  const email=removeMemberButton.dataset.bizMemberEmail||'חבר הצוות';
+  if(!confirm('להסיר את '+email+' מהעסק? הגישה שלו לסביבת העסק תבוטל מיד.'))return;
+  removeMemberButton.disabled=true;
+  try{await sharedWorkspaceSession.removeMember(removeMemberButton.dataset.bizRemoveMember);toast('חבר הצוות הוסר מהעסק.');refreshTeamManagement()}catch(error){removeMemberButton.disabled=false;toast(error.message||'לא ניתן להסיר את חבר הצוות')}
+  return;
+ }
  if(e.target.closest('#bizCreateWorkspace')){createSharedBusiness();return}if(e.target.closest('#bizCancelCreateWorkspace')){$('#bizSharedBusinessDialog')?.remove();return}
  if(sharedViewer()&&e.target.closest('#bizStartLegacyImport,#bizRetryLegacyImport,#bizFinalizeLegacyImport,#bizRetryLedger,#bizRefreshLedger,#bizRetryAccountingQueue,#bizKeepLocalVersion')){toast('לחשבון הזה יש הרשאת צפייה בלבד.');return}
  if(e.target.closest('#bizStartLegacyImport')){try{startLegacyAccountingImport()}catch(error){toast(error.message||'לא ניתן להתחיל ייבוא')}return}
@@ -1096,7 +1122,7 @@ document.addEventListener('click',async e=>{
  }
  if(e.target.closest('#bizRetrySync')){retryCloudSync();return}if(e.target.closest('#bizKeepLocalVersion')){keepLocalVersion();return}if(e.target.closest('#bizUseCloudVersion')){useCloudVersion();return}});
 document.addEventListener('input',e=>{if(e.target.id!=='bizCustomerSearch')return;const q=e.target.value.trim().toLocaleLowerCase('he');document.querySelectorAll('[data-customer-search]').forEach(row=>{row.style.display=row.dataset.customerSearch.includes(q)?'':'none'})});
-document.addEventListener('change',e=>{const workspaceSelect=e.target.closest('#bizWorkspaceSelect');if(workspaceSelect){switchSharedBusiness(workspaceSelect.value);return}const cb=e.target.closest('[data-biz-module]');if(!cb||!profile)return;if(sharedViewer()){render();return}const k=cb.dataset.bizModule;profile.modules=profile.modules||[];profile.modules=cb.checked?[...new Set([...profile.modules,k])]:profile.modules.filter(x=>x!==k);save();render()});
+document.addEventListener('change',e=>{const memberRoleSelect=e.target.closest('[data-biz-member-role]');if(memberRoleSelect){if(!sharedWorkspaceSession||!['owner','admin'].includes(sharedBusinessRole())){toast('אין לך הרשאה לשנות תפקידים.');refreshTeamManagement();return}memberRoleSelect.disabled=true;sharedWorkspaceSession.setMemberRole(memberRoleSelect.dataset.bizMemberRole,memberRoleSelect.value).then(()=>{toast('התפקיד עודכן.');refreshTeamManagement()}).catch(error=>{toast(error.message||'לא ניתן לעדכן את התפקיד');refreshTeamManagement()});return}const workspaceSelect=e.target.closest('#bizWorkspaceSelect');if(workspaceSelect){switchSharedBusiness(workspaceSelect.value);return}const cb=e.target.closest('[data-biz-module]');if(!cb||!profile)return;if(sharedViewer()){render();return}const k=cb.dataset.bizModule;profile.modules=profile.modules||[];profile.modules=cb.checked?[...new Set([...profile.modules,k])]:profile.modules.filter(x=>x!==k);save();render()});
 document.addEventListener('click',e=>{if(!profile)return;const historyBtn=e.target.closest('[data-biz-customer-history]');if(historyBtn){const panel=$('#bizCustomerHistory-'+historyBtn.dataset.bizCustomerHistory);if(panel){panel.classList.toggle('hidden');historyBtn.textContent=panel.classList.contains('hidden')?'היסטוריית תשלומים':'הסתרת היסטוריה'}return;}const tab=e.target.closest('[data-biz-view]');if(tab){if(tab.dataset.bizAction==='new-entry'){currentModule='dashboard';render();setTimeout(()=>$('#bizEntry')?.scrollIntoView({behavior:'smooth',block:'center'}),50);return;}currentModule=tab.dataset.bizView;render();return;}if(sharedViewer()&&!e.target.closest('#bizDownloadConflict,#bizAccountingExport,#bizExport')){toast('לחשבון הזה יש הרשאת צפייה בלבד.');return}const reverse=e.target.closest('[data-biz-reverse]');if(reverse){
  if(!accountingLedgerUiEnabled()&&(['importing','finalizing'].includes(data.accountingLegacyImport?.status)||data.accountingLegacyImport?.status==='completed'&&!legacyAccountingImportCloudAcknowledged)){toast('יש להשלים את ייבוא היומן הקיים לפני ביטול פקודה.');return}
  if(accountingLedgerUiEnabled()){

@@ -112,3 +112,17 @@ test('business creation validates name and currency before RPC',async()=>{
  await assert.rejects(api.createBusiness('Valid','US dollars'),/currency code/);
  assert.equal(mock.calls.length,0);
 });
+
+test('member removal and role change call the member management RPCs',async()=>{
+ const mock=clientWith(()=>({data:null}));
+ const api=shared.create(mock.client);
+ await api.removeMember(BUSINESS_A,BUSINESS_B);
+ await api.setMemberRole(BUSINESS_A,BUSINESS_B,'viewer');
+ assert.deepEqual(mock.calls,[
+  {name:'mt_remove_business_member',args:{p_business_id:BUSINESS_A,p_user_id:BUSINESS_B}},
+  {name:'mt_set_business_member_role',args:{p_business_id:BUSINESS_A,p_user_id:BUSINESS_B,p_role:'viewer'}}
+ ]);
+ await assert.rejects(api.setMemberRole(BUSINESS_A,BUSINESS_B,'owner'),/non-owner role/);
+ await assert.rejects(api.removeMember(BUSINESS_A,'not-a-uuid'),/valid business or invitation ID/);
+ assert.equal(mock.calls.length,2);
+});

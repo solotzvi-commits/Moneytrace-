@@ -243,6 +243,8 @@
    createInvitation:(email,role)=>state.activeBusiness?api.createInvitation(state.activeBusinessId,email,role):Promise.reject(new Error('No business is selected.')),
    sendInvitationEmail:(invitationId,googleAccessToken)=>api.sendInvitationEmail(invitationId,googleAccessToken),
    revokeInvitation:id=>api.revokeInvitation(id),
+   removeMember:userId=>state.activeBusiness?api.removeMember(state.activeBusinessId,userId):Promise.reject(new Error('No business is selected.')),
+   setMemberRole:(userId,role)=>state.activeBusiness?api.setMemberRole(state.activeBusinessId,userId,role):Promise.reject(new Error('No business is selected.')),
    acceptInvitation:token=>api.acceptInvitation(token),
    cacheKey,pendingKey
   });
