@@ -18,11 +18,17 @@ function validDate(value){
  const [y,m,d]=value.split('-').map(Number),date=new Date(Date.UTC(y,m-1,d));
  return date.getUTCFullYear()===y&&date.getUTCMonth()===m-1&&date.getUTCDate()===d;
 }
+function validCategoryName(value){
+ // Category names are rendered in the UI; reject HTML metacharacters and
+ // control characters so a crafted backup cannot plant markup. Hebrew and
+ // other plain-text names (including spaces and punctuation) stay valid.
+ return typeof value==='string'&&value.trim().length>=1&&value.trim().length<=50&&!/[<>&"'\u0000-\u001f\u007f]/.test(value);
+}
 function validateTransactions(value){
  const rows=parseStored(value);
  if(!Array.isArray(rows)||rows.length>MAX_TRANSACTIONS)throw fail('רשימת התנועות בגיבוי פגומה או חורגת מהמגבלה הנתמכת.','Backup transactions are malformed or exceed the supported limit.');
  for(const row of rows){
-  if(!row||typeof row!=='object'||Array.isArray(row)||row.id===undefined||!String(row.id).trim()||String(row.id).length>200||typeof row.description!=='string'||!row.description.trim()||row.description.length>120||!validDate(row.date)||!['income','expense'].includes(row.type)||!Number.isFinite(Number(row.amount))||Number(row.amount)<=0||Number(row.amount)>100000000)throw fail('הגיבוי מכיל תנועה לא תקינה. הנתונים לא שונו.','Backup contains an invalid transaction. No data was changed.');
+  if(!row||typeof row!=='object'||Array.isArray(row)||row.id===undefined||!String(row.id).trim()||String(row.id).length>200||typeof row.description!=='string'||!row.description.trim()||row.description.length>120||!validDate(row.date)||!['income','expense'].includes(row.type)||(row.category!==undefined&&row.category!==null&&!validCategoryName(row.category))||!Number.isFinite(Number(row.amount))||Number(row.amount)<=0||Number(row.amount)>100000000)throw fail('הגיבוי מכיל תנועה לא תקינה. הנתונים לא שונו.','Backup contains an invalid transaction. No data was changed.');
  }
  return rows;
 }
@@ -35,7 +41,8 @@ function validatePreference(key,value){
   if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw fail('הגדרות התקציב בגיבוי פגומות. הנתונים לא שונו.','Backup contains malformed budget settings. No data was changed.');
   for(const [month,categories] of Object.entries(parsed)){
    if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||!categories||typeof categories!=='object'||Array.isArray(categories))throw fail('הגדרות התקציב בגיבוי פגומות. הנתונים לא שונו.','Backup contains malformed budget settings. No data was changed.');
-   for(const amount of Object.values(categories))if(!Number.isFinite(Number(amount))||Number(amount)<=0||Number(amount)>100000000)throw fail('הגיבוי מכיל ערך תקציב לא תקין. הנתונים לא שונו.','Backup contains an invalid budget value. No data was changed.');
+   if(Object.keys(categories).length>100)throw fail('הגדרות התקציב בגיבוי פגומות. הנתונים לא שונו.','Backup contains malformed budget settings. No data was changed.');
+   for(const [category,amount] of Object.entries(categories))if(!validCategoryName(category)||!Number.isFinite(Number(amount))||Number(amount)<=0||Number(amount)>100000000)throw fail('הגיבוי מכיל ערך תקציב לא תקין. הנתונים לא שונו.','Backup contains an invalid budget value. No data was changed.');
   }
  }
  if(key==='moneytrace_goals_v1'){
