@@ -28,7 +28,7 @@ function addSecuritySettings(){
 function fullBackup(){
  const backup=window.MoneytraceBackup.create(localStorage,userId());
  backup.warning='קובץ זה עשוי להכיל מידע פיננסי אישי ועסקי. שמור אותו במקום פרטי ומאובטח.';
- download('moneytrace-full-backup-'+new Date().toISOString().slice(0,10)+'.json',backup);toast('קובץ גיבוי מלא הורד למכשיר');
+ download('moneytrace-full-backup-'+window.MoneytraceDates.localDateKey()+'.json',backup);toast('קובץ גיבוי מלא הורד למכשיר');
 }
 function addBackupButton(){const actions=$('.settings-card .settings-actions');if(!actions||$('#mtFullBackup'))return;const b=document.createElement('button');b.id='mtFullBackup';b.type='button';b.className='secondary';b.textContent='הורדת גיבוי מלא (אישי + עסקי)';b.addEventListener('click',fullBackup);actions.appendChild(b)}
 let idleHandle=null;

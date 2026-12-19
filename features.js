@@ -68,7 +68,7 @@ renderBudgets();renderGoals();
   const poolKey='moneytrace_savings_pool_v1', ledgerKey='moneytrace_savings_ledger_v1';
   let pool=Number(localStorage.getItem(poolKey)||0), ledger=read(ledgerKey,[]);
   const today=new Date(); today.setHours(0,0,0,0);
-  const dayKey=d=>d.toISOString().slice(0,10);
+  const dayKey=d=>window.MoneytraceDates.localDateKey(d);
   const parseDate=s=>{const d=new Date(String(s)+'T12:00:00');return isNaN(d)?null:d};
   const daysAgo=n=>{const d=new Date(today);d.setDate(d.getDate()-n);return d};
   const weekStart=d=>{const x=new Date(d);x.setDate(x.getDate()-((x.getDay()+6)%7));x.setHours(0,0,0,0);return x};
@@ -104,7 +104,12 @@ renderBudgets();renderGoals();
     $('#closeSavingsReport').onclick=()=>modal.remove();
   };
   const processWeek=()=>{
-    const id=dayKey(weekStart(today));if(localStorage.getItem('moneytrace_last_processed_week_v1')===id)return;
+    const start=weekStart(today),id=dayKey(start),stored=localStorage.getItem('moneytrace_last_processed_week_v1');
+    if(stored===id)return;
+    // Weeks processed before the local-date fix were stored under the UTC
+    // key of local Monday midnight (the preceding Sunday east of UTC).
+    // Recognise that legacy id so the same week is not credited twice.
+    if(stored&&stored===start.toISOString().slice(0,10)){localStorage.setItem('moneytrace_last_processed_week_v1',id);return;}
     const r=calculateLastWeek(),record={week:id,total:r.total,changes:r.changes};
     ledger.push(record);ledger=ledger.slice(-26);localStorage.setItem(ledgerKey,JSON.stringify(ledger));
     if(r.total>0){addToDestination(r.total);showReport(record);}

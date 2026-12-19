@@ -13,14 +13,14 @@
  if(root)root.MTBusinessRenderSections=api;
 })(typeof globalThis!=='undefined'?globalThis:null,function(helpers,forms){
  'use strict';
- const {esc,userContent,today,month,sum,stat,listRows}=helpers;
+ const {esc,userContent,today,month,dateAfterDays,sum,stat,listRows}=helpers;
  const {TYPES,customerForm,supplierForm,productForm,invoiceForm}=forms;
  function create(deps){
   const money=deps.money,monthTotals=deps.monthTotals;
 function renderDashboard(){const data=deps.getData(),profile=deps.getProfile();
- const t=monthTotals(),openRows=data.invoices.filter(x=>x.status!=='paid'),open=sum(openRows,x=>+x.amount),overdue=openRows.filter(x=>x.due&&x.due<today()),dueSoon=openRows.filter(x=>x.due&&x.due>=today()&&x.due<=new Date(Date.now()+7*86400000).toISOString().slice(0,10)),low=data.products.filter(x=>x.stock<=x.reorder);
+ const t=monthTotals(),openRows=data.invoices.filter(x=>x.status!=='paid'),open=sum(openRows,x=>+x.amount),overdue=openRows.filter(x=>x.due&&x.due<today()),dueSoon=openRows.filter(x=>x.due&&x.due>=today()&&x.due<=dateAfterDays(7)),low=data.products.filter(x=>x.stock<=x.reorder);
  const customers=new Set(data.customers.map(x=>String(x.name).trim().toLocaleLowerCase('he'))).size;
- const bills=data.supplierBills||[],openBills=bills.filter(x=>x.status!=='paid'),payable=sum(openBills,x=>Number(x.amount)||0),overdueBills=openBills.filter(x=>x.due&&x.due<today()),billsDueSoon=openBills.filter(x=>x.due&&x.due>=today()&&x.due<=new Date(Date.now()+7*86400000).toISOString().slice(0,10));
+ const bills=data.supplierBills||[],openBills=bills.filter(x=>x.status!=='paid'),payable=sum(openBills,x=>Number(x.amount)||0),overdueBills=openBills.filter(x=>x.due&&x.due<today()),billsDueSoon=openBills.filter(x=>x.due&&x.due>=today()&&x.due<=dateAfterDays(7));
  const netOutstanding=open-payable,due7=sum(billsDueSoon,x=>Number(x.amount)||0);
 
  const recent=data.entries.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,5);
