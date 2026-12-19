@@ -40,7 +40,7 @@ test('row-shape caps start NOT VALID so legacy rows cannot block rollout', () =>
 
 test('caps stay above legitimate client limits', () => {
   // Client invariants: description <=120, amount <=1e8, backup <=20000 rows.
-  assert.match(sql, /length\(pg_catalog\.trim\(description\)\) between 1 and 500/);
+  assert.match(sql, /length\(pg_catalog\.btrim\(description\)\) between 1 and 500/);
   assert.match(sql, /amount > 0 and amount <= 1000000000/);
   assert.match(sql, /limit 100000/);
   assert.match(sql, /limit 2000/);
