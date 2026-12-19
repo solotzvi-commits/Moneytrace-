@@ -118,7 +118,7 @@ test('the Business Mode UI records receipts and prevents deleting paid requests'
 
 test('new cash operations stage into the workspace outbox without backfilling historical rows', () => {
   const source = fs.readFileSync(require.resolve('../business-mode.js'), 'utf8');
-  assert.match(source, /accountingOutbox:\[\]/);
+  assert.match(fs.readFileSync(require.resolve('../business-forms.js'), 'utf8'), /accountingOutbox:\[\]/);
   assert.match(source, /stageAccountingSource\(entry,entry\.kind==='income'\?'other_income':'other_expense'\)/);
   assert.match(source, /stageAccountingSource\(entry,'supplier_payment'\)/);
   assert.match(source, /if\(!result\.reused&&result\.entry\)stageAccountingSource\(result\.entry,'customer_receipt'\)/);

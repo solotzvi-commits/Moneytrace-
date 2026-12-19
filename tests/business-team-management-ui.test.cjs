@@ -5,6 +5,7 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const businessMode = fs.readFileSync(path.join(root, 'business-mode.js'), 'utf8');
+const businessUi = fs.readFileSync(path.join(root, 'business-ui-helpers.js'), 'utf8');
 const adapter = require('../business-shared-workspaces.js');
 
 test('shared Business Mode renders team controls only when shared workspaces are active', () => {
@@ -53,9 +54,9 @@ test('invitation adapter validates token UUID and does not expose tokens in invi
 });
 
 test('member management controls are role-gated and delegate to the session API', () => {
-  assert.match(businessMode, /function canManageTeamMember\(actorRole,member,actorId\)/);
-  assert.match(businessMode, /member\.role==='owner'\|\|String\(member\.userId\)===String\(actorId\|\|''\)/);
-  assert.match(businessMode, /actorRole==='admin'&&member\.role!=='admin'/);
+  assert.match(businessUi, /function canManageTeamMember\(actorRole,member,actorId\)/);
+  assert.match(businessUi, /member\.role==='owner'\|\|String\(member\.userId\)===String\(actorId\|\|''\)/);
+  assert.match(businessUi, /actorRole==='admin'&&member\.role!=='admin'/);
   assert.match(businessMode, /data-biz-remove-member/);
   assert.match(businessMode, /data-biz-member-role/);
   assert.match(businessMode, /sharedWorkspaceSession\.removeMember\(/);
