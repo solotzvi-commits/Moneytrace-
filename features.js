@@ -1,7 +1,7 @@
 /* MONEYTRACE: edit transactions, monthly budgets, budget alerts and savings goals.
    Budgets/goals are local to this device; transactions use the app's existing save/sync. */
 (() => {
-const $=s=>document.querySelector(s), money=n=>(window.moneyTraceFormatCurrency?window.moneyTraceFormatCurrency(n):'₪'+Number(n||0).toLocaleString('he-IL',{minimumFractionDigits:2,maximumFractionDigits:2})), month=()=>new Date().toISOString().slice(0,7);
+const $=s=>document.querySelector(s), money=n=>(window.moneyTraceFormatCurrency?window.moneyTraceFormatCurrency(n):'₪'+Number(n||0).toLocaleString('he-IL',{minimumFractionDigits:2,maximumFractionDigits:2})), month=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 let budgets=read('moneytrace_budgets_v1',{}), goals=read('moneytrace_goals_v1',[]), editing=null;
 const css=document.createElement('style');css.textContent=`
@@ -144,7 +144,7 @@ renderBudgets();renderGoals();
   const cash = n => window.moneyTraceFormatCurrency ? window.moneyTraceFormatCurrency(n) : '₪' + Number(n || 0).toLocaleString('he-IL', {maximumFractionDigits: 0});
   const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
   const today = new Date();
-  const monthKey = today.toISOString().slice(0, 7);
+  const monthKey = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0');
   const allTransactions = () => Array.isArray(transactions) ? transactions.filter(t => t && Number.isFinite(Number(t.amount)) && t.date) : [];
   const expenses = (items, monthOnly=false) => items.filter(t => t.type !== 'income' && (!monthOnly || String(t.date).slice(0,7) === monthKey));
   const incomes = (items, monthOnly=false) => items.filter(t => t.type === 'income' && (!monthOnly || String(t.date).slice(0,7) === monthKey));
