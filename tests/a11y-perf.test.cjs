@@ -28,7 +28,13 @@ test('every visible form control in index.html has an accessible name', () => {
 test('every button declares its type and icon-only buttons are labelled', () => {
   for (const m of html.matchAll(/<button\b([^>]*)>(.*?)<\/button>/gs)) {
     assert.match(m[1], /type="(?:button|submit)"/, `button without type: ${m[0].slice(0, 80)}`);
-    const text = m[2].replace(/<[^>]+>/g, '').trim();
+    let text = '';
+    for (let i = 0, inTag = false; i < m[2].length; i++) {
+      if (m[2][i] === '<') inTag = true;
+      else if (m[2][i] === '>') inTag = false;
+      else if (!inTag) text += m[2][i];
+    }
+    text = text.trim();
     if (text.length <= 2) {
       assert.match(m[1], /aria-label="[^"]+"/, `icon-only button without aria-label: ${m[0].slice(0, 80)}`);
     }
