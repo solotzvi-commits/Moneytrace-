@@ -10,7 +10,7 @@ const forms = require('../business-forms.js');
 test('business UI helpers escape user content and label team roles', () => {
   assert.equal(helpers.esc('<b>"x"</b>'), '&lt;b&gt;&quot;x&quot;&lt;/b&gt;');
   assert.match(helpers.userContent('<script>'), /data-mt-user-content/);
-  assert.doesNotMatch(helpers.userContent('<script>'), /<script>/);
+  assert.equal(helpers.userContent('<script>').includes('<script>'), false);
   assert.equal(helpers.teamRoleLabel('admin'), 'מנהל');
   assert.equal(helpers.teamDate(''), '—');
   assert.equal(helpers.sum([1, 2, 3], x => x * 2), 12);
