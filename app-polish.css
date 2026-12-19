@@ -102,3 +102,9 @@ html[dir="ltr"] .sidebar-bottom{text-align:left}
 .legacy-recovery-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
 .legacy-recovery-actions button{min-height:44px}
 @media(max-width:560px){.legacy-recovery-dialog{padding:18px}.legacy-recovery-actions button{flex:1}}
+
+/* Touch targets: WCAG 2.5.8 minimum (24px) is met everywhere; these two
+   icon-only controls were 38px / text-sized, below the 44px platform
+   guidance (Apple HIG / Material) that the mobile nav already follows. */
+#mainApp .avatar{width:44px;height:44px}
+.modal-close{min-width:44px;min-height:44px;display:grid;place-items:center}
