@@ -1,7 +1,7 @@
 /* MONEYTRACE: edit transactions, monthly budgets, budget alerts and savings goals.
    Budgets/goals are local to this device; transactions use the app's existing save/sync. */
 (() => {
-const $=s=>document.querySelector(s), money=n=>(window.moneyTraceFormatCurrency?window.moneyTraceFormatCurrency(n):'₪'+Number(n||0).toLocaleString('he-IL',{minimumFractionDigits:2,maximumFractionDigits:2})), month=()=>new Date().toISOString().slice(0,7);
+const $=s=>document.querySelector(s), money=n=>(window.moneyTraceFormatCurrency?window.moneyTraceFormatCurrency(n):'₪'+Number(n||0).toLocaleString('he-IL',{minimumFractionDigits:2,maximumFractionDigits:2})), month=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 let budgets=read('moneytrace_budgets_v1',{}), goals=read('moneytrace_goals_v1',[]), editing=null;
 const css=document.createElement('style');css.textContent=`
@@ -68,7 +68,7 @@ renderBudgets();renderGoals();
   const poolKey='moneytrace_savings_pool_v1', ledgerKey='moneytrace_savings_ledger_v1';
   let pool=Number(localStorage.getItem(poolKey)||0), ledger=read(ledgerKey,[]);
   const today=new Date(); today.setHours(0,0,0,0);
-  const dayKey=d=>d.toISOString().slice(0,10);
+  const dayKey=d=>window.MoneytraceDates.localDateKey(d);
   const parseDate=s=>{const d=new Date(String(s)+'T12:00:00');return isNaN(d)?null:d};
   const daysAgo=n=>{const d=new Date(today);d.setDate(d.getDate()-n);return d};
   const weekStart=d=>{const x=new Date(d);x.setDate(x.getDate()-((x.getDay()+6)%7));x.setHours(0,0,0,0);return x};
@@ -104,7 +104,12 @@ renderBudgets();renderGoals();
     $('#closeSavingsReport').onclick=()=>modal.remove();
   };
   const processWeek=()=>{
-    const id=dayKey(weekStart(today));if(localStorage.getItem('moneytrace_last_processed_week_v1')===id)return;
+    const start=weekStart(today),id=dayKey(start),stored=localStorage.getItem('moneytrace_last_processed_week_v1');
+    if(stored===id)return;
+    // Weeks processed before the local-date fix were stored under the UTC
+    // key of local Monday midnight (the preceding Sunday east of UTC).
+    // Recognise that legacy id so the same week is not credited twice.
+    if(stored&&stored===start.toISOString().slice(0,10)){localStorage.setItem('moneytrace_last_processed_week_v1',id);return;}
     const r=calculateLastWeek(),record={week:id,total:r.total,changes:r.changes};
     ledger.push(record);ledger=ledger.slice(-26);localStorage.setItem(ledgerKey,JSON.stringify(ledger));
     if(r.total>0){addToDestination(r.total);showReport(record);}
@@ -144,7 +149,7 @@ renderBudgets();renderGoals();
   const cash = n => window.moneyTraceFormatCurrency ? window.moneyTraceFormatCurrency(n) : '₪' + Number(n || 0).toLocaleString('he-IL', {maximumFractionDigits: 0});
   const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
   const today = new Date();
-  const monthKey = today.toISOString().slice(0, 7);
+  const monthKey = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0');
   const allTransactions = () => Array.isArray(transactions) ? transactions.filter(t => t && Number.isFinite(Number(t.amount)) && t.date) : [];
   const expenses = (items, monthOnly=false) => items.filter(t => t.type !== 'income' && (!monthOnly || String(t.date).slice(0,7) === monthKey));
   const incomes = (items, monthOnly=false) => items.filter(t => t.type === 'income' && (!monthOnly || String(t.date).slice(0,7) === monthKey));

@@ -6,6 +6,7 @@ const ACCOUNTS=[
 {code:'2000',name:'Accounts payable',type:'liability'},{code:'2100',name:'VAT payable',type:'liability'},{code:'2200',name:'Loans payable',type:'liability'},{code:'3000',name:'Owner equity',type:'equity'},
 {code:'4000',name:'Sales revenue',type:'income'},{code:'4100',name:'Other income',type:'income'},{code:'5000',name:'Cost of goods sold',type:'expense'},{code:'5100',name:'Payroll expense',type:'expense'},{code:'5200',name:'Rent expense',type:'expense'},{code:'5300',name:'Marketing expense',type:'expense'},{code:'5400',name:'Utilities expense',type:'expense'},{code:'5500',name:'Other expense',type:'expense'}];
 const round=n=>Math.round((Number(n)+Number.EPSILON)*100)/100;
+const localToday=()=>{const shared=root&&root.MoneytraceDates;if(shared?.localDateKey)return shared.localDateKey();const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 function validateJournal(entry){
 if(!entry||!/^\d{4}-\d{2}-\d{2}$/.test(String(entry.date||'')))throw new Error('A valid journal date is required.');
 if(!String(entry.memo||'').trim())throw new Error('A journal description is required.');
@@ -38,7 +39,7 @@ function summarize(entries){const tb=trialBalance(entries),pl=profitAndLoss(entr
 function reverseJournal(entry,reason,date){
  if(!entry||!Array.isArray(entry.lines))throw new Error('A valid original journal entry is required.');
  if(entry.reversedBy)throw new Error('This journal entry has already been reversed.');
- const reversal={id:'REV-'+String(entry.id||Date.now()),date:date||new Date().toISOString().slice(0,10),memo:'Reversal: '+String(entry.memo||'')+' — '+String(reason||'Correction'),reversalOf:String(entry.id||''),createdAt:new Date().toISOString(),lines:entry.lines.map(l=>({account:String(l.account),debit:round(Number(l.credit||0)),credit:round(Number(l.debit||0))}))};
+ const reversal={id:'REV-'+String(entry.id||Date.now()),date:date||localToday(),memo:'Reversal: '+String(entry.memo||'')+' — '+String(reason||'Correction'),reversalOf:String(entry.id||''),createdAt:new Date().toISOString(),lines:entry.lines.map(l=>({account:String(l.account),debit:round(Number(l.credit||0)),credit:round(Number(l.debit||0))}))};
  validateJournal(reversal);return reversal;
 }
 function validateJournalSet(entries){
