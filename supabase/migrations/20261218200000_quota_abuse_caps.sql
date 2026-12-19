@@ -70,7 +70,7 @@ begin
                    and conrelid = 'public.transactions'::regclass) then
     alter table public.transactions
       add constraint transactions_description_length
-      check (pg_catalog.length(pg_catalog.trim(description)) between 1 and 500)
+      check (pg_catalog.length(pg_catalog.btrim(description)) between 1 and 500)
       not valid;
   end if;
 
@@ -79,7 +79,7 @@ begin
                    and conrelid = 'public.transactions'::regclass) then
     alter table public.transactions
       add constraint transactions_category_length
-      check (pg_catalog.length(pg_catalog.trim(category)) between 1 and 100)
+      check (pg_catalog.length(pg_catalog.btrim(category)) between 1 and 100)
       not valid;
   end if;
 
