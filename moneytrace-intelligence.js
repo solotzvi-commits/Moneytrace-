@@ -6,7 +6,7 @@ const cash=n=>(window.moneyTraceFormatCurrency?window.moneyTraceFormatCurrency(n
 const userKey=()=>window.mtUser?.id||'local';
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
 const budgetKey=()=>window.mtUser?.id?'moneytrace_budgets_v1_user_'+userKey():'moneytrace_budgets_v1';
-function budgetsForMonth(){const all=read(budgetKey(),{});return all[new Date().toISOString().slice(0,7)]||{}}
+function budgetsForMonth(){const all=read(budgetKey(),{});const now=new Date();const key=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');const month=all&&typeof all==='object'&&!Array.isArray(all)?all[key]:null;return month&&typeof month==='object'&&!Array.isArray(month)?month:{}}
 function getTransactions(){try{return typeof transactions!=='undefined'&&Array.isArray(transactions)?transactions:[]}catch{return[]}}
 function style(){
  if($('#mtIntelligenceStyles'))return;
@@ -22,7 +22,7 @@ function style(){
 }
 
 function forecastMarkup(){
- const horizon=Math.max(3,Math.min(12,Number(localStorage.getItem('mtForecastHorizon')||3)));
+ const storedHorizon=Number(localStorage.getItem('mtForecastHorizon'));const horizon=[3,6,12].includes(storedHorizon)?storedHorizon:3;
  const start=localStorage.getItem('mt_bank_balance');
  const forecast=core.forecastPersonal({transactions:getTransactions()},new Date(),horizon,start);
  const rows=forecast.historyMonths?forecast.schedule.map(x=>'<div class="mt-intel-item"><span>'+esc(x.month)+'</span><span>הכנסות '+cash(x.income)+' · הוצאות '+cash(x.expenses)+'</span><b>'+(forecast.hasStartingBalance?cash(x.projectedBalance):cash(x.cumulativeChange))+'</b></div>').join(''):'<p>אין מספיק נתונים להצגת חודשים עתידיים.</p>';

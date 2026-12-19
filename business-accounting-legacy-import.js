@@ -9,6 +9,16 @@
 })(typeof globalThis!=='undefined'?globalThis:null,function(root){
  'use strict';
  const DAY=/^\d{4}-\d{2}-\d{2}$/;
+ let datesModule=null;
+ if(typeof module==='object'&&module.exports){
+  try{datesModule=require('./date-validation.js');}catch(error){datesModule=null;}
+ }
+ const localToday=()=>{
+  const shared=datesModule||(root&&root.MoneytraceDates);
+  if(shared?.localDateKey)return shared.localDateKey();
+  const d=new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ };
  const SOURCE_TYPES=new Set(['customer_receipt','supplier_payment','other_income','other_expense']);
  const cents=value=>{
   const n=Number(value);
@@ -80,7 +90,7 @@
  }
  function preview(data,options={}){
   if(!data||typeof data!=='object')throw new TypeError('Business workspace data is required.');
-  const today=options.today||new Date().toISOString().slice(0,10);
+  const today=options.today||localToday();
   if(!validDate(today))throw new Error('A valid preview date is required.');
   const accountCodes=options.accountCodes?new Set(options.accountCodes.map(String)):null;
   const validateJournal=options.validateJournal;
