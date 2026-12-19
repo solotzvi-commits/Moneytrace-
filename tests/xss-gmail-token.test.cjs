@@ -8,6 +8,7 @@ const root = path.resolve(__dirname, '..');
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const features = read('features.js');
 const businessMode = read('business-mode.js');
+const businessSections = read('business-render-sections.js');
 const indexHtml = read('index.html');
 const backup = require('../backup-restore.js');
 
@@ -27,13 +28,13 @@ test('budget and savings renderers escape category-derived strings (H1)', () => 
 });
 
 test('business renderers coerce numeric-looking workspace fields (H1)', () => {
-  assert.match(businessMode, /Number\(x\.stock\)\|\|0/);
-  assert.match(businessMode, /value="\$\{Number\(profile\.vat\)\|\|0\}"/);
-  assert.match(businessMode, /Number\(x\.hours\)\|\|0/);
-  assert.match(businessMode, /Number\(x\.amount\)\|\|0\} יחידות/);
-  assert.doesNotMatch(businessMode, /מלאי: \$\{x\.stock\}/);
-  assert.doesNotMatch(businessMode, /value="\$\{profile\.vat\}"/);
-  assert.doesNotMatch(businessMode, /\$\{x\.hours\} שעות/);
+  assert.match(businessSections, /Number\(x\.stock\)\|\|0/);
+  assert.match(businessSections, /value="\$\{Number\(profile\.vat\)\|\|0\}"/);
+  assert.match(businessSections, /Number\(x\.hours\)\|\|0/);
+  assert.match(businessSections, /Number\(x\.amount\)\|\|0\} יחידות/);
+  assert.doesNotMatch(businessSections, /מלאי: \$\{x\.stock\}/);
+  assert.doesNotMatch(businessSections, /value="\$\{profile\.vat\}"/);
+  assert.doesNotMatch(businessSections, /\$\{x\.hours\} שעות/);
   assert.doesNotMatch(businessMode, /<td>'\+a\.code\+'<\/td>/);
 });
 
