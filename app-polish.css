@@ -123,3 +123,18 @@ html[dir="ltr"] .sidebar-bottom{text-align:left}
 #mainApp .stat-value,#mainApp .amount-expense,#mainApp .amount-income,
 #mainApp td,#mainApp .business-row strong,#mainApp .subscription-price,
 #mainApp .saving-result b{font-variant-numeric:tabular-nums}
+
+/* Empty states: a deliberate dashed card instead of bare grey text, so an
+   empty view reads as "nothing here yet", not "something broke". */
+#mainApp .empty{border:1px dashed var(--mt-border);border-radius:var(--mt-radius);
+  background:rgba(148,163,184,.04);padding:40px 24px;line-height:1.7}
+
+/* Loading skeletons: shimmer placeholders for first render of a view.
+   Usage: <div class="mt-skeleton" aria-hidden="true"></div> sized by the
+   container, or .mt-skeleton-line for text rows. */
+.mt-skeleton{border-radius:12px;min-height:96px;
+  background:linear-gradient(100deg,rgba(148,163,184,.08) 40%,rgba(148,163,184,.18) 50%,rgba(148,163,184,.08) 60%);
+  background-size:200% 100%;animation:mt-shimmer 1.4s ease-in-out infinite}
+.mt-skeleton-line{min-height:14px;border-radius:7px;margin:10px 0}
+@keyframes mt-shimmer{from{background-position:180% 0}to{background-position:-20% 0}}
+@media(prefers-reduced-motion:reduce){.mt-skeleton{animation:none}}
