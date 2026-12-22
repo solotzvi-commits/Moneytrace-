@@ -108,3 +108,18 @@ html[dir="ltr"] .sidebar-bottom{text-align:left}
    guidance (Apple HIG / Material) that the mobile nav already follows. */
 #mainApp .avatar{width:44px;height:44px}
 .modal-close{min-width:44px;min-height:44px;display:grid;place-items:center}
+
+/* Typography: one font token for the whole app. Previously styles.css named
+   'Heebo' and this file named Inter, but neither font is loaded (no
+   @font-face, CSP font-src 'self'), so devices fell back to Arial. This
+   system stack renders Hebrew natively everywhere; self-hosting Heebo later
+   only means changing this one value. */
+:root{--mt-font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+#mainApp{font-family:var(--mt-font)}
+#mainApp button,#mainApp input,#mainApp select,#mainApp textarea{font-family:var(--mt-font)}
+
+/* Money figures: tabular numbers so digits align in columns and balances
+   do not jitter when values update. */
+#mainApp .stat-value,#mainApp .amount-expense,#mainApp .amount-income,
+#mainApp td,#mainApp .business-row strong,#mainApp .subscription-price,
+#mainApp .saving-result b{font-variant-numeric:tabular-nums}
