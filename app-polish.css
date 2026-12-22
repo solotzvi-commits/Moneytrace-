@@ -138,3 +138,14 @@ html[dir="ltr"] .sidebar-bottom{text-align:left}
 .mt-skeleton-line{min-height:14px;border-radius:7px;margin:10px 0}
 @keyframes mt-shimmer{from{background-position:180% 0}to{background-position:-20% 0}}
 @media(prefers-reduced-motion:reduce){.mt-skeleton{animation:none}}
+
+/* Touch targets: guarantee the 44px platform minimum height on the mobile
+   bottom nav and sidebar items (width was already covered). */
+.mobile-nav button{min-height:44px}
+#mainApp .nav-item{min-height:44px}
+
+/* iOS Safari zooms the page when a focused input's font-size is under 16px.
+   Inputs are 12px in styles.css; raise them on phones only. */
+@media(max-width:700px){
+  #mainApp input,#mainApp select,#mainApp textarea{font-size:16px}
+}
