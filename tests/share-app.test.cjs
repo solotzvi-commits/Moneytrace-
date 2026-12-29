@@ -23,7 +23,7 @@ test('sharing uses the canonical public app URL without forwarding session or in
 });
 
 test('share module is precached and the service worker cache is versioned',()=>{
- assert.match(worker,/moneytrace-release-v72/);
+ assert.ok(Number(worker.match(/moneytrace-release-v(\d+)/)[1])>=73,'cache at least v73');
  assert.match(worker,/\.\/share-app\.js/);
 });
 

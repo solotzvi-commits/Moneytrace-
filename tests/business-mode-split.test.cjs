@@ -77,5 +77,5 @@ test('feature loader and service worker include split modules before business-mo
     assert.ok(loader.indexOf(file) > -1 && loader.indexOf(file) < loader.indexOf('business-mode.js'), file);
     assert.ok(worker.includes(`'./${file}'`), file);
   }
-  assert.match(worker, /moneytrace-release-v72/);
+  assert.ok(Number(worker.match(/moneytrace-release-v(\d+)/)[1]) >= 73, 'cache at least v73');
 });
