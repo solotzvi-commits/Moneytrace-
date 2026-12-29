@@ -1,8 +1,8 @@
 'use strict';
-// השביל (The Trail): integrated home + business module. Pure analysis is
-// unit-tested with synthetic fixtures; static guards keep it wired into the
-// existing app (overview + business dashboard, existing transaction data,
-// precached) instead of becoming a separate app.
+// השביל (The Trail): its own page inside the existing app, Everest theme
+// across every view. Pure analysis is unit-tested with synthetic fixtures;
+// static guards keep it wired to existing transaction data and precached,
+// instead of becoming a separate app or a squeezed overview panel.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -81,25 +81,51 @@ test('business entries map onto the same trail analysis', () => {
   assert.equal(a.leak.total, 2700);
 });
 
-test('trail is integrated into the existing app, Everest backdrop included', () => {
+test('trail has its own page and Everest themes the whole app', () => {
   const index = read('index.html');
   const sw = read('sw.js');
   const js = read('money-trail.js');
   const css = read('money-trail.css');
+  const everest = read('everest.css');
+  const app = read('app.js');
+  const mobileNav = read('mobile-nav.js');
   assert.match(index, /href="money-trail\.css"/);
+  assert.match(index, /href="everest\.css"/);
   assert.match(index, /src="money-trail\.js"/);
   assert.match(sw, /'\.\/money-trail\.css'/);
   assert.match(sw, /'\.\/money-trail\.js'/);
-  assert.ok(Number(sw.match(/moneytrace-release-v(\d+)/)[1]) >= 73, 'cache bumped for trail');
+  assert.match(sw, /'\.\/everest\.css'/);
+  assert.ok(Number(sw.match(/moneytrace-release-v(\d+)/)[1]) >= 74, 'cache bumped for Everest');
+  // Own page + nav entries (sidebar, mobile default, page title), and the
+  // old squeezed overview/business panels are gone.
+  assert.match(index, /id="view-trail"/);
+  assert.match(index, /id="mtTrailHost"/);
+  assert.match(index, /data-view="trail"/);
+  assert.match(index, /data-go="trail"/);
+  assert.match(app, /trail:'השביל'/);
+  assert.match(mobileNav, /coreDefault=\['overview','trail','transactions','insights'\]/);
+  assert.match(js, /#mtTrailHost/);
+  assert.match(js, /data-mt-trail-scope/);
+  assert.doesNotMatch(js, /renderPersonal|renderBusiness/);
+  assert.doesNotMatch(js, /business-dashboard-head/);
+  // Home is altitude; sections carry the expedition names.
+  assert.match(index, /הגובה שלך החודש/);
+  assert.match(index, /יומן המשלחת/);
+  assert.match(index, /מחנות קבועים/);
+  assert.match(index, /הפסגה · חיסכון/);
+  // Everest layer covers shell, panels, business, mobile nav, light theme.
+  assert.match(everest, /repeating-radial-gradient/);
+  assert.match(everest, /\.sidebar\{/);
+  assert.match(everest, /#view-trail \.mt-trail\{/);
+  assert.match(everest, /#businessRoot \.business-hero/);
+  assert.match(everest, /\.mobile-nav\{/);
+  assert.match(everest, /body\.mt-light/);
   // Existing data sources, no parallel transaction store.
   assert.match(js, /typeof transactions !== 'undefined'/);
   assert.match(js, /moneytrace_business_data_v1_user_/);
   assert.match(js, /moneytrace_business_snapshot_v2_business_/);
   assert.doesNotMatch(js, /setItem\([^)]*transactions/);
-  // Mounted in overview and on the business dashboard.
-  assert.match(js, /#view-overview/);
-  assert.match(js, /#businessRoot/);
-  assert.match(js, /business-dashboard-head/);
+
   // Everest: contour rings + ridge + summit, scrubber, leak stamp, ask.
   assert.match(js, /mt-trail-contour/);
   assert.match(js, /mt-trail-ridge/);

@@ -138,10 +138,11 @@ function storageStub(seed = {}) {
 // --- mobile navigation ------------------------------------------------------
 
 const SIDEBAR = [
-  ['overview', '◫', 'סקירה כללית'], ['transactions', '↕', 'תנועות'],
-  ['subscriptions', '⟳', 'מנויים ותשלומים'], ['insights', '✧', 'תובנות'],
-  ['savings', '◎', 'חיסכון'], ['connect', '⌁', 'חיבור חשבון'],
-  ['business', '▣', 'ניהול העסק'], ['admin', '▥', 'נתוני שימוש'],
+  ['overview', '⛺', 'בית'], ['trail', '⛰', 'השביל'],
+  ['transactions', '↕', 'יומן המשלחת'], ['subscriptions', '⟳', 'מחנות קבועים'],
+  ['insights', '✧', 'תובנות'], ['savings', '◎', 'הפסגה · חיסכון'],
+  ['connect', '⌁', 'חיבור חשבון'], ['business', '▣', 'מחנה בסיס · עסק'],
+  ['admin', '▥', 'נתוני שימוש'],
 ];
 
 function loadMobileNav({ storage = {}, user = null, activeView = 'transactions' } = {}) {
@@ -207,7 +208,7 @@ function loadMobileNav({ storage = {}, user = null, activeView = 'transactions' 
 test('mobile nav renders the default four tabs plus More, marking the active view', () => {
   const { tabs, trigger, sources } = loadMobileNav();
   assert.deepEqual(tabs().map(b => b.dataset.view),
-    ['overview', 'transactions', 'insights', 'savings']);
+    ['overview', 'trail', 'transactions', 'insights']);
   assert.equal(trigger.parentElement.dataset, tabs()[0].parentElement.dataset);
   const active = tabs().filter(b => b.classList.contains('active'));
   assert.deepEqual(active.map(b => b.dataset.view), ['transactions']);
@@ -216,8 +217,8 @@ test('mobile nav renders the default four tabs plus More, marking the active vie
   assert.equal(trigger.getAttribute('aria-haspopup'), 'dialog');
   assert.equal(trigger.getAttribute('aria-controls'), 'mobileMoreBackdrop');
   // Tapping a tab delegates to the sidebar button for that view.
-  tabs().find(b => b.dataset.view === 'savings').click();
-  assert.equal(sources.find(b => b.dataset.view === 'savings').clicks, 1);
+  tabs().find(b => b.dataset.view === 'trail').click();
+  assert.equal(sources.find(b => b.dataset.view === 'trail').clicks, 1);
 });
 
 test('mobile nav restores a stored selection and migrates goals to savings', () => {
@@ -230,13 +231,28 @@ test('mobile nav restores a stored selection and migrates goals to savings', () 
     ['overview', 'savings', 'insights', 'transactions']);
 });
 
+test('mobile nav upgrades the legacy stored default to the Everest default', () => {
+  const key = 'moneytrace_mobile_tabs_v1_local';
+  const legacy = loadMobileNav({
+    storage: { [key]: JSON.stringify(['overview', 'transactions', 'insights', 'savings']) },
+  });
+  assert.deepEqual(legacy.tabs().map(b => b.dataset.view),
+    ['overview', 'trail', 'transactions', 'insights']);
+  // A deliberate custom selection is left alone.
+  const custom = loadMobileNav({
+    storage: { [key]: JSON.stringify(['savings', 'transactions', 'insights', 'overview']) },
+  });
+  assert.deepEqual(custom.tabs().map(b => b.dataset.view),
+    ['savings', 'transactions', 'insights', 'overview']);
+});
+
 test('mobile nav falls back to defaults for corrupt, duplicate or unknown stored tabs', () => {
   const key = 'moneytrace_mobile_tabs_v1_local';
   for (const raw of ['not json', '["overview","overview","insights","savings"]',
     '["overview","nope","insights","savings"]', '["overview","insights"]', '"overview"']) {
     const { tabs } = loadMobileNav({ storage: { [key]: raw } });
     assert.deepEqual(tabs().map(b => b.dataset.view),
-      ['overview', 'transactions', 'insights', 'savings'], raw);
+      ['overview', 'trail', 'transactions', 'insights'], raw);
   }
 });
 
@@ -265,7 +281,7 @@ test('mobile More sheet lists unselected views, moves focus in and restores it o
   assert.equal(trigger.getAttribute('aria-expanded'), 'true');
   assert.equal(doc.activeElement, closeButton);
   assert.deepEqual(list.children.map(b => b.children[1].textContent),
-    ['מנויים ותשלומים', 'חיבור חשבון', 'ניהול העסק']);
+    ['מחנות קבועים', 'הפסגה · חיסכון', 'חיבור חשבון', 'מחנה בסיס · עסק']);
   // Choosing an item closes the sheet and navigates via the sidebar source.
   list.children[0].click();
   assert.equal(backdrop.hidden, true);
@@ -284,7 +300,7 @@ test('mobile nav customizer rejects duplicates and saves a valid selection per u
   const env = loadMobileNav({ user: { id: 'u1' } });
   const selects = () => env.doc.querySelectorAll('[data-nav-slot]');
   assert.deepEqual(selects().map(s => s.value),
-    ['overview', 'transactions', 'insights', 'savings']);
+    ['overview', 'trail', 'transactions', 'insights']);
   assert.ok(selects().every(s => !s.options.some(o => o.value === 'admin')));
   const clickSave = () => env.doc.dispatch('click', {
     target: { closest: sel => (sel === '#mobileNavSave' ? {} : null) },
@@ -296,9 +312,9 @@ test('mobile nav customizer rejects duplicates and saves a valid selection per u
   selects()[1].value = 'business';
   clickSave();
   assert.equal(env.localStorage.store.get('moneytrace_mobile_tabs_v1_u1'),
-    JSON.stringify(['overview', 'business', 'insights', 'savings']));
+    JSON.stringify(['overview', 'business', 'transactions', 'insights']));
   assert.deepEqual(env.tabs().map(b => b.dataset.view),
-    ['overview', 'business', 'insights', 'savings']);
+    ['overview', 'business', 'transactions', 'insights']);
 });
 
 // --- intelligence UI --------------------------------------------------------

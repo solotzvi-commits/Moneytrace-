@@ -1,0 +1,205 @@
+/* MONEYTRACE — Everest theme layer.
+   The whole app is one expedition: night sky + topographic contours behind
+   every view, deep-green glass panels, one gold accent (the trail), red
+   only for leaks/debt. Loaded last so it re-skins existing components
+   without touching their logic or data. Light theme = snowfield variant. */
+:root{
+  --bg:#06120d;--panel:rgba(13,34,25,.82);--panel2:rgba(18,44,32,.85);
+  --line:rgba(214,178,94,.22);--text:#f3ead2;--muted:#a9bfa9;
+  --green:#7fe3b1;--green2:#123528;--blue:#9fc6e8;--orange:#f2c14e;
+  --red:#ff8a76;--purple:#c9b8e8;--radius:18px;
+  --mt-accent:#f2c14e;--mt-accent-soft:rgba(242,193,78,.13);
+  --mt-border:rgba(214,178,94,.22);
+  --ev-gold:#f2c14e;--ev-gold-soft:rgba(242,193,78,.14);
+  --ev-ink:#241a02;--ev-cream:#f7efdb;--ev-sage:#b9c9b8;
+}
+body{
+  background:
+    repeating-radial-gradient(ellipse 760px 420px at 88% -8%,transparent 0 34px,rgba(214,178,94,.07) 34px 35px,transparent 35px 70px),
+    repeating-radial-gradient(ellipse 900px 520px at 4% 112%,transparent 0 40px,rgba(127,227,177,.05) 40px 41px,transparent 41px 82px),
+    radial-gradient(ellipse at 50% -20%,#123528 0,transparent 55%),
+    linear-gradient(180deg,#081a12 0%,#06120d 45%,#04100b 100%);
+  background-attachment:fixed;color:var(--text);
+}
+/* Ridge silhouette pinned to the horizon of every screen. */
+body::after{
+  content:"";position:fixed;inset:auto 0 0 0;height:120px;pointer-events:none;z-index:0;
+  background:linear-gradient(180deg,rgba(226,238,255,.10),rgba(4,16,11,.55));
+  clip-path:polygon(0 78%,7% 52%,13% 68%,21% 34%,28% 58%,36% 22%,44% 50%,52% 14%,60% 44%,68% 26%,76% 54%,84% 30%,91% 56%,100% 38%,100% 100%,0 100%);
+}
+#mainApp{position:relative;z-index:1}
+
+/* Sidebar = base-camp board */
+.sidebar{background:linear-gradient(180deg,rgba(8,26,18,.96),rgba(5,18,12,.96));border-left:1px solid var(--mt-border)}
+.brand{color:var(--ev-cream)}
+.brand small{color:var(--ev-sage)}
+.brand-mark{background:linear-gradient(145deg,#f2c14e,#c9962e);color:var(--ev-ink);box-shadow:0 8px 25px rgba(242,193,78,.28)}
+.nav-item{color:#c4d4bf;border-radius:13px}
+.nav-item:hover{background:rgba(242,193,78,.09);color:var(--ev-cream)}
+.nav-item.active{background:linear-gradient(90deg,rgba(242,193,78,.20),rgba(242,193,78,.06));color:#ffd970;box-shadow:inset 2px 0 0 var(--ev-gold)}
+.secure{background:rgba(13,34,25,.8);border:1px solid var(--mt-border)}
+.secure-icon{background:#173d2c;color:var(--green)}
+.version{color:#7d927d}
+
+/* Top bar */
+.topbar{border-bottom:1px solid var(--mt-border)}
+.eyebrow{color:var(--ev-gold);letter-spacing:.08em}
+.topbar h1{color:var(--ev-cream)}
+.avatar{background:rgba(13,34,25,.9);border-color:var(--mt-border);color:#ffd970}
+.demo-pill,.soft-badge{border-color:rgba(242,193,78,.45);color:#ffd970;background:rgba(242,193,78,.10)}
+
+/* Panels & cards = glass tents */
+.stat-card,.panel,.insight-card,.bank-card,.subscription-item,.smart-item,
+.personal-metric,.personal-module,.feature-card{
+  background:linear-gradient(150deg,rgba(18,44,32,.88),rgba(9,26,18,.88));
+  border:1px solid var(--mt-border);border-radius:var(--radius);
+  box-shadow:0 14px 36px rgba(0,0,0,.30);color:var(--text);
+}
+.panel-heading h3,.section-intro h2,.welcome-row h2{color:var(--ev-cream)}
+.panel-heading p,.section-intro p,.welcome-row p,.hint{color:var(--muted)}
+.stat-label{color:var(--ev-sage)}
+.stat-value{color:var(--ev-cream)}
+.insight-box{border-color:rgba(127,227,177,.35);background:linear-gradient(120deg,rgba(23,61,44,.9),rgba(13,34,25,.9))}
+.insight-box b{color:#a6f0d1}.insight-box p{color:#cfe0cb}
+.text-button{color:#ffd970}
+.sparkle{color:var(--ev-gold)}
+.donut-center b{color:var(--ev-cream)}
+.legend-item{color:#d8e4d2}
+th{color:#93a98f}td{color:#dfe8d8;border-bottom-color:rgba(214,178,94,.12)}
+.merchant{color:var(--ev-cream)}
+.merchant-icon,.subscription-logo{background:rgba(242,193,78,.12);color:#ffd970}
+.category-tag{background:rgba(242,193,78,.10);color:#e8d9ae}
+.amount-income{color:var(--green)}.amount-expense{color:#ffb3a6}
+
+/* Buttons & inputs */
+.primary{background:linear-gradient(135deg,#ffd970,#e8ae2e);color:var(--ev-ink);box-shadow:0 7px 22px rgba(242,193,78,.25)}
+.secondary,.upload-button{background:rgba(13,34,25,.85);border:1px solid var(--mt-border);color:var(--ev-cream)}
+.secondary:hover,.upload-button:hover{border-color:rgba(242,193,78,.55)}
+.search,input,select,textarea{background:rgba(4,16,11,.75);border:1px solid rgba(214,178,94,.32);color:var(--ev-cream)}
+input:focus,select:focus,textarea:focus,.search:focus{border-color:var(--ev-gold)}
+.notice{border-color:rgba(242,193,78,.4);background:rgba(43,33,10,.55)}
+.notice b{color:#ffd970}.notice p{color:#e3d3a8}
+.toast{background:#f7efdb;color:#17301f}
+
+/* Home: balance is your altitude, Everest behind it */
+.personal-welcome{border-bottom:1px solid var(--mt-border)}
+.personal-kicker{color:var(--ev-gold);letter-spacing:.16em}
+.personal-welcome h2{color:var(--ev-cream)}
+.personal-welcome p{color:var(--ev-sage)}
+.personal-balance-panel{
+  border:1px solid rgba(214,178,94,.4);border-radius:22px;color:var(--ev-cream);
+  background:
+    repeating-radial-gradient(ellipse 480px 260px at 90% -20%,transparent 0 26px,rgba(214,178,94,.13) 26px 27px,transparent 27px 54px),
+    linear-gradient(155deg,#0e2c1e 0%,#081c12 58%,#05130c 100%);
+  box-shadow:0 20px 48px rgba(0,0,0,.4);
+}
+.personal-balance-panel::before{
+  content:"";position:absolute;inset:auto 0 0 0;height:64px;pointer-events:none;
+  background:linear-gradient(180deg,rgba(226,238,255,.16),rgba(4,16,11,.5));
+  clip-path:polygon(0 70%,12% 38%,24% 62%,38% 18%,52% 52%,64% 8%,78% 44%,90% 24%,100% 48%,100% 100%,0 100%);
+}
+.personal-balance-value{color:#ffd970}
+.personal-balance-icon{border-color:rgba(242,193,78,.5);color:#ffd970;background:rgba(242,193,78,.08)}
+.personal-balance-foot{color:var(--ev-sage)}
+.personal-balance-dot{background:var(--ev-gold);box-shadow:0 0 0 4px rgba(242,193,78,.18)}
+.personal-label{color:var(--ev-cream);font-weight:700}
+.personal-period,.personal-period-chip{color:#ffd970}
+.personal-metric-icon{color:#ffd970}
+.personal-metric strong{color:var(--ev-cream)}
+.personal-module-heading h3{color:var(--ev-cream)}
+.personal-module-heading p{color:var(--muted)}
+
+/* Trail page: its own full screen, not a squeezed panel */
+#view-trail .mt-trail{margin:0;padding:26px;border-radius:26px}
+#view-trail .mt-trail-grid{grid-template-columns:minmax(320px,520px) 1fr;gap:22px}
+#view-trail .mt-trail-head h2{font-size:42px}
+#view-trail .mt-trail-balance strong{font-size:38px}
+.mt-trail-scope{display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap}
+.mt-trail-scope button{
+  min-height:44px;border-radius:999px;padding:9px 20px;cursor:pointer;
+  border:1px solid rgba(214,178,94,.5);background:rgba(4,16,11,.6);
+  color:#f3ead2;font:700 13px inherit;
+}
+.mt-trail-scope button.active{background:#f2c14e;color:#241a02;border-color:#f2c14e}
+.mt-trail-scope button:focus-visible{outline:2px solid #ffd970;outline-offset:2px}
+@media(max-width:820px){
+  #view-trail .mt-trail{padding:16px;border-radius:20px}
+  #view-trail .mt-trail-grid{grid-template-columns:1fr}
+  #view-trail .mt-trail-head h2{font-size:32px}
+  #view-trail .mt-trail-balance strong{font-size:29px}
+}
+
+/* Business = base camp */
+#view-business{--biz-accent:#f2c14e;--biz-accent-soft:rgba(242,193,78,.12);--biz-border:rgba(214,178,94,.22)}
+#businessRoot .business-hero{
+  border:1px solid rgba(214,178,94,.4);border-radius:22px;
+  background:
+    repeating-radial-gradient(ellipse 520px 280px at 92% -30%,transparent 0 28px,rgba(214,178,94,.12) 28px 29px,transparent 29px 58px),
+    linear-gradient(155deg,#0e2c1e,#05130c);
+}
+#businessRoot .business-stat,#businessRoot .business-quick-actions,
+#businessRoot .business-dashboard-card,#businessRoot .business-section,
+#businessRoot .business-form{
+  background:linear-gradient(150deg,rgba(18,44,32,.88),rgba(9,26,18,.88));
+  border:1px solid var(--mt-border);border-radius:var(--radius);
+}
+#businessRoot .business-tab.active{color:#ffd970}
+#businessRoot .business-quick-buttons button:first-child{background:#f2c14e;border-color:#f2c14e;color:var(--ev-ink)}
+
+/* Mobile nav + sheets + dialogs */
+.mobile-nav{background:rgba(5,18,12,.96);border-top:1px solid var(--mt-border);backdrop-filter:blur(16px)}
+.mobile-nav button{color:#c4d4bf}
+.mobile-nav button.active{color:#ffd970}
+.mobile-more-sheet{background:#0a2015;color:var(--ev-cream);border-top:1px solid var(--mt-border)}
+.mobile-more-link{color:var(--ev-cream)}
+.modal,.profile-menu,.workspace-card{background:#0a2015;border:1px solid var(--mt-border);color:var(--ev-cream)}
+.profile-menu button{color:#dfe8d8}
+.profile-menu button:hover{background:rgba(242,193,78,.10);color:#ffd970}
+.workspace-options button{background:rgba(18,44,32,.9);border-color:var(--mt-border);color:var(--ev-cream)}
+.workspace-options button:hover{border-color:rgba(242,193,78,.6);background:rgba(242,193,78,.10)}
+.workspace-mark{background:linear-gradient(145deg,#f2c14e,#c9962e);color:var(--ev-ink)}
+.context-section-menu{background:#0a2015;color:var(--ev-cream);border:1px solid var(--mt-border)}
+
+/* Login gate joins the expedition too */
+#loginGate{background:
+  repeating-radial-gradient(ellipse 640px 380px at 85% -10%,transparent 0 32px,rgba(214,178,94,.10) 32px 33px,transparent 33px 66px),
+  linear-gradient(180deg,#0a2015,#04100b)!important}
+#loginGate>div{background:rgba(10,32,21,.92)!important;border-color:rgba(214,178,94,.35)!important}
+
+/* Light theme: snowfield, same mountain */
+body.mt-light{
+  --bg:#eef3ec;--panel:rgba(255,255,255,.92);--panel2:#f4f8f1;
+  --line:rgba(23,61,44,.18);--text:#17301f;--muted:#5c7260;
+  --mt-border:rgba(23,61,44,.18);--ev-cream:#17301f;--ev-sage:#5c7260;
+  background:
+    repeating-radial-gradient(ellipse 760px 420px at 88% -8%,transparent 0 34px,rgba(23,61,44,.08) 34px 35px,transparent 35px 70px),
+    linear-gradient(180deg,#f7faf3,#e9f0e4);
+  color:var(--text);
+}
+body.mt-light::after{background:linear-gradient(180deg,rgba(23,61,44,.10),rgba(23,61,44,.22))}
+body.mt-light .sidebar{background:rgba(250,252,247,.97)}
+body.mt-light .brand,body.mt-light .topbar h1,body.mt-light .panel-heading h3,
+body.mt-light .section-intro h2,body.mt-light .stat-value{color:#17301f}
+body.mt-light .nav-item{color:#43584a}
+body.mt-light .nav-item.active{background:rgba(242,193,78,.22);color:#7a5a08}
+body.mt-light .stat-card,body.mt-light .panel,body.mt-light .insight-card,
+body.mt-light .bank-card,body.mt-light .subscription-item,
+body.mt-light .personal-metric,body.mt-light .personal-module{
+  background:rgba(255,255,255,.94);color:#17301f;box-shadow:0 10px 28px rgba(23,61,44,.10)}
+body.mt-light .search,body.mt-light input,body.mt-light select,body.mt-light textarea{
+  background:#fff;border-color:rgba(23,61,44,.28);color:#17301f}
+body.mt-light .secondary,body.mt-light .upload-button{background:#fff;color:#17301f}
+body.mt-light td{color:#2c4634}body.mt-light .merchant{color:#17301f}
+body.mt-light .legend-item{color:#43584a}
+body.mt-light .mobile-nav{background:rgba(250,252,247,.97)}
+body.mt-light .mobile-nav button{color:#43584a}
+body.mt-light .mobile-nav button.active{color:#7a5a08}
+body.mt-light .modal,body.mt-light .profile-menu,body.mt-light .workspace-card,
+body.mt-light .mobile-more-sheet{background:#fbfdf8;color:#17301f}
+body.mt-light .profile-menu button,body.mt-light .mobile-more-link{color:#2c4634}
+body.mt-light .workspace-options button{background:#f4f8f1;color:#17301f}
+body.mt-light .personal-welcome h2{color:#17301f}
+body.mt-light #businessRoot .business-stat,body.mt-light #businessRoot .business-section,
+body.mt-light #businessRoot .business-form,body.mt-light #businessRoot .business-quick-actions,
+body.mt-light #businessRoot .business-dashboard-card{background:rgba(255,255,255,.94)}
+@media(prefers-reduced-motion:reduce){body::after{transition:none}}

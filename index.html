@@ -5,7 +5,7 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Permissions-Policy" content="camera=(), microphone=(), geolocation=()">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; form-action 'self' https://kkbbrqatyefevqbccxqp.supabase.co; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0 https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0/ https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://kkbbrqatyefevqbccxqp.supabase.co wss://kkbbrqatyefevqbccxqp.supabase.co https://api.frankfurter.dev; worker-src 'self' blob: https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/; upgrade-insecure-requests">
-  <meta name="theme-color" content="#090e19"><meta name="description" content="MONEYTRACE — להבין לאן הכסף הולך, לזהות מנויים ולחסוך יותר.">
+  <meta name="theme-color" content="#06120d"><meta name="description" content="MONEYTRACE — להבין לאן הכסף הולך, לזהות מנויים ולחסוך יותר.">
   <link rel="canonical" href="https://solotzvi-commits.github.io/Moneytrace-/">
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="preconnect" href="https://kkbbrqatyefevqbccxqp.supabase.co" crossorigin>
@@ -23,7 +23,7 @@
   <meta name="twitter:title" content="MONEYTRACE — הכסף שלך. בשליטה שלך.">
   <meta name="twitter:description" content="נהל הכנסות והוצאות, עקוב אחרי תקציבים ומנויים, וקבל תמונה ברורה יותר של הכסף שלך.">
   <meta name="twitter:image" content="https://solotzvi-commits.github.io/Moneytrace-/assets/icon-512.png">
-  <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="app-polish.css"><link rel="stylesheet" href="money-trail.css"><link rel="stylesheet" href="import-review.css"><link rel="stylesheet" href="auth-social.css">
+  <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="app-polish.css"><link rel="stylesheet" href="money-trail.css"><link rel="stylesheet" href="import-review.css"><link rel="stylesheet" href="auth-social.css"><link rel="stylesheet" href="everest.css">
   <title>MONEYTRACE — לאן הכסף נעלם?</title>
   <script src="language.js"></script>
   <script src="pwa-install.js" defer></script>
@@ -67,22 +67,23 @@
   <aside class="sidebar">
     <a class="brand" href="#overview"><span class="brand-mark">M</span><span>MONEYTRACE<small>הכסף שלך. בשליטה שלך.</small></span></a>
     <nav>
-      <button type="button" class="nav-item active" data-view="overview"><span>◫</span> סקירה כללית</button>
-      <button type="button" class="nav-item" data-view="transactions"><span>↕</span> תנועות</button>
-      <button type="button" class="nav-item" data-view="subscriptions"><span>⟳</span> מנויים ותשלומים</button>
+      <button type="button" class="nav-item active" data-view="overview"><span>⛺</span> בית</button>
+      <button type="button" class="nav-item" data-view="trail"><span>⛰</span> השביל</button>
+      <button type="button" class="nav-item" data-view="transactions"><span>↕</span> יומן המשלחת</button>
+      <button type="button" class="nav-item" data-view="subscriptions"><span>⟳</span> מחנות קבועים</button>
       <button type="button" class="nav-item" data-view="insights"><span>✧</span> תובנות</button>
-      <button type="button" class="nav-item" data-view="savings"><span>◎</span> חיסכון</button>
+      <button type="button" class="nav-item" data-view="savings"><span>◎</span> הפסגה · חיסכון</button>
       <button type="button" class="nav-item" data-view="connect"><span>⌁</span> חיבור חשבון</button>
-      <button type="button" class="nav-item" data-view="business"><span>▣</span> ניהול העסק</button>
+      <button type="button" class="nav-item" data-view="business"><span>▣</span> מחנה בסיס · עסק</button>
       <button type="button" class="nav-item hidden" data-view="admin" data-admin-only hidden aria-hidden="true" tabindex="-1"><span>▥</span> נתוני שימוש</button>
     </nav>
     <div class="sidebar-bottom"><div class="secure"><span class="secure-icon">✓</span><div><b>הפרטיות שלך חשובה</b><small>הנתונים נשמרים במכשיר שלך</small></div></div><small class="version">גרסת בטא · 0.3</small></div>
   </aside>
   <main class="main">
-    <header class="topbar"><div><div class="eyebrow" id="todayLabel">המרכז הפיננסי שלך</div><h1 id="pageTitle">סקירה כללית</h1></div><div class="top-actions"><span class="demo-pill" id="dataMode">נתוני הדגמה</span><button type="button" class="avatar" id="profileButton" aria-label="פרופיל" aria-expanded="false">צ</button></div></header>
+    <header class="topbar"><div><div class="eyebrow" id="todayLabel">המרכז הפיננסי שלך</div><h1 id="pageTitle">בית</h1></div><div class="top-actions"><span class="demo-pill" id="dataMode">נתוני הדגמה</span><button type="button" class="avatar" id="profileButton" aria-label="פרופיל" aria-expanded="false">צ</button></div></header>
     <section id="view-overview" class="view active personal-dashboard-v3">
-      <section class="personal-welcome"><div class="personal-welcome-copy"><span class="personal-kicker">YOUR MONEY, CLEARLY</span><h2>היי, בוא נעשה סדר בכסף שלך.</h2><p>הנה התמונה הפיננסית שלך לחודש הנוכחי.</p></div><button type="button" class="primary personal-add" id="quickAdd">＋ הוספת תנועה</button></section>
-      <section class="personal-balance-panel"><div class="personal-balance-top"><div><span class="personal-label">יתרה מחושבת החודש</span><span class="personal-period">החודש הנוכחי</span></div><span class="personal-balance-icon">₪</span></div><div class="personal-balance-value" id="balance">₪0</div><div class="personal-balance-foot"><span class="personal-balance-dot"></span> הכנסות פחות הוצאות שהוזנו</div></section>
+      <section class="personal-welcome"><div class="personal-welcome-copy"><span class="personal-kicker">המשלחת החודשית · EVEREST</span><h2>היי, בוא נעלה על ההר.</h2><p>היתרה שלך היא הגובה. כל תנועה היא צעד על השביל.</p></div><span style="display:flex;gap:9px;flex-wrap:wrap"><button type="button" class="secondary" data-go="trail">⛰ לשביל המלא</button><button type="button" class="primary personal-add" id="quickAdd">＋ הוספת תנועה</button></span></section>
+      <section class="personal-balance-panel"><div class="personal-balance-top"><div><span class="personal-label">הגובה שלך החודש</span><span class="personal-period">החודש הנוכחי</span></div><span class="personal-balance-icon">₪</span></div><div class="personal-balance-value" id="balance">₪0</div><div class="personal-balance-foot"><span class="personal-balance-dot"></span> הכנסות פחות הוצאות שהוזנו · הדרך לפסגה</div></section>
       <section class="personal-metrics" aria-label="נתוני החודש"><article class="personal-metric income-metric"><div class="personal-metric-head"><span class="personal-metric-icon">↗</span><span>הכנסות</span></div><strong id="income">₪0</strong><small>החודש</small></article><article class="personal-metric expense-metric"><div class="personal-metric-head"><span class="personal-metric-icon">↘</span><span>הוצאות</span></div><strong id="expenses">₪0</strong><small id="expenseCount">0 תנועות</small></article><article class="personal-metric subscription-metric"><div class="personal-metric-head"><span class="personal-metric-icon">⟳</span><span>מנויים שזוהו</span></div><strong id="subscriptionTotal">₪0</strong><small id="subscriptionCount">0 חיובים חוזרים אפשריים</small></article></section>
       <section class="personal-analysis-grid">
         <article class="personal-module personal-spending"><div class="personal-module-heading"><div><span class="personal-kicker">SPENDING BREAKDOWN</span><h3>לאן הכסף הולך?</h3><p>חלוקת ההוצאות לפי קטגוריה</p></div><span class="personal-period-chip">החודש</span></div><div class="spending-layout"><div class="donut-wrap"><div class="donut" id="donut"><div class="donut-center"><b id="donutTotal">₪0</b><small>סה״כ הוצאות</small></div></div></div><div class="legend" id="categoryLegend"></div></div></article>
@@ -90,21 +91,22 @@
       </section>
       <article class="personal-module personal-recent"><div class="personal-module-heading"><div><span class="personal-kicker">LATEST ACTIVITY</span><h3>התנועות האחרונות</h3><p>הפעילות הפיננסית האחרונה שלך</p></div><button type="button" class="text-button" data-go="transactions">כל התנועות ←</button></div><div class="table-wrap"><table><thead><tr><th>תיאור</th><th>קטגוריה</th><th>תאריך</th><th>סכום</th></tr></thead><tbody id="recentRows"></tbody></table></div></article>
     </section>
+    <section id="view-trail" class="view"><div class="section-intro"><div><h2>השביל</h2><p>החודש שלך על ההר — מהמחנה הראשון עד הפסגה. דליפה פועמת באדום על הדרך.</p></div></div><div id="mtTrailHost"></div></section>
     <section id="view-transactions" class="view">
-      <div class="section-intro"><div><h2>כל התנועות</h2><p>נהל את ההוצאות וההכנסות שלך במקום אחד.</p></div><div class="toolbar"><button type="button" class="primary" id="addTransaction">＋ הוספת תנועה</button></div></div>
+      <div class="section-intro"><div><h2>יומן המשלחת</h2><p>כל התנועות — כל צעד שעשית החודש, במקום אחד.</p></div><div class="toolbar"><button type="button" class="primary" id="addTransaction">＋ הוספת תנועה</button></div></div>
       <div class="panel filter-panel"><input id="searchTransactions" class="search" type="search" aria-label="חיפוש תנועות לפי שם בית עסק" placeholder="חיפוש לפי שם בית עסק…"><select id="typeFilter" aria-label="סינון לפי סוג תנועה"><option value="all">כל התנועות</option><option value="expense">הוצאות</option><option value="income">הכנסות</option></select><select id="categoryFilter" aria-label="סינון לפי קטגוריה"><option value="all">כל הקטגוריות</option></select><button type="button" class="secondary" id="downloadCsv">↓ ייצוא CSV</button><button type="button" class="secondary" id="backupJson">גיבוי מלא</button><label class="upload-button">שחזור גיבוי<input id="backupInput" type="file" accept=".json,application/json"></label></div>
       <article class="panel"><div class="table-wrap"><table><thead><tr><th>תיאור</th><th>קטגוריה</th><th>תאריך</th><th>סוג</th><th>סכום</th><th></th></tr></thead><tbody id="transactionRows"></tbody></table></div><div class="empty hidden" id="emptyTransactions">לא נמצאו תנועות. אפשר לייבא קובץ CSV או להוסיף תנועה ידנית.</div></article>
       <p class="hint">ייבוא CSV תומך בכותרות נפוצות בעברית ובאנגלית. גיבוי מלא שומר את כל התנועות בקובץ JSON שאפשר לשחזר במכשיר אחר. הקבצים מעובדים מקומית בדפדפן.</p>
     </section>
     <section id="view-subscriptions" class="view">
-      <div class="section-intro"><div><h2>מנויים ותשלומים חוזרים</h2><p>מצא חיובים שחוזרים על עצמם כדי שלא תשלם על מה ששכחת.</p></div><span class="soft-badge">זיהוי לפי היסטוריית תנועות</span></div>
+      <div class="section-intro"><div><h2>מחנות קבועים</h2><p>מצא חיובים שחוזרים על עצמם כדי שלא תשלם על מה ששכחת.</p></div><span class="soft-badge">זיהוי לפי היסטוריית תנועות</span></div>
       <div class="stat-grid two"><article class="stat-card"><div class="stat-label">עלות חודשית משוערת</div><div class="stat-value" id="subMonthly">₪0</div><div class="stat-foot muted">סכום חיובים חוזרים שזוהו</div></article><article class="stat-card"><div class="stat-label">עלות שנתית משוערת</div><div class="stat-value" id="subYearly">₪0</div><div class="stat-foot muted">בהנחה שהחיובים ימשיכו</div></article></div>
       <article class="panel"><div class="panel-heading"><div><h3>חיובים חוזרים אפשריים</h3><p>המערכת מזהה שם דומה וסכומים שחוזרים לאורך זמן.</p></div><span class="sparkle">⟳</span></div><div id="subscriptionList" class="subscription-list"></div><div class="empty hidden" id="emptySubs">עדיין אין מספיק היסטוריה לזיהוי מנויים. ייבא תנועות של כמה חודשים כדי לשפר את הזיהוי.</div></article>
       <article class="panel smart-subscriptions-panel" id="smartSubscriptions" aria-live="polite"><div class="smart-empty">מכין ניתוח מנויים חכם…</div></article>
       <p class="hint">הזיהוי הוא הצעה בלבד. יש לבדוק מול דף החשבון לפני ביטול שירות כלשהו.</p>
     </section>
     <section id="view-insights" class="view">
-      <div class="section-intro"><div><h2>תובנות</h2><p>תובנות מבוססות על התנועות שלך — בלי לנחש.</p></div></div>
+      <div class="section-intro"><div><h2>מזג אוויר פיננסי</h2><p>תובנות מבוססות על התנועות שלך — בלי לנחש.</p></div></div>
       <div class="insight-grid" id="insightGrid"></div>
       
 
@@ -119,7 +121,7 @@
 
       </article>
     </section>
-<section id="view-savings" class="view"><div class="section-intro"><div><h2>חיסכון</h2><p>תכנן יעדים, עקוב אחרי ההתקדמות וחשב כמה תוכל לחסוך.</p></div></div><article class="panel"><div class="panel-heading"><div><h3>🏆 אתגר החיסכון החודשי</h3><p>מדוד את הירידה בהוצאות ביחס לחודש הקודם — זו הערכה, לא העברה בפועל לחיסכון.</p></div></div><label>יעד חיסכון חודשי (₪)<input id="mtChallengeGoal" type="number" min="1" placeholder="למשל 500"></label><div class="insight-box" style="margin-top:12px"><p id="mtChallengeProgress">הגדר יעד כדי להתחיל אתגר חיסכון.</p></div></article><article class="panel savings-panel"><div class="panel-heading"><div><h3>מחשבון חיסכון</h3><p>בדוק כמה כסף יכול להישאר אצלך אם מצמצמים הוצאה.</p></div></div><div class="savings-controls"><label>הוצאה חודשית לצמצום <input type="number" id="savingAmount" min="0" value="100"></label><label>אחוז צמצום <input type="range" id="savingPercent" min="5" max="100" value="25"><span id="savingPercentLabel">25%</span></label><div class="saving-result"><small>חיסכון אפשרי בשנה</small><b id="savingResult">₪300</b></div></div></article></section>
+<section id="view-savings" class="view"><div class="section-intro"><div><h2>הפסגה · חיסכון</h2><p>תכנן יעדים, עקוב אחרי ההתקדמות וחשב כמה תוכל לחסוך בדרך למעלה.</p></div></div><article class="panel"><div class="panel-heading"><div><h3>🏆 אתגר החיסכון החודשי</h3><p>מדוד את הירידה בהוצאות ביחס לחודש הקודם — זו הערכה, לא העברה בפועל לחיסכון.</p></div></div><label>יעד חיסכון חודשי (₪)<input id="mtChallengeGoal" type="number" min="1" placeholder="למשל 500"></label><div class="insight-box" style="margin-top:12px"><p id="mtChallengeProgress">הגדר יעד כדי להתחיל אתגר חיסכון.</p></div></article><article class="panel savings-panel"><div class="panel-heading"><div><h3>מחשבון חיסכון</h3><p>בדוק כמה כסף יכול להישאר אצלך אם מצמצמים הוצאה.</p></div></div><div class="savings-controls"><label>הוצאה חודשית לצמצום <input type="number" id="savingAmount" min="0" value="100"></label><label>אחוז צמצום <input type="range" id="savingPercent" min="5" max="100" value="25"><span id="savingPercentLabel">25%</span></label><div class="saving-result"><small>חיסכון אפשרי בשנה</small><b id="savingResult">₪300</b></div></div></article></section>
     <section id="view-business" class="view">
       <div id="businessRoot"></div>
     </section>

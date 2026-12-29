@@ -1,9 +1,10 @@
 /* MONEYTRACE — השביל (The Trail).
-   Integrated home module, not a separate app: it reads the existing
-   personal `transactions` the app already loaded/synced, and renders the
-   current month as a footprint trail inside the overview. It never writes
-   transactions; the only thing it saves is an optional leak limit the user
-   explicitly sets. */
+   Its own full page inside the existing app (view-trail), not a separate
+   app and not a squeezed overview panel: it reads the existing personal
+   `transactions` / business entries the app already loaded/synced and
+   renders the current month as a footprint trail up Everest. It never
+   writes transactions; the only thing it saves is an optional leak limit
+   the user explicitly sets. */
 (() => {
 'use strict';
 
@@ -317,68 +318,64 @@ const businessTrail = makeTrail({
   chips: ['איפה הכסף נעלם החודש?', 'כמה על קניות החודש?', 'כמה הלך השבוע?']
 });
 const trails = { personal: personalTrail, business: businessTrail };
-const hostOf = scope => document.querySelector(scope === 'business' ? '#mtBizTrail' : '#mtTrail');
-
-function renderPersonal() {
-  const overview = $('#view-overview');
-  if (!overview) return;
-  let host = $('#mtTrail');
+let currentScope = 'personal';
+const hostOf = () => document.querySelector('#mtTrail');
+function renderTrailPage() {
+  const pageHost = document.querySelector('#mtTrailHost');
+  if (!pageHost) return;
+  let host = document.querySelector('#mtTrail');
   if (!host) {
+    const scopeBar = document.createElement('div');
+    scopeBar.className = 'mt-trail-scope';
+    scopeBar.setAttribute('role', 'group');
+    scopeBar.setAttribute('aria-label', 'בחירת שביל');
+    scopeBar.innerHTML =
+      '<button type="button" data-mt-trail-scope="personal">⛰ השביל שלי</button>' +
+      '<button type="button" data-mt-trail-scope="business">⛺ שביל העסק</button>';
     host = document.createElement('section');
     host.id = 'mtTrail';
     host.className = 'mt-trail';
-    host.setAttribute('aria-label', 'השביל — החודש שלך על מפה');
-    const welcome = overview.querySelector('.personal-welcome');
-    if (welcome) welcome.insertAdjacentElement('afterend', host);
-    else overview.prepend(host);
+    host.setAttribute('aria-label', 'השביל — החודש שלך על ההר');
+    pageHost.append(scopeBar, host);
   }
-  personalTrail.render(host);
+  pageHost.querySelectorAll('[data-mt-trail-scope]').forEach(b => {
+    const on = b.dataset.mtTrailScope === currentScope;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  trails[currentScope].render(host);
 }
-function renderBusiness() {
-  const root = $('#businessRoot');
-  const page = root?.querySelector('.business-page');
-  const activeTab = root?.querySelector('.business-tab.active')?.dataset.bizView;
-  if (!page || activeTab !== 'dashboard') return;
-  const tx = getBusinessTransactions();
-  const sig = tx.length + ':' + tx.reduce((s, t) => s + amountOf(t), 0);
-  let host = $('#mtBizTrail');
-  if (host && host.dataset.sig === sig) return; // avoid observer loop
-  if (!host) {
-    host = document.createElement('section');
-    host.id = 'mtBizTrail';
-    host.className = 'mt-trail mt-trail-business';
-    host.setAttribute('aria-label', 'השביל העסקי — החודש של העסק על מפה');
-    const head = page.querySelector('.business-dashboard-head');
-    if (head) head.insertAdjacentElement('afterend', host);
-    else page.prepend(host);
-  }
-  host.dataset.sig = sig;
-  businessTrail.render(host);
-}
-function renderAll() { renderPersonal(); renderBusiness(); }
+function renderAll() { renderTrailPage(); }
 
 document.addEventListener('input', e => {
   const scope = e.target?.dataset?.mtTrailRange;
-  if (scope && trails[scope]) trails[scope].scrub(hostOf(scope), Number(e.target.value));
+  if (scope && trails[scope]) trails[scope].scrub(hostOf(), Number(e.target.value));
 });
 document.addEventListener('submit', e => {
   const scope = e.target?.dataset?.mtTrailAsk;
   if (!scope || !trails[scope]) return;
   e.preventDefault();
   trails[scope].state.askedQuestion = e.target.querySelector('input')?.value.trim() || '';
-  trails[scope].render(hostOf(scope));
+  trails[scope].render(hostOf());
 });
 document.addEventListener('click', e => {
+  const scopeBtn = e.target.closest('[data-mt-trail-scope]');
+  if (scopeBtn && trails[scopeBtn.dataset.mtTrailScope]) {
+    currentScope = scopeBtn.dataset.mtTrailScope;
+    renderTrailPage();
+    return;
+  }
   const chip = e.target.closest('[data-mt-trail-q]');
   if (chip) {
     const trail = trails[chip.dataset.mtTrailQ];
-    if (trail) { trail.state.askedQuestion = chip.dataset.q; trail.render(hostOf(chip.dataset.mtTrailQ)); }
+    if (trail) { trail.state.askedQuestion = chip.dataset.q; trail.render(hostOf()); }
     return;
   }
   const add = e.target.closest('[data-mt-trail-add]');
   if (add) {
     if (add.dataset.mtTrailAdd === 'business') {
-      document.querySelector('[data-biz-view="cashflow"]')?.click();
+      document.querySelector('.sidebar [data-view="business"]')?.click();
+      setTimeout(() => document.querySelector('[data-biz-view="cashflow"]')?.click(), 60);
     } else $('#quickAdd')?.click();
     return;
   }
@@ -390,17 +387,13 @@ document.addEventListener('click', e => {
     if (!a.leak) return;
     try { localStorage.setItem(limitKey(trail.cfg.scope, a.leak), String(a.leak.suggestedLimit)); } catch {}
     if (typeof showToast === 'function') showToast('הגבול נשמר על השביל');
-    const host = hostOf(trail.cfg.scope);
-    if (host) delete host.dataset.sig;
-    trail.render(host);
+    trail.render(hostOf());
   }
 });
 window.addEventListener('mt:user-ready', renderAll);
 window.addEventListener('mt:financial-settings-loaded', renderAll);
 const recent = document.querySelector('#recentRows');
-if (recent) new MutationObserver(() => renderPersonal()).observe(recent, { childList: true, subtree: true });
-const businessRoot = document.querySelector('#businessRoot');
-if (businessRoot) new MutationObserver(() => renderBusiness()).observe(businessRoot, { childList: true, subtree: true });
+if (recent) new MutationObserver(() => renderTrailPage()).observe(recent, { childList: true, subtree: true });
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', renderAll);
 else renderAll();
 window.MoneytraceTrail = { refresh: renderAll, analyze, answerQuestion, businessEntriesToTransactions };
