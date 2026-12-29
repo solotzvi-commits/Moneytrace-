@@ -1,11 +1,11 @@
-const CACHE='moneytrace-release-v73';
+const CACHE='moneytrace-release-v74';
 // Every same-origin script/style the app can load must be precached, eager
 // (index.html) and lazy (js/runtime/feature-loader.js groups + pdfjs-config),
 // or a first-ever offline open of that view fails. tests/sw-precache.test.cjs
 // enforces this against both sources; add new modules here when adding them.
 const ASSETS=[
  './','./index.html','./manifest.webmanifest',
- './styles.css','./app-polish.css','./money-trail.css','./import-review.css','./auth-social.css',
+ './styles.css','./app-polish.css','./money-trail.css','./import-review.css','./auth-social.css','./everest.css',
  './language.js','./pwa-install.js','./supabase-config.js','./passkey-auth.js',
  './csv-safety.js','./date-validation.js','./personal-transaction-sync.js',
  './legacy-personal-transaction-recovery.js','./backup-restore.js',

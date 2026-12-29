@@ -6,17 +6,18 @@
   const backdrop=document.getElementById('mobileMoreBackdrop');
   const list=document.getElementById('mobileMoreLinks');
   const closeButton=document.getElementById('mobileMoreClose');
-  const coreDefault=['overview','transactions','insights','savings'];
+  const coreDefault=['overview','trail','transactions','insights'];
+  const legacyDefault=['overview','transactions','insights','savings'];
   const storageKey=()=>`moneytrace_mobile_tabs_v1_${window.mtUser?.id||'local'}`;
   let selected=[...coreDefault];
   const labels={
-    overview:['◫','סקירה'],transactions:['↕','תנועות'],subscriptions:['⟳','מנויים'],
-    insights:['✧','תובנות'],savings:['◎','חיסכון'],connect:['⌁','חיבור חשבון'],business:['▣','ניהול עסק'],
+    overview:['⛺','בית'],trail:['⛰','השביל'],transactions:['↕','יומן'],subscriptions:['⟳','מחנות'],
+    insights:['✧','מזג אוויר'],savings:['◎','פסגה'],connect:['⌁','חיבור חשבון'],business:['▣','מחנה בסיס'],
     budgets:['₪','תקציב'],goals:['◎','יעדים'],assistant:['✧','AI'],admin:['▥','נתוני שימוש']
   };
   if(!nav||!trigger||!backdrop||!list)return;
   const sources=()=>[...document.querySelectorAll('.sidebar [data-view]')].filter(b=>b.dataset.view&&!b.classList.contains('hidden')&&!b.hidden&&!b.closest('.hidden'));
-  const read=()=>{try{const raw=JSON.parse(localStorage.getItem(storageKey())||'null');if(Array.isArray(raw)&&raw.length===4){const migrated=raw.map(x=>x==='goals'?'savings':x);if(new Set(migrated).size===4&&migrated.every(x=>labels[x]))selected=migrated}}catch{}};
+  const read=()=>{try{const raw=JSON.parse(localStorage.getItem(storageKey())||'null');if(Array.isArray(raw)&&raw.length===4){const migrated=raw.map(x=>x==='goals'?'savings':x);if(new Set(migrated).size===4&&migrated.every(x=>labels[x]))selected=JSON.stringify(migrated)===JSON.stringify(legacyDefault)?[...coreDefault]:migrated}}catch{}};
   const save=()=>{try{localStorage.setItem(storageKey(),JSON.stringify(selected))}catch{}};
   // A stored tab can outlive its view (admin revoked, legacy 'budgets'/
   // 'assistant' with no sidebar source): substitute the first unused
