@@ -1,4 +1,4 @@
-const CACHE='moneytrace-release-v75';
+const CACHE='moneytrace-release-v76';
 // Every same-origin script/style the app can load must be precached, eager
 // (index.html) and lazy (js/runtime/feature-loader.js groups + pdfjs-config),
 // or a first-ever offline open of that view fails. tests/sw-precache.test.cjs
@@ -10,7 +10,7 @@ const ASSETS=[
  './csv-safety.js','./date-validation.js','./personal-transaction-sync.js',
  './legacy-personal-transaction-recovery.js','./backup-restore.js',
  './transaction-import-review.js','./statement-import.js','./device-data-wipe.js',
- './app.js','./features.js','./money-trail.js','./everest-fx.js','./js/runtime/feature-loader.js','./profile-settings.js',
+ './app.js','./features.js','./money-trail.js','./js/runtime/feature-loader.js','./profile-settings.js',
  './share-app.js','./moneytrace-4.0-security.js','./moneytrace-security-center.js',
  './mobile-nav.js','./app-shell.js','./contextual-section-menu.js','./password-visibility.js',
  // Lazy groups (feature-loader): insights / subscriptions / business / assistant / admin / pdf
