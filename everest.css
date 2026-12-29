@@ -1,316 +1,244 @@
-/* MONEYTRACE — Everest theme layer.
-   The whole app is one expedition: night sky + topographic contours behind
-   every view, deep-green glass panels, one gold accent (the trail), red
-   only for leaks/debt. Loaded last so it re-skins existing components
-   without touching their logic or data. Light theme = snowfield variant. */
+/* MONEYTRACE — Everest survey sheet.
+   Not bubbles: the app is a printed expedition map + ledger.
+   Warm paper, ink, hairline rules, contour lines, one ochre route,
+   red only as a survey stamp for leaks/debt. No glass, no glow,
+   no gradients-as-decoration, no floating pills, no emoji art.
+   Loaded last; re-skins existing components, touches no logic/data. */
 :root{
-  --bg:#06120d;--panel:rgba(13,34,25,.82);--panel2:rgba(18,44,32,.85);
-  --line:rgba(214,178,94,.22);--text:#f3ead2;--muted:#a9bfa9;
-  --green:#7fe3b1;--green2:#123528;--blue:#9fc6e8;--orange:#f2c14e;
-  --red:#ff8a76;--purple:#c9b8e8;--radius:18px;
-  --mt-accent:#f2c14e;--mt-accent-soft:rgba(242,193,78,.13);
-  --mt-border:rgba(214,178,94,.22);
-  --ev-gold:#f2c14e;--ev-gold-soft:rgba(242,193,78,.14);
-  --ev-ink:#241a02;--ev-cream:#f7efdb;--ev-sage:#b9c9b8;
+  --bg:#f3eee2;--panel:#faf6ea;--panel2:#ece4d0;
+  --line:rgba(24,37,28,.18);--text:#18251c;--muted:#5a6a5e;
+  --green:#1f5c40;--green2:#dce8d8;--blue:#33566e;--orange:#b07d1e;
+  --red:#b83a26;--purple:#5a4a6e;--radius:3px;
+  --mt-accent:#b07d1e;--mt-accent-soft:rgba(176,125,30,.12);
+  --mt-border:rgba(24,37,28,.18);
+  --ev-paper:#f3eee2;--ev-paper2:#faf6ea;--ev-ink:#18251c;
+  --ev-ink2:#43534a;--ev-route:#b07d1e;--ev-stamp:#b83a26;
+  --ev-cream:#18251c;--ev-sage:#5a6a5e;--ev-gold:#b07d1e;
 }
 body{
   background:
-    repeating-radial-gradient(ellipse 760px 420px at 88% -8%,transparent 0 34px,rgba(214,178,94,.07) 34px 35px,transparent 35px 70px),
-    repeating-radial-gradient(ellipse 900px 520px at 4% 112%,transparent 0 40px,rgba(127,227,177,.05) 40px 41px,transparent 41px 82px),
-    radial-gradient(ellipse at 50% -20%,#123528 0,transparent 55%),
-    linear-gradient(180deg,#081a12 0%,#06120d 45%,#04100b 100%);
-  background-attachment:fixed;color:var(--text);
+    repeating-radial-gradient(ellipse 720px 420px at 92% -10%,transparent 0 34px,rgba(24,37,28,.055) 34px 35px,transparent 35px 70px),
+    repeating-radial-gradient(ellipse 820px 500px at 2% 112%,transparent 0 40px,rgba(176,125,30,.06) 40px 41px,transparent 41px 82px),
+    linear-gradient(rgba(24,37,28,.035) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(24,37,28,.035) 1px,transparent 1px),
+    var(--ev-paper);
+  background-size:auto,auto,28px 28px,28px 28px,auto;
+  color:var(--ev-ink);
 }
-/* Ridge silhouette pinned to the horizon of every screen. */
-body::after{
-  content:"";position:fixed;inset:auto 0 0 0;height:120px;pointer-events:none;z-index:0;
-  background:linear-gradient(180deg,rgba(226,238,255,.10),rgba(4,16,11,.55));
-  clip-path:polygon(0 78%,7% 52%,13% 68%,21% 34%,28% 58%,36% 22%,44% 50%,52% 14%,60% 44%,68% 26%,76% 54%,84% 30%,91% 56%,100% 38%,100% 100%,0 100%);
-}
-#mainApp{position:relative;z-index:1}
+body::before,body::after{content:none!important}
+#mainApp{position:relative;z-index:1;color:var(--ev-ink)}
+::selection{background:var(--ev-route);color:#fff8e6}
 
-/* Sidebar = base-camp board */
-.sidebar{background:linear-gradient(180deg,rgba(8,26,18,.96),rgba(5,18,12,.96));border-left:1px solid var(--mt-border)}
-.brand{color:var(--ev-cream)}
-.brand small{color:var(--ev-sage)}
-.brand-mark{background:linear-gradient(145deg,#f2c14e,#c9962e);color:var(--ev-ink);box-shadow:0 8px 25px rgba(242,193,78,.28)}
-.nav-item{color:#c4d4bf;border-radius:13px}
-.nav-item:hover{background:rgba(242,193,78,.09);color:var(--ev-cream)}
-.nav-item.active{background:linear-gradient(90deg,rgba(242,193,78,.20),rgba(242,193,78,.06));color:#ffd970;box-shadow:inset 2px 0 0 var(--ev-gold)}
-.secure{background:rgba(13,34,25,.8);border:1px solid var(--mt-border)}
-.secure-icon{background:#173d2c;color:var(--green)}
-.version{color:#7d927d}
+/* Media can never float over the ledger. (The "video" in the
+   2026-12-29 screenshot was an OS picture-in-picture window from
+   another app — there is no <video> in Moneytrace — but in-app
+   media and hero decorations are now pinned in normal flow.) */
+video,iframe,img{max-width:100%}
+video{display:block;position:static}
 
-/* Top bar */
-.topbar{border-bottom:1px solid var(--mt-border)}
-.eyebrow{color:var(--ev-gold);letter-spacing:.08em}
-.topbar h1{color:var(--ev-cream)}
-.avatar{background:rgba(13,34,25,.9);border-color:var(--mt-border);color:#ffd970}
-.demo-pill,.soft-badge{border-color:rgba(242,193,78,.45);color:#ffd970;background:rgba(242,193,78,.10)}
+/* Sidebar = map margin */
+.sidebar{background:#e9e1cd;border-inline-end:1px solid rgba(24,37,28,.28);box-shadow:none}
+.brand{color:var(--ev-ink);letter-spacing:.14em}
+.brand small{color:var(--ev-ink2);letter-spacing:0}
+.brand-mark{background:var(--ev-ink);color:#f3eee2;border-radius:3px;box-shadow:none}
+.nav-item{color:var(--ev-ink2);border-radius:3px}
+.nav-item:hover{background:rgba(24,37,28,.07);color:var(--ev-ink)}
+.nav-item.active{background:var(--ev-ink);color:#f3eee2;box-shadow:inset 3px 0 0 var(--ev-route);font-weight:800}
+.secure{background:transparent;border:1px solid rgba(24,37,28,.28);border-radius:3px}
+.secure-icon{background:transparent;color:var(--green);border:1px solid rgba(24,37,28,.35);border-radius:50%}
+.version{color:#7a8577}
 
-/* Panels & cards = glass tents */
+/* Top bar = sheet header */
+.topbar{border-bottom:2px solid var(--ev-ink)}
+.eyebrow{color:var(--ev-route);letter-spacing:.18em;font-weight:700;text-transform:uppercase}
+.topbar h1{color:var(--ev-ink);letter-spacing:-.02em}
+.avatar{background:transparent;border:1px solid var(--ev-ink);color:var(--ev-ink);border-radius:50%}
+.demo-pill,.soft-badge{border:1px solid var(--ev-route);color:#7a560e;background:transparent;border-radius:3px}
+
+/* Sections are ledger entries, not bubbles: a rule on top,
+   paper underneath, square corners, no shadow, no glass. */
 .stat-card,.panel,.insight-card,.bank-card,.subscription-item,.smart-item,
 .personal-metric,.personal-module,.feature-card{
-  background:linear-gradient(150deg,rgba(18,44,32,.88),rgba(9,26,18,.88));
-  border:1px solid var(--mt-border);border-radius:var(--radius);
-  box-shadow:0 14px 36px rgba(0,0,0,.30);color:var(--text);
+  background:transparent;border:0;border-top:2px solid var(--ev-ink);
+  border-radius:0;box-shadow:none;color:var(--ev-ink);backdrop-filter:none;
 }
-.panel-heading h3,.section-intro h2,.welcome-row h2{color:var(--ev-cream)}
+.stat-card::before,.panel::before,.personal-metric::before,
+.personal-module::before,.insight-card::before{content:none!important}
+.panel-heading h3,.section-intro h2,.welcome-row h2{color:var(--ev-ink)}
 .panel-heading p,.section-intro p,.welcome-row p,.hint{color:var(--muted)}
-.stat-label{color:var(--ev-sage)}
-.stat-value{color:var(--ev-cream)}
-.insight-box{border-color:rgba(127,227,177,.35);background:linear-gradient(120deg,rgba(23,61,44,.9),rgba(13,34,25,.9))}
-.insight-box b{color:#a6f0d1}.insight-box p{color:#cfe0cb}
-.text-button{color:#ffd970}
-.sparkle{color:var(--ev-gold)}
-.donut-center b{color:var(--ev-cream)}
-.legend-item{color:#d8e4d2}
-th{color:#93a98f}td{color:#dfe8d8;border-bottom-color:rgba(214,178,94,.12)}
-.merchant{color:var(--ev-cream)}
-.merchant-icon,.subscription-logo{background:rgba(242,193,78,.12);color:#ffd970}
-.category-tag{background:rgba(242,193,78,.10);color:#e8d9ae}
-.amount-income{color:var(--green)}.amount-expense{color:#ffb3a6}
+.stat-label{color:var(--ev-ink2);letter-spacing:.08em;text-transform:uppercase;font-size:11px}
+.stat-value{color:var(--ev-ink);font-variant-numeric:tabular-nums}
+.insight-box{border:0;border-inline-start:3px solid var(--ev-route);border-radius:0;background:rgba(176,125,30,.08)}
+.insight-box b{color:var(--ev-ink)}.insight-box p{color:var(--ev-ink2)}
+.text-button{color:#7a560e;text-decoration:underline;text-underline-offset:3px}
+.sparkle{color:var(--ev-route)}
+.donut{filter:none}
+.donut:before{background:var(--ev-paper)!important}
+.donut-center b{color:var(--ev-ink)}
+.legend-item{color:var(--ev-ink2)}
+th{color:#7a8577;letter-spacing:.1em;text-transform:uppercase}
+td{color:var(--ev-ink);border-bottom:1px solid rgba(24,37,28,.14);font-variant-numeric:tabular-nums}
+tbody tr:hover{background:rgba(176,125,30,.06)}
+.merchant{color:var(--ev-ink)}
+.merchant-icon,.subscription-logo,.personal-metric-icon,.personal-insight-mark{
+  background:transparent!important;border:1px solid rgba(24,37,28,.35);
+  border-radius:50%!important;color:var(--ev-ink)!important;box-shadow:none!important}
+.category-tag{background:transparent;border:1px solid rgba(24,37,28,.3);color:var(--ev-ink2);border-radius:3px}
+.amount-income{color:var(--green)}.amount-expense{color:var(--ev-stamp)}
+.empty{border:1px dashed rgba(24,37,28,.4);border-radius:3px;background:transparent}
 
-/* Buttons & inputs */
-.primary{background:linear-gradient(135deg,#ffd970,#e8ae2e);color:var(--ev-ink);box-shadow:0 7px 22px rgba(242,193,78,.25)}
-.secondary,.upload-button{background:rgba(13,34,25,.85);border:1px solid var(--mt-border);color:var(--ev-cream)}
-.secondary:hover,.upload-button:hover{border-color:rgba(242,193,78,.55)}
-.search,input,select,textarea{background:rgba(4,16,11,.75);border:1px solid rgba(214,178,94,.32);color:var(--ev-cream)}
-input:focus,select:focus,textarea:focus,.search:focus{border-color:var(--ev-gold)}
-.notice{border-color:rgba(242,193,78,.4);background:rgba(43,33,10,.55)}
-.notice b{color:#ffd970}.notice p{color:#e3d3a8}
-.toast{background:#f7efdb;color:#17301f}
+/* Buttons & inputs: ink stamp / ruled field */
+.primary{background:var(--ev-ink)!important;color:#f3eee2!important;border-radius:3px!important;
+  box-shadow:none!important;font-weight:800}
+.primary::after{content:none!important}
+.primary:hover{background:#24382a!important;filter:none}
+.secondary,.upload-button{background:transparent;border:1px solid var(--ev-ink);
+  color:var(--ev-ink);border-radius:3px;backdrop-filter:none}
+.secondary:hover,.upload-button:hover{background:rgba(24,37,28,.06);border-color:var(--ev-ink)}
+.search,input,select,textarea{background:#fffdf6;border:1px solid rgba(24,37,28,.4);
+  color:var(--ev-ink);border-radius:3px;box-shadow:none}
+input:focus,select:focus,textarea:focus,.search:focus{border-color:var(--ev-route);
+  box-shadow:0 2px 0 var(--ev-route);outline:none}
+.notice{border:1px solid var(--ev-route);border-radius:3px;background:rgba(176,125,30,.08)}
+.notice b{color:#7a560e}.notice p{color:var(--ev-ink2)}
+.toast{background:var(--ev-ink);color:#f3eee2;border-radius:3px;box-shadow:none;font-weight:700}
 
-/* Home: balance is your altitude, Everest behind it */
-.personal-welcome{border-bottom:1px solid var(--mt-border)}
-.personal-kicker{color:var(--ev-gold);letter-spacing:.16em}
-.personal-welcome h2{color:var(--ev-cream)}
-.personal-welcome p{color:var(--ev-sage)}
+/* Home: altitude is a survey reading, printed big on the sheet.
+   No panel, no overlay art — value in normal flow, nothing on top. */
+.personal-welcome{border-bottom:1px solid rgba(24,37,28,.28)}
+.personal-kicker{color:var(--ev-route);letter-spacing:.2em}
+.personal-welcome h2{color:var(--ev-ink)}
+.personal-welcome p{color:var(--ev-ink2)}
 .personal-balance-panel{
-  border:1px solid rgba(214,178,94,.4);border-radius:22px;color:var(--ev-cream);
-  background:
-    repeating-radial-gradient(ellipse 480px 260px at 90% -20%,transparent 0 26px,rgba(214,178,94,.13) 26px 27px,transparent 27px 54px),
-    linear-gradient(155deg,#0e2c1e 0%,#081c12 58%,#05130c 100%);
-  box-shadow:0 20px 48px rgba(0,0,0,.4);
+  position:relative;overflow:visible;isolation:isolate;
+  border:0;border-top:3px solid var(--ev-ink);border-bottom:1px solid rgba(24,37,28,.35);
+  border-radius:0;box-shadow:none;color:var(--ev-ink);
+  background:repeating-radial-gradient(ellipse 460px 240px at 94% -30%,transparent 0 24px,rgba(24,37,28,.07) 24px 25px,transparent 25px 50px);
+  padding:20px 2px 18px!important;margin-bottom:0;
 }
-.personal-balance-panel::before{
-  content:"";position:absolute;inset:auto 0 0 0;height:64px;pointer-events:none;
-  background:linear-gradient(180deg,rgba(226,238,255,.16),rgba(4,16,11,.5));
-  clip-path:polygon(0 70%,12% 38%,24% 62%,38% 18%,52% 52%,64% 8%,78% 44%,90% 24%,100% 48%,100% 100%,0 100%);
-}
-.personal-balance-value{color:#ffd970}
-.personal-balance-icon{border-color:rgba(242,193,78,.5);color:#ffd970;background:rgba(242,193,78,.08)}
-.personal-balance-foot{color:var(--ev-sage)}
-.personal-balance-dot{background:var(--ev-gold);box-shadow:0 0 0 4px rgba(242,193,78,.18)}
-.personal-label{color:var(--ev-cream);font-weight:700}
-.personal-period,.personal-period-chip{color:#ffd970}
-.personal-metric-icon{color:#ffd970}
-.personal-metric strong{color:var(--ev-cream)}
-.personal-module-heading h3{color:var(--ev-cream)}
-.personal-module-heading p{color:var(--muted)}
+.personal-balance-panel::before,.personal-balance-panel::after{content:none!important}
+.personal-balance-top,.personal-balance-value,.personal-balance-foot{position:static;z-index:auto}
+.personal-label{color:var(--ev-ink);font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:12px}
+.personal-period{color:var(--ev-ink2)}
+.personal-balance-value{color:var(--ev-ink);background:none;-webkit-text-fill-color:currentColor;
+  font-size:clamp(52px,11vw,84px)!important;font-weight:900;line-height:1.02;
+  letter-spacing:-.03em;font-variant-numeric:tabular-nums;filter:none;animation:none}
+.personal-balance-icon{border:1.5px solid var(--ev-ink);color:var(--ev-ink);
+  background:transparent;border-radius:50%}
+.personal-balance-foot{color:var(--ev-ink2)}
+.personal-balance-dot{background:var(--ev-route);box-shadow:none;border-radius:50%}
 
-/* Trail page: its own full screen, not a squeezed panel */
-#view-trail .mt-trail{margin:0;padding:26px;border-radius:26px}
-#view-trail .mt-trail-grid{grid-template-columns:minmax(320px,520px) 1fr;gap:22px}
-#view-trail .mt-trail-head h2{font-size:42px}
+/* Metrics: one ruled strip, divided by hairlines — not three bubbles */
+.personal-metrics{gap:0;border-bottom:1px solid rgba(24,37,28,.35);margin-bottom:8px}
+.personal-metric{border-top:0;padding:16px 14px}
+.personal-metric+.personal-metric{border-inline-start:1px solid rgba(24,37,28,.22)}
+.personal-metric-head{color:var(--ev-ink2);letter-spacing:.08em;text-transform:uppercase;font-size:11px}
+.personal-metric strong{color:var(--ev-ink);font-variant-numeric:tabular-nums}
+.personal-metric small{color:var(--muted)}
+
+/* Numbered sections, like plates in an atlas */
+#view-overview{counter-reset:ev-plate}
+.personal-module{counter-increment:ev-plate;padding:20px 2px}
+.personal-module-heading h3{color:var(--ev-ink)}
+.personal-module-heading h3::before{content:counter(ev-plate,decimal-leading-zero)" — ";
+  color:var(--ev-route);font-variant-numeric:tabular-nums}
+.personal-module-heading p{color:var(--muted)}
+.personal-period-chip{border:1px solid rgba(24,37,28,.35);border-radius:3px;color:var(--ev-ink2)}
+
+/* Trail page: the map plate itself */
+#view-trail .mt-trail{margin:0;padding:22px 2px;border-radius:0}
+#view-trail .mt-trail-grid{grid-template-columns:minmax(320px,520px) 1fr;gap:26px}
+#view-trail .mt-trail-head h2{font-size:42px;color:var(--ev-ink)}
 #view-trail .mt-trail-balance strong{font-size:38px}
-.mt-trail-scope{display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap}
+.mt-trail-scope{display:flex;gap:0;margin:0 0 14px;flex-wrap:wrap}
 .mt-trail-scope button{
-  min-height:44px;border-radius:999px;padding:9px 20px;cursor:pointer;
-  border:1px solid rgba(214,178,94,.5);background:rgba(4,16,11,.6);
-  color:#f3ead2;font:700 13px inherit;
+  min-height:44px;border-radius:0;padding:9px 20px;cursor:pointer;
+  border:1px solid var(--ev-ink);background:transparent;
+  color:var(--ev-ink);font:700 13px inherit;
 }
-.mt-trail-scope button.active{background:#f2c14e;color:#241a02;border-color:#f2c14e}
-.mt-trail-scope button:focus-visible{outline:2px solid #ffd970;outline-offset:2px}
+.mt-trail-scope button+button{border-inline-start:0}
+.mt-trail-scope button.active{background:var(--ev-ink);color:#f3eee2}
+.mt-trail-scope button:focus-visible{outline:2px solid var(--ev-route);outline-offset:2px}
 @media(max-width:820px){
-  #view-trail .mt-trail{padding:16px;border-radius:20px}
+  #view-trail .mt-trail{padding:16px 2px}
   #view-trail .mt-trail-grid{grid-template-columns:1fr}
   #view-trail .mt-trail-head h2{font-size:32px}
   #view-trail .mt-trail-balance strong{font-size:29px}
 }
 
-/* Business = base camp */
-#view-business{--biz-accent:#f2c14e;--biz-accent-soft:rgba(242,193,78,.12);--biz-border:rgba(214,178,94,.22)}
+/* Business = base-camp ledger, same sheet */
+#view-business{--biz-accent:#b07d1e;--biz-accent-soft:rgba(176,125,30,.12);--biz-border:rgba(24,37,28,.22)}
 #businessRoot .business-hero{
-  border:1px solid rgba(214,178,94,.4);border-radius:22px;
-  background:
-    repeating-radial-gradient(ellipse 520px 280px at 92% -30%,transparent 0 28px,rgba(214,178,94,.12) 28px 29px,transparent 29px 58px),
-    linear-gradient(155deg,#0e2c1e,#05130c);
+  border:0;border-top:3px solid var(--ev-ink);border-bottom:1px solid rgba(24,37,28,.35);
+  border-radius:0;box-shadow:none;color:var(--ev-ink);
+  background:repeating-radial-gradient(ellipse 500px 260px at 94% -40%,transparent 0 26px,rgba(24,37,28,.07) 26px 27px,transparent 27px 54px);
 }
 #businessRoot .business-stat,#businessRoot .business-quick-actions,
 #businessRoot .business-dashboard-card,#businessRoot .business-section,
 #businessRoot .business-form{
-  background:linear-gradient(150deg,rgba(18,44,32,.88),rgba(9,26,18,.88));
-  border:1px solid var(--mt-border);border-radius:var(--radius);
+  background:transparent;border:0;border-top:2px solid var(--ev-ink);
+  border-radius:0;box-shadow:none;color:var(--ev-ink);
 }
-#businessRoot .business-tab.active{color:#ffd970}
-#businessRoot .business-quick-buttons button:first-child{background:#f2c14e;border-color:#f2c14e;color:var(--ev-ink)}
+#businessRoot .business-tab.active{color:#7a560e}
+#businessRoot .business-quick-buttons button:first-child{background:var(--ev-ink);border-color:var(--ev-ink);color:#f3eee2}
 
-/* Mobile nav + sheets + dialogs */
-.mobile-nav{background:rgba(5,18,12,.96);border-top:1px solid var(--mt-border);backdrop-filter:blur(16px)}
-.mobile-nav button{color:#c4d4bf}
-.mobile-nav button.active{color:#ffd970}
-.mobile-more-sheet{background:#0a2015;color:var(--ev-cream);border-top:1px solid var(--mt-border)}
-.mobile-more-link{color:var(--ev-cream)}
-.modal,.profile-menu,.workspace-card{background:#0a2015;border:1px solid var(--mt-border);color:var(--ev-cream)}
-.profile-menu button{color:#dfe8d8}
-.profile-menu button:hover{background:rgba(242,193,78,.10);color:#ffd970}
-.workspace-options button{background:rgba(18,44,32,.9);border-color:var(--mt-border);color:var(--ev-cream)}
-.workspace-options button:hover{border-color:rgba(242,193,78,.6);background:rgba(242,193,78,.10)}
-.workspace-mark{background:linear-gradient(145deg,#f2c14e,#c9962e);color:var(--ev-ink)}
-.context-section-menu{background:#0a2015;color:var(--ev-cream);border:1px solid var(--mt-border)}
+/* Mobile nav: solid ink bar, square, no floating pill */
+.mobile-nav{left:0;right:0;bottom:0;border-radius:0;
+  background:var(--ev-ink);border-top:2px solid var(--ev-route);
+  box-shadow:none;backdrop-filter:none}
+.mobile-nav button{color:#cfc7ae;border-radius:0}
+.mobile-nav button.active{color:#e8b64c;text-shadow:none;background:transparent}
+.mobile-nav button.active span,.mobile-nav button.active svg{filter:none;transform:none}
+.mobile-more-sheet{background:var(--ev-paper2);color:var(--ev-ink);
+  border-top:2px solid var(--ev-ink);border-radius:0;box-shadow:none}
+.mobile-more-link{color:var(--ev-ink);border:1px solid rgba(24,37,28,.3);border-radius:3px;background:transparent}
+.modal,.profile-menu,.workspace-card{background:var(--ev-paper2);
+  border:1.5px solid var(--ev-ink);border-radius:4px;color:var(--ev-ink);box-shadow:none}
+.profile-menu button{color:var(--ev-ink);border-radius:3px}
+.profile-menu button:hover{background:rgba(24,37,28,.07);color:var(--ev-ink)}
+.workspace-options button{background:transparent;border:1px solid rgba(24,37,28,.4);
+  border-radius:3px;color:var(--ev-ink)}
+.workspace-options button:hover{border-color:var(--ev-ink);background:rgba(24,37,28,.05)}
+.workspace-mark{background:var(--ev-ink);color:#f3eee2;border-radius:3px}
+.context-section-menu{background:var(--ev-paper2);color:var(--ev-ink);
+  border:1.5px solid var(--ev-ink);border-radius:4px;box-shadow:none}
 
-/* Login gate joins the expedition too */
+/* Login gate: first page of the atlas */
 #loginGate{background:
-  repeating-radial-gradient(ellipse 640px 380px at 85% -10%,transparent 0 32px,rgba(214,178,94,.10) 32px 33px,transparent 33px 66px),
-  linear-gradient(180deg,#0a2015,#04100b)!important}
-#loginGate>div{background:rgba(10,32,21,.92)!important;border-color:rgba(214,178,94,.35)!important}
+  repeating-radial-gradient(ellipse 640px 380px at 88% -12%,transparent 0 30px,rgba(24,37,28,.07) 30px 31px,transparent 31px 62px),
+  var(--ev-paper)!important;color:var(--ev-ink)!important}
+#loginGate>div{background:var(--ev-paper2)!important;border:1.5px solid var(--ev-ink)!important;
+  border-radius:4px!important;box-shadow:none!important;color:var(--ev-ink)}
+#loginGate p{color:var(--ev-ink2)!important}
+#loginGate input{background:#fffdf6!important;border:1px solid rgba(24,37,28,.45)!important;
+  color:var(--ev-ink)!important;border-radius:3px!important}
+#loginGate label{color:var(--ev-ink)!important}
 
-/* Light theme: snowfield, same mountain */
+/* Light theme: whiter sheet, same survey */
 body.mt-light{
-  --bg:#eef3ec;--panel:rgba(255,255,255,.92);--panel2:#f4f8f1;
-  --line:rgba(23,61,44,.18);--text:#17301f;--muted:#5c7260;
-  --mt-border:rgba(23,61,44,.18);--ev-cream:#17301f;--ev-sage:#5c7260;
+  --bg:#faf7ee;--panel:#fffdf6;--panel2:#f3eee2;
+  --line:rgba(24,37,28,.16);--text:#18251c;--muted:#5a6a5e;
+  --mt-border:rgba(24,37,28,.16);
   background:
-    repeating-radial-gradient(ellipse 760px 420px at 88% -8%,transparent 0 34px,rgba(23,61,44,.08) 34px 35px,transparent 35px 70px),
-    linear-gradient(180deg,#f7faf3,#e9f0e4);
-  color:var(--text);
+    repeating-radial-gradient(ellipse 720px 420px at 92% -10%,transparent 0 34px,rgba(24,37,28,.045) 34px 35px,transparent 35px 70px),
+    #faf7ee;
+  color:var(--ev-ink);
 }
-body.mt-light::after{background:linear-gradient(180deg,rgba(23,61,44,.10),rgba(23,61,44,.22))}
-body.mt-light .sidebar{background:rgba(250,252,247,.97)}
-body.mt-light .brand,body.mt-light .topbar h1,body.mt-light .panel-heading h3,
-body.mt-light .section-intro h2,body.mt-light .stat-value{color:#17301f}
-body.mt-light .nav-item{color:#43584a}
-body.mt-light .nav-item.active{background:rgba(242,193,78,.22);color:#7a5a08}
-body.mt-light .stat-card,body.mt-light .panel,body.mt-light .insight-card,
-body.mt-light .bank-card,body.mt-light .subscription-item,
-body.mt-light .personal-metric,body.mt-light .personal-module{
-  background:rgba(255,255,255,.94);color:#17301f;box-shadow:0 10px 28px rgba(23,61,44,.10)}
-body.mt-light .search,body.mt-light input,body.mt-light select,body.mt-light textarea{
-  background:#fff;border-color:rgba(23,61,44,.28);color:#17301f}
-body.mt-light .secondary,body.mt-light .upload-button{background:#fff;color:#17301f}
-body.mt-light td{color:#2c4634}body.mt-light .merchant{color:#17301f}
-body.mt-light .legend-item{color:#43584a}
-body.mt-light .mobile-nav{background:rgba(250,252,247,.97)}
-body.mt-light .mobile-nav button{color:#43584a}
-body.mt-light .mobile-nav button.active{color:#7a5a08}
-body.mt-light .modal,body.mt-light .profile-menu,body.mt-light .workspace-card,
-body.mt-light .mobile-more-sheet{background:#fbfdf8;color:#17301f}
-body.mt-light .profile-menu button,body.mt-light .mobile-more-link{color:#2c4634}
-body.mt-light .workspace-options button{background:#f4f8f1;color:#17301f}
-body.mt-light .personal-welcome h2{color:#17301f}
-body.mt-light #businessRoot .business-stat,body.mt-light #businessRoot .business-section,
-body.mt-light #businessRoot .business-form,body.mt-light #businessRoot .business-quick-actions,
-body.mt-light #businessRoot .business-dashboard-card{background:rgba(255,255,255,.94)}
-@media(prefers-reduced-motion:reduce){body::after{transition:none}}
+body.mt-light .sidebar{background:#efe8d6}
+body.mt-light .mobile-nav{background:var(--ev-ink)}
+body.mt-light .mobile-nav button{color:#cfc7ae}
+body.mt-light .mobile-nav button.active{color:#e8b64c}
+body.mt-light .donut:before{background:#faf7ee!important}
 
-/* ===== EVEREST FLASH v3 — cinematic expedition =====
-   Aurora sky, falling snow (everest-fx.js), gold shimmer type,
-   glass tents with shine + tilt, floating glowing nav. */
-@property --ev-angle{syntax:'<angle>';initial-value:0deg;inherits:false}
-body{background:
-  radial-gradient(ellipse 80% 46% at 78% -6%,rgba(64,224,176,.20),transparent 60%),
-  radial-gradient(ellipse 70% 42% at 12% 2%,rgba(124,93,250,.16),transparent 60%),
-  radial-gradient(ellipse 60% 34% at 55% -10%,rgba(242,193,78,.15),transparent 62%),
-  repeating-radial-gradient(ellipse 760px 420px at 88% -8%,transparent 0 34px,rgba(214,178,94,.06) 34px 35px,transparent 35px 70px),
-  linear-gradient(180deg,#0a2418 0%,#06170f 42%,#030d08 100%)}
-body::before{content:"";position:fixed;inset:-22% -12% auto;height:62vh;z-index:0;pointer-events:none;
-  background:linear-gradient(105deg,transparent 18%,rgba(64,224,176,.17) 38%,rgba(124,93,250,.14) 55%,rgba(242,193,78,.12) 70%,transparent 86%);
-  filter:blur(46px);transform:skewY(-7deg);animation:evAurora 16s ease-in-out infinite alternate}
-@keyframes evAurora{from{transform:skewY(-7deg) translateX(-3%) scaleY(1)}to{transform:skewY(-4deg) translateX(4%) scaleY(1.28)}}
-#evSnow{position:fixed;inset:0;z-index:1;pointer-events:none}
-#mainApp,#loginGate{position:relative;z-index:2}
-::selection{background:#f2c14e;color:#241a02}
-::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:linear-gradient(#c9962e,#7a5a08);border-radius:99px}::-webkit-scrollbar-track{background:#05130c}
-
-/* Gold shimmer headline type */
-.topbar h1,.personal-welcome h2,.section-intro h2,.welcome-row h2,#view-trail .mt-trail-head h2{
-  background:linear-gradient(100deg,#f7efdb 22%,#ffd970 42%,#fff6d8 52%,#e8ae2e 64%,#f7efdb 84%);
-  background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
-  animation:evShimmer 7s linear infinite;letter-spacing:-.01em}
-@keyframes evShimmer{to{background-position:-220% 0}}
-.personal-balance-value{font-size:clamp(44px,9vw,72px)!important;font-weight:900;line-height:1.02;
-  background:linear-gradient(100deg,#ffe9a8,#f2c14e 40%,#fffbe9 52%,#e8ae2e 66%,#ffe9a8);
-  background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
-  animation:evShimmer 5.5s linear infinite;filter:drop-shadow(0 6px 26px rgba(242,193,78,.35));
-  font-variant-numeric:tabular-nums}
-.stat-value,.personal-metric strong{font-variant-numeric:tabular-nums}
-
-/* Hero = summit face with rotating gold rim */
-.personal-balance-panel{position:relative;overflow:hidden;border-radius:28px;padding:30px!important;
-  background:linear-gradient(160deg,rgba(18,58,40,.92),rgba(6,24,15,.94) 62%,rgba(4,16,10,.96));
-  box-shadow:0 30px 70px rgba(0,0,0,.5),0 0 0 1px rgba(242,193,78,.28),0 0 64px rgba(64,224,176,.12) inset}
-.personal-balance-panel::after{content:"🏔️";position:absolute;left:14px;bottom:6px;font-size:92px;opacity:.16;filter:saturate(1.3);pointer-events:none}
-
-/* Glass tents: shine sweep + tilt glow */
-.stat-card,.panel,.insight-card,.bank-card,.personal-metric,.personal-module,.feature-card,.subscription-item,.smart-item{
-  position:relative;overflow:hidden;backdrop-filter:blur(14px);
-  background:linear-gradient(150deg,rgba(24,56,40,.78),rgba(8,26,17,.86));
-  border:1px solid rgba(242,193,78,.24);border-radius:22px;
-  box-shadow:0 18px 44px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,246,216,.10);
-  transition:transform .28s cubic-bezier(.23,1,.32,1),box-shadow .28s,border-color .28s}
-.stat-card::before,.panel::before,.personal-metric::before,.personal-module::before,.insight-card::before{
-  content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;
-  background:radial-gradient(340px circle at var(--mx,50%) var(--my,50%),rgba(255,217,112,.16),transparent 62%)}
-.stat-card:hover::before,.panel:hover::before,.personal-metric:hover::before,.personal-module:hover::before,.insight-card:hover::before{opacity:1}
-@media(hover:hover){.stat-card:hover,.panel:hover,.insight-card:hover,.bank-card:hover{border-color:rgba(242,193,78,.55);box-shadow:0 26px 58px rgba(0,0,0,.46),0 0 34px rgba(242,193,78,.14)}}
-.ev-tilt{will-change:transform;transition:box-shadow .28s,border-color .28s}
-button:active,.primary:active,.secondary:active{transform:scale(.97)}
-button{transition:transform .14s cubic-bezier(.23,1,.32,1),filter .2s,box-shadow .25s}
-
-/* View entrance: climb in, staggered */
-.view.active>*{animation:evClimb .55s cubic-bezier(.23,1,.32,1) both}
-.view.active>*:nth-child(2){animation-delay:.06s}.view.active>*:nth-child(3){animation-delay:.12s}
-.view.active>*:nth-child(4){animation-delay:.18s}.view.active>*:nth-child(5){animation-delay:.24s}
-@keyframes evClimb{from{opacity:0;transform:translateY(22px) scale(.99)}to{opacity:1;transform:none}}
-
-/* Buttons: molten gold */
-.primary{position:relative;overflow:hidden;border-radius:15px!important;font-weight:800!important;
-  background:linear-gradient(120deg,#ffe9a8,#f2c14e 45%,#d99a1f)!important;color:#241a02!important;
-  box-shadow:0 12px 32px rgba(242,193,78,.34),inset 0 1px 0 #fffbe9}
-.primary::after{content:"";position:absolute;top:0;bottom:0;width:44%;left:-60%;transform:skewX(-22deg);
-  background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:evSweep 3.6s ease-in-out infinite}
-@keyframes evSweep{0%,55%{left:-60%}85%,100%{left:125%}}
-.primary:hover{filter:brightness(1.07);box-shadow:0 16px 40px rgba(242,193,78,.45)}
-.secondary,.upload-button{border-radius:15px!important;backdrop-filter:blur(10px)}
-
-/* Sidebar / nav glow */
-.brand-mark{animation:evPulse 3.2s ease-in-out infinite}
-@keyframes evPulse{0%,100%{box-shadow:0 8px 25px rgba(242,193,78,.3)}50%{box-shadow:0 8px 38px rgba(242,193,78,.62)}}
-.nav-item{transition:all .22s cubic-bezier(.23,1,.32,1)}
-.nav-item.active{background:linear-gradient(90deg,rgba(242,193,78,.3),rgba(242,193,78,.05));box-shadow:inset 3px 0 0 #ffd970,0 0 24px rgba(242,193,78,.16);font-weight:800}
-.mobile-nav{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));border-radius:24px;
-  border:1px solid rgba(242,193,78,.34);box-shadow:0 22px 54px rgba(0,0,0,.55),0 0 30px rgba(64,224,176,.10);
-  background:rgba(6,22,14,.88);backdrop-filter:blur(20px) saturate(1.4)}
-.mobile-nav button.active{color:#ffd970;text-shadow:0 0 16px rgba(242,193,78,.8)}
-.mobile-nav button.active span,.mobile-nav button.active svg{filter:drop-shadow(0 0 8px rgba(242,193,78,.85));transform:translateY(-2px) scale(1.12)}
-
-/* Data viz glow */
-.donut{filter:drop-shadow(0 0 26px rgba(85,214,165,.35))}
-progress,[class*="progress"]>div,[class*="bar-fill"]{background:linear-gradient(90deg,#40e0b0,#f2c14e)!important;box-shadow:0 0 16px rgba(242,193,78,.45)}
-.amount-income{color:#5df0b8;text-shadow:0 0 12px rgba(93,240,184,.35)}
-.merchant-icon,.subscription-logo,.personal-metric-icon{background:linear-gradient(145deg,rgba(242,193,78,.26),rgba(64,224,176,.16))!important;
-  border:1px solid rgba(242,193,78,.35);box-shadow:0 6px 18px rgba(0,0,0,.3)}
-tbody tr{transition:background .18s}tbody tr:hover{background:rgba(242,193,78,.06)}
-input:focus,select:focus,textarea:focus,.search:focus{box-shadow:0 0 0 3px rgba(242,193,78,.22),0 0 22px rgba(242,193,78,.18);outline:none}
-.modal{border-radius:26px!important;box-shadow:0 40px 100px rgba(0,0,0,.65),0 0 0 1px rgba(242,193,78,.3)}
-.toast{border-radius:16px!important;box-shadow:0 18px 44px rgba(0,0,0,.5);font-weight:800}
-
-/* Trail page goes full cinematic */
-#view-trail .mt-trail{border-radius:30px;border:1px solid rgba(242,193,78,.4);
-  background:radial-gradient(ellipse 70% 50% at 80% 0%,rgba(64,224,176,.16),transparent 60%),linear-gradient(165deg,rgba(16,50,34,.94),rgba(4,18,11,.97));
-  box-shadow:0 34px 80px rgba(0,0,0,.55),0 0 70px rgba(64,224,176,.10) inset}
-
-/* Login = base camp gate */
-#loginGate>div{border-radius:30px!important;backdrop-filter:blur(18px);
-  box-shadow:0 40px 100px rgba(0,0,0,.6),0 0 60px rgba(242,193,78,.12)}
-
-@media(max-width:820px){
-  .main{padding-bottom:118px!important}
-  .personal-balance-panel{padding:24px!important;border-radius:26px}
-  .topbar h1{font-size:30px}
+@media(max-width:700px){
+  .main{padding-bottom:calc(92px + env(safe-area-inset-bottom))!important}
+  .personal-balance-value{font-size:clamp(48px,14vw,64px)!important}
+  .personal-metric{padding:14px 10px}
+  .personal-metric:last-child{border-top:1px solid rgba(24,37,28,.22);border-inline-start:0}
+  .topbar h1{font-size:26px}
 }
+/* Stillness is the design. No entrance choreography. */
+.view.active>*{animation:none!important}
 @media(prefers-reduced-motion:reduce){
-  body::before,.primary::after,.brand-mark,.topbar h1,.personal-balance-value{animation:none!important}
-  .view.active>*{animation:none!important}
+  *{animation:none!important;transition:none!important}
 }
